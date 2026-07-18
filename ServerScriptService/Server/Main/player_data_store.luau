@@ -2,6 +2,9 @@ local DataStoreService = game:GetService("DataStoreService")
 
 local player_data_store = {}
 
+local player_data_schema = require(script.Parent.player_data_schema)
+type PlayerData = player_data_schema.PlayerData
+
 local STORE_NAME = "PlayerInventoryV1"
 local KEY_PREFIX = "player:"
 local MAX_ATTEMPTS = 4
@@ -44,7 +47,7 @@ function player_data_store.load(player: Player): (boolean, any)
 	return true, result
 end
 
-function player_data_store.save(player: Player, data: any): boolean
+function player_data_store.save(player: Player, data: PlayerData): boolean
 	local key = get_player_key(player)
 	local ok, result = run_with_retries(function()
 		return store:UpdateAsync(key, function(previous_data)

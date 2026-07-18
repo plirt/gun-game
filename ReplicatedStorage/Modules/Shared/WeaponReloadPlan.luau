@@ -1,5 +1,20 @@
 local weapon_reload_plan = {}
 
+type ReloadConfig = {
+	magazine_size: number,
+	reload_style: string,
+	reload_start_time: number?,
+	reload_insert_time: number?,
+	reload_end_time: number?,
+	reload_animation_speed: number?,
+	reload_start_animation: string?,
+	reload_insert_animation: string?,
+	reload_end_animation: string?,
+	reload_tactical_time: number?,
+	reload_empty_time: number?,
+	tactical_reload_animation_speed: number?,
+}
+
 export type ReloadPlan = {
 	style: string,
 	round_count: number,
@@ -14,7 +29,7 @@ export type ReloadPlan = {
 	animation_speed: number,
 }
 
-function weapon_reload_plan.build(config: any, magazine: number, reserve: number): ReloadPlan
+function weapon_reload_plan.build(config: ReloadConfig, magazine: number, reserve: number): ReloadPlan
 	local round_count = math.min(math.max(config.magazine_size - magazine, 0), math.max(reserve, 0))
 	local animation_speed = math.max(config.reload_animation_speed or 1, 0.01)
 	if config.reload_style == "per_round" then

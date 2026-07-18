@@ -120,6 +120,9 @@ function mission_service.start(ctx, map_id, player)
 
 	if player then
 		teleported = pseudo_spawn_service.teleport_player(player)
+		if teleported and ctx.player_movement_service then
+			ctx.player_movement_service.resync_player(player)
+		end
 	end
 
 	mission_status = {

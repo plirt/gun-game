@@ -8,18 +8,21 @@ local player_movement_service = {}
 
 local movement_states = setmetatable({}, { __mode = "k" })
 
-local function get_or_create_remote(ctx, name: string): RemoteEvent
+local function get_or_create_remote(ctx, name: string, class_name: "RemoteEvent" | "UnreliableRemoteEvent")
 	local remote = ctx.remotes:FindFirstChild(name)
-	if remote and remote:IsA("RemoteEvent") then
+	if remote and remote.ClassName == class_name then
 		return remote
 	end
-	remote = Instance.new("RemoteEvent")
+	if remote then
+		remote:Destroy()
+	end
+	remote = Instance.new(class_name)
 	remote.Name = name
 	remote.Parent = ctx.remotes
 	return remote
 end
 
-local function new_state(generation: string, base_hip_height: number?)
+local function new_state(generation: string, base_hip_height: number?, base_ground_clearance: number?, authoritative_cframe: CFrame?)
 	return {
 		generation = generation,
 		last_sequence = 0,
@@ -27,6 +30,11 @@ local function new_state(generation: string, base_hip_height: number?)
 		started_at = os.clock(),
 		last_snapshot_at = 0,
 		base_hip_height = base_hip_height,
+		base_ground_clearance = base_ground_clearance,
+		authoritative_cframe = authoritative_cframe,
+		horizontal_velocity = Vector3.zero,
+		vertical_velocity = 0,
+		grounded = false,
 		crouch_pose_alpha = 0,
 		crouch_motor_bases = {},
 		crouching = false,
@@ -42,8 +50,12 @@ local function get_state(player: Player)
 	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local base_hip_height = humanoid and math.max(0, humanoid.HipHeight) or nil
-	state = new_state(HttpService:GenerateGUID(false), base_hip_height)
+	local base_ground_clearance = character and root and root:IsA("BasePart")
+		and MovementSimulation.get_ground_clearance(character, root)
+		or nil
+	state = new_state(HttpService:GenerateGUID(false), base_hip_height, base_ground_clearance, root and root:IsA("BasePart") and root.CFrame or nil)
 	movement_states[player] = state
 	return state
 end
@@ -134,23 +146,23 @@ local function apply_crouch_pose(state, character: Model, delta_time: number)
 	end
 end
 
-local function claim_network_ownership(root: BasePart)
+local function claim_network_ownership(root: BasePart, player: Player)
 	pcall(function()
-		root:SetNetworkOwner(nil)
+		root:SetNetworkOwner(player)
 	end)
 end
 
-local function configure_character(player: Player, character: Model)
+local function configure_character(ctx, player: Player, character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
 	local root = character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 5)
 	if not humanoid or not root or not root:IsA("BasePart") then
 		return
 	end
 	lock_native_movement(humanoid)
-	claim_network_ownership(root)
+	claim_network_ownership(root, player)
 	task.delay(0.25, function()
 		if root.Parent then
-			claim_network_ownership(root)
+			claim_network_ownership(root, player)
 		end
 	end)
 	humanoid:GetPropertyChangedSignal("Jump"):Connect(function()
@@ -159,7 +171,69 @@ local function configure_character(player: Player, character: Model)
 		end
 	end)
 	character:SetAttribute("Crouching", false)
-	movement_states[player] = new_state(HttpService:GenerateGUID(false), math.max(0, humanoid.HipHeight))
+	player_movement_service.resync_player(player)
+end
+
+function player_movement_service.resync_player(player: Player): boolean
+	local character, humanoid, root = get_character_parts(player)
+	if not character then
+		return false
+	end
+	local previous_state = movement_states[player]
+	local base_hip_height = previous_state and previous_state.base_hip_height
+		or math.max(0, humanoid.HipHeight)
+	local base_ground_clearance = previous_state and previous_state.base_ground_clearance
+		or MovementSimulation.get_ground_clearance(character, root)
+	humanoid.HipHeight = base_hip_height
+	character:SetAttribute("Crouching", false)
+	lock_native_movement(humanoid)
+	claim_network_ownership(root, player)
+	movement_states[player] = new_state(
+		HttpService:GenerateGUID(false),
+		base_hip_height,
+		base_ground_clearance,
+		root.CFrame
+	)
+	return true
+end
+
+function player_movement_service.recover_player(player: Player): boolean
+	local character, _, root = get_character_parts(player)
+	if not character then
+		return false
+	end
+	local previous_state = movement_states[player]
+	local ground_clearance = previous_state and previous_state.base_ground_clearance
+		or MovementSimulation.get_ground_clearance(character, root)
+	local look_direction = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if look_direction.Magnitude <= 0.01 then
+		look_direction = Vector3.zAxis
+	else
+		look_direction = look_direction.Unit
+	end
+	local raycast_params = make_raycast_params(character)
+	local probe_height = math.max(ground_clearance + 2, 5)
+	local floor = workspace:Raycast(
+		root.Position + Vector3.yAxis * probe_height,
+		-Vector3.yAxis * (probe_height + ground_clearance + 8),
+		raycast_params
+	)
+	local recovery_position = root.Position
+	if floor and floor.Normal.Y >= 0.35 then
+		recovery_position = Vector3.new(root.Position.X, floor.Position.Y + ground_clearance, root.Position.Z)
+	end
+	local recovery_cframe = CFrame.lookAt(recovery_position, recovery_position + look_direction)
+	local root_offset = character:GetPivot():ToObjectSpace(root.CFrame)
+	root.Anchored = true
+	character:PivotTo(recovery_cframe * root_offset:Inverse())
+	for _, descendant in character:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.AssemblyLinearVelocity = Vector3.zero
+			descendant.AssemblyAngularVelocity = Vector3.zero
+		end
+	end
+	root.Anchored = false
+	return player_movement_service.resync_player(player)
 end
 
 local function is_finite_number(value): boolean
@@ -213,18 +287,24 @@ local function sanitize_command(state, sequence, delta_time, move_direction, cro
 	}
 end
 
-local function send_snapshot(snapshot_remote: RemoteEvent, player: Player, state, root: BasePart)
+local function send_snapshot(snapshot_remote: UnreliableRemoteEvent, player: Player, state, root: BasePart)
 	state.last_snapshot_at = os.clock()
 	snapshot_remote:FireClient(player, {
 		generation = state.generation,
 		acknowledged_sequence = state.last_sequence,
-		cframe = root.CFrame,
-		horizontal_velocity = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z),
+		cframe = state.authoritative_cframe or root.CFrame,
+		vertical_velocity = state.vertical_velocity,
+		grounded = state.grounded,
+		base_ground_clearance = state.base_ground_clearance,
+		horizontal_velocity = state.horizontal_velocity,
 		server_time = workspace:GetServerTimeNow(),
 	})
 end
 
 local function process_command(snapshot_remote, player, sequence, delta_time, move_direction, crouching, sprinting, aiming)
+	if player:GetAttribute("ragdolled") == true then
+		return
+	end
 	local state = get_state(player)
 	local command = sanitize_command(state, sequence, delta_time, move_direction, crouching, sprinting, aiming)
 	local character, humanoid, root = get_character_parts(player)
@@ -244,41 +324,62 @@ local function process_command(snapshot_remote, player, sequence, delta_time, mo
 	lock_native_movement(humanoid)
 	apply_crouch_height(state, character, humanoid)
 	apply_crouch_pose(state, character, command.delta_time)
-	claim_network_ownership(root)
+	claim_network_ownership(root, player)
 	humanoid:Move(command.move_direction, false)
 	local speed = MovementConfig.get_speed(state.crouching, state.sprinting, state.aiming)
-	local next_cframe = MovementSimulation.step(
-		root.CFrame,
+	state.base_ground_clearance = state.base_ground_clearance
+		or MovementSimulation.get_ground_clearance(character, root)
+	local ground_clearance = state.base_ground_clearance
+		+ (state.crouching and MovementConfig.CROUCH_HIP_HEIGHT_OFFSET or 0)
+	local authoritative_cframe = state.authoritative_cframe or root.CFrame
+	local next_cframe, vertical_velocity, grounded = MovementSimulation.step(
+		authoritative_cframe,
 		root.Size,
 		command.move_direction,
 		command.delta_time,
 		speed,
+		state.vertical_velocity,
+		state.grounded,
+		ground_clearance,
+		state.base_ground_clearance,
 		make_raycast_params(character)
 	)
-	root.CFrame = next_cframe
-	send_snapshot(snapshot_remote, player, state, root)
+	state.authoritative_cframe = next_cframe
+	state.horizontal_velocity = command.move_direction * speed
+	state.vertical_velocity = vertical_velocity
+	if (root.Position - next_cframe.Position).Magnitude > MovementConfig.SERVER_HARD_CORRECTION_DISTANCE then
+		root.CFrame = next_cframe
+		root.AssemblyLinearVelocity = state.horizontal_velocity + Vector3.new(0, vertical_velocity, 0)
+	end
+	state.grounded = grounded
+	if os.clock() - state.last_snapshot_at >= MovementConfig.SERVER_ENFORCEMENT_INTERVAL then
+		send_snapshot(snapshot_remote, player, state, root)
+	end
 end
 
-local function setup_player(player: Player)
+local function setup_player(ctx, player: Player)
 	if player.Character then
-		task.defer(configure_character, player, player.Character)
+		task.defer(configure_character, ctx, player, player.Character)
 	end
 	player.CharacterAdded:Connect(function(character)
-		configure_character(player, character)
+		configure_character(ctx, player, character)
 	end)
 end
 
 function player_movement_service.setup(ctx)
-	local command_remote = get_or_create_remote(ctx, "MovementCommand")
-	local snapshot_remote = get_or_create_remote(ctx, "MovementSnapshot")
+	ctx.player_movement_service = player_movement_service
+	local command_remote = get_or_create_remote(ctx, "MovementCommand", "RemoteEvent")
+	local snapshot_remote = get_or_create_remote(ctx, "MovementSnapshot", "UnreliableRemoteEvent")
 	command_remote.OnServerEvent:Connect(function(player, sequence, delta_time, move_direction, crouching, sprinting, aiming)
 		process_command(snapshot_remote, player, sequence, delta_time, move_direction, crouching, sprinting, aiming)
 	end)
 
 	for _, player in ctx.Players:GetPlayers() do
-		setup_player(player)
+		setup_player(ctx, player)
 	end
-	ctx.Players.PlayerAdded:Connect(setup_player)
+	ctx.Players.PlayerAdded:Connect(function(player)
+		setup_player(ctx, player)
+	end)
 	ctx.Players.PlayerRemoving:Connect(function(player)
 		movement_states[player] = nil
 	end)

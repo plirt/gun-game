@@ -1,5 +1,6 @@
 local ragdoll_handler = {}
 local ragdolled_characters = setmetatable({}, { __mode = "k" })
+local original_part_states = setmetatable({}, { __mode = "k" })
 
 local joint_limits = {
 	Neck = { upper = 35, twist_lower = -35, twist_upper = 35 },
@@ -26,6 +27,22 @@ local function set_network_owner(part)
 	pcall(function()
 		part:SetNetworkOwner(nil)
 	end)
+end
+
+local function capture_part_states(char)
+	local states = {}
+	for _, descendant in char:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			states[descendant] = {
+				anchored = descendant.Anchored,
+				massless = descendant.Massless,
+				can_collide = descendant.CanCollide,
+				can_touch = descendant.CanTouch,
+				can_query = descendant.CanQuery,
+			}
+		end
+	end
+	original_part_states[char] = states
 end
 
 local function setup_part(part, is_root)
@@ -157,6 +174,7 @@ function ragdoll_handler:Apply(char: Model, source_position: Vector3?, hit_direc
 	end
 
 	ragdolled_characters[char] = true
+	capture_part_states(char)
 	cleanup_ragdoll_objects(char)
 	setup_humanoid(humanoid)
 
@@ -201,14 +219,25 @@ function ragdoll_handler:Remove(char: Model)
 
 	ragdolled_characters[char] = nil
 	cleanup_ragdoll_objects(char)
+	local part_states = original_part_states[char]
 
 	for _, obj in char:GetDescendants() do
 		if obj:IsA("Motor6D") then
 			obj.Enabled = true
 		elseif obj:IsA("BasePart") then
-			obj.CanCollide = obj.Name ~= "HumanoidRootPart"
+			local part_state = part_states and part_states[obj]
+			if part_state then
+				obj.Anchored = part_state.anchored
+				obj.Massless = part_state.massless
+				obj.CanCollide = part_state.can_collide
+				obj.CanTouch = part_state.can_touch
+				obj.CanQuery = part_state.can_query
+			else
+				obj.CanCollide = false
+			end
 		end
 	end
+	original_part_states[char] = nil
 
 	restore_humanoid(humanoid)
 	return true

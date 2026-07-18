@@ -330,6 +330,9 @@ function grenade_controller.setup(ctx)
 		if ctx.render then
 			ctx.render()
 		end
+		if ctx.equip_slot then
+			task.defer(ctx.equip_slot, 1, true)
+		end
 	end)
 
 	explode_remote.OnClientEvent:Connect(function(position, explosion_radius, maximum_distance)

@@ -9,11 +9,13 @@ local ShotPattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
 local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 local weapon_damage_resolver = require(script.Parent.Parent.weapon_damage_resolver)
 local weapon_hit_scan_service = require(script.Parent.Parent.weapon_hit_scan_service)
+local weapon_replication_service = require(script.Parent.Parent.weapon_replication_service)
 local player_state = require(script.Parent.Parent.player_state)
 
 local HELD_GUN_NAME = "HeldGun"
 local LINE_OF_SIGHT_HEIGHT = Vector3.new(0, 1.35, 0)
 local dropped_gun_lifetime = 5
+local dropped_gun_settle_seconds = 0.8
 
 local random = Random.new()
 local MUTANT_EXTERNAL_C0 = CFrame.Angles(0, math.rad(-180), 0)
@@ -67,6 +69,19 @@ local function setup_gun_parts(gun, dropped)
 			descendant.CanTouch = dropped == true
 			descendant.CanQuery = dropped == true
 			descendant.Massless = dropped ~= true
+		end
+	end
+end
+
+local function freeze_dropped_gun(gun)
+	if not gun.Parent then
+		return
+	end
+	for _, descendant in gun:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.AssemblyLinearVelocity = Vector3.zero
+			descendant.AssemblyAngularVelocity = Vector3.zero
+			descendant.Anchored = true
 		end
 	end
 end
@@ -179,6 +194,7 @@ function npc_weapon_controller.drop(agent, impulse_direction)
 		end
 		gun_root:ApplyImpulse((direction.Unit * 18 + Vector3.new(0, 8, 0)) * gun_root.AssemblyMass)
 		gun_root:ApplyAngularImpulse(Vector3.new(0, 1, 0) * gun_root.AssemblyMass * 18)
+		task.delay(dropped_gun_settle_seconds, freeze_dropped_gun, gun)
 	end
 
 	agent.gun = nil
@@ -261,19 +277,6 @@ function npc_weapon_controller.get_seconds_per_shot(config)
 	return 0.35
 end
 
-function npc_weapon_controller.play_shot_sound(agent)
-	local sounds = agent.gun and agent.gun:FindFirstChild("Sounds")
-	local sound = sounds and (sounds:FindFirstChild("Shoot") or sounds:FindFirstChild("ShootSound"))
-	if sound and sound:IsA("Sound") then
-		local shot = sound:Clone()
-		shot.Parent = sound.Parent
-		shot:Play()
-		shot.Ended:Once(function()
-			shot:Destroy()
-		end)
-	end
-end
-
 function npc_weapon_controller.shoot(ctx, agent, target_root, direction)
 	local config = npc_weapon_controller.get_config(ctx, agent)
 	if not config then
@@ -291,19 +294,29 @@ function npc_weapon_controller.shoot(ctx, agent, target_root, direction)
 	end
 	local pellet_directions = ShotPattern.build_npc_directions(direction, config, agent.random)
 	local damaged_humanoids = {}
-	npc_weapon_controller.play_shot_sound(agent)
 
-	for pellet_index, pellet_direction in pellet_directions do
-		ctx.remotes.WeaponFire:FireAllClients(agent.npc, gun_name, origin, pellet_direction, pellet_index == 1)
-	end
+	weapon_replication_service.queue_fire(ctx.weapon_dependencies.replication, agent.npc, gun_name, origin, pellet_directions, true)
 
-	local hit_results = weapon_hit_scan_service.cast(ctx, agent.npc, agent.npc, origin, pellet_directions, config, workspace:GetServerTimeNow(), function(late_result)
-		local applications = weapon_damage_resolver.resolve(ctx, agent.npc, origin, config, { late_result }, damaged_humanoids)
-		weapon_damage_resolver.apply(ctx, agent.npc, applications)
+	local hit_results = weapon_hit_scan_service.cast(ctx.weapon_dependencies.hit_scan, agent.npc, agent.npc, origin, pellet_directions, config, workspace:GetServerTimeNow(), function(late_result)
+		local applications = weapon_damage_resolver.resolve(
+			ctx.weapon_dependencies.damage,
+			agent.npc,
+			origin,
+			config,
+			{ late_result },
+			damaged_humanoids
+		)
+		weapon_damage_resolver.apply(ctx.weapon_dependencies.damage, agent.npc, applications)
 	end)
-	local applications = weapon_damage_resolver.resolve(ctx, agent.npc, origin, config, hit_results, damaged_humanoids)
-	weapon_damage_resolver.apply(ctx, agent.npc, applications)
+	local applications = weapon_damage_resolver.resolve(
+		ctx.weapon_dependencies.damage,
+		agent.npc,
+		origin,
+		config,
+		hit_results,
+		damaged_humanoids
+	)
+	weapon_damage_resolver.apply(ctx.weapon_dependencies.damage, agent.npc, applications)
 	return true
 end
 return npc_weapon_controller
-

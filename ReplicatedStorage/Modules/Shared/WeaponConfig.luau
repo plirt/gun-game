@@ -98,6 +98,10 @@ local DEFAULT = {
 	camera_walk_pitch = 0,
 	camera_bob_smoothing = 12,
 	body_camera_weapon_input_smoothing = 16,
+	body_camera_viewmodel_input_smoothing = 30,
+	body_camera_viewmodel_look_ahead = 0.72,
+	body_camera_viewmodel_look_ahead_limit = 8,
+	body_camera_ads_look_ahead_multiplier = 0.35,
 	body_camera_weapon_side_response = 0.0024,
 	body_camera_weapon_lift_response = 0.0018,
 	body_camera_weapon_pitch_response = 0.009,
@@ -162,4 +166,3 @@ function WeaponConfig.normalize(config)
 	return normalized
 end
 return WeaponConfig
-

@@ -1,10 +1,9 @@
 local match_service = {}
 
-local Teams = game:GetService("Teams")
-
 local match_mode_registry = require(script.Parent.match_mode_registry)
 local constants = require(script.Parent.server_constants)
-local npc_values = require(script.Parent.Npc.npc_values)
+local MatchReplication = require(script.Parent.MatchReplication)
+local MatchTeams = require(script.Parent.MatchTeams)
 
 type PlayerScore = {
 	kills: number,
@@ -12,7 +11,15 @@ type PlayerScore = {
 	team_id: string?,
 }
 
-type WinnerList = { any }
+type TeamWinner = {
+	type: string,
+	id: string,
+	name: string,
+	score: number,
+}
+
+type Winner = Player | TeamWinner
+type WinnerList = { Winner }
 
 local KILL_LIMIT = 30
 local DAMAGE_CREDIT_SECONDS = 8
@@ -62,159 +69,6 @@ local function get_combat_entity(ctx, humanoid)
 		return model
 	end
 	return nil
-end
-
-local function get_or_create_remote(ctx, name: string): RemoteEvent
-	local remote = ctx.remotes:FindFirstChild(name)
-	if remote and remote:IsA("RemoteEvent") then
-		return remote
-	end
-	remote = Instance.new("RemoteEvent")
-	remote.Name = name
-	remote.Parent = ctx.remotes
-	return remote
-end
-
-local function get_team_instance(team_info)
-	local team = Teams:FindFirstChild(team_info.name)
-	if team and team:IsA("Team") then
-		return team
-	end
-	team = Instance.new("Team")
-	team.Name = team_info.name
-	team.TeamColor = team_info.brick_color
-	team.AutoAssignable = false
-	team.Parent = Teams
-	return team
-end
-
-local function clear_round_teams(ctx)
-	for _, player in ctx.Players:GetPlayers() do
-		player.Neutral = true
-		player.Team = nil
-	end
-	local npcs = workspace:FindFirstChild("Npcs")
-	if npcs then
-		for _, npc in npcs:GetChildren() do
-			if npc:IsA("Model") then
-				npc_values.clear(npc, "team_id")
-			end
-		end
-	end
-	table.clear(state.team_assignments)
-	table.clear(state.team_scores)
-end
-
-local function build_team_scores(mode)
-	table.clear(state.team_scores)
-	if not mode.teams then
-		return
-	end
-	for _, team_info in mode.teams do
-		state.team_scores[team_info.id] = {
-			id = team_info.id,
-			name = team_info.name,
-			score = 0,
-		}
-	end
-end
-
-local function assign_round_teams(ctx, mode)
-	clear_round_teams(ctx)
-	build_team_scores(mode)
-	local module = match_mode_registry.get_module(mode.id)
-	if not module.assign_teams then
-		return
-	end
-	state.team_assignments = module.assign_teams(ctx.Players:GetPlayers())
-	local team_lookup = {}
-	for _, team_info in mode.teams or {} do
-		team_lookup[team_info.id] = get_team_instance(team_info)
-	end
-	for player, team_id in state.team_assignments do
-		local team = team_lookup[team_id]
-		if team then
-			player.Team = team
-			player.Neutral = false
-		end
-	end
-end
-
-local function get_smallest_team_id(mode)
-	local best_team_id = nil
-	local best_count = math.huge
-	for _, team_info in mode.teams or {} do
-		local count = 0
-		for _, assigned_team_id in state.team_assignments do
-			if assigned_team_id == team_info.id then
-				count += 1
-			end
-		end
-		if count < best_count then
-			best_count = count
-			best_team_id = team_info.id
-		end
-	end
-	return best_team_id
-end
-
-local function assign_npc_to_round(npc)
-	local match = state.current_match
-	if state.phase ~= "round" or not match then
-		npc_values.clear(npc, "team_id")
-		return
-	end
-	local mode
-	for _, candidate in mode_rotation do
-		if candidate.id == match.id then
-			mode = candidate
-			break
-		end
-	end
-	if not mode or not mode.teams then
-		state.team_assignments[npc] = nil
-		npc_values.clear(npc, "team_id")
-		return
-	end
-	local team_id = get_smallest_team_id(mode)
-	if not team_id then
-		return
-	end
-	state.team_assignments[npc] = team_id
-	npc_values.write_string(npc, "team_id", team_id)
-end
-
-local function assign_joining_player(ctx, player: Player)
-	local match = state.current_match
-	if state.phase ~= "round" or not match then
-		player.Neutral = true
-		player.Team = nil
-		return
-	end
-	local mode = nil
-	for _, candidate in mode_rotation do
-		if candidate.id == match.id then
-			mode = candidate
-			break
-		end
-	end
-	if not mode or not mode.teams then
-		player.Neutral = true
-		player.Team = nil
-		return
-	end
-	local team_lookup = {}
-	for _, team_info in mode.teams do
-		team_lookup[team_info.id] = get_team_instance(team_info)
-	end
-	local team_id = get_smallest_team_id(mode)
-	local team = team_id and team_lookup[team_id]
-	if not team then
-		return
-	end
-	state.team_assignments[player] = team_id
-	player.Team = team
-	player.Neutral = false
 end
 
 local function get_leaderstat(player: Player, name: string): IntValue
@@ -271,113 +125,8 @@ local function reset_scores(ctx)
 	sync_all_leaderstats(ctx)
 end
 
-local function serialize_scores()
-	local scores = {}
-	for player, score in state.scores do
-		table.insert(scores, {
-			user_id = player.UserId,
-			name = player.Name,
-			display_name = player.DisplayName,
-			team_id = score.team_id,
-			kills = score.kills,
-			deaths = score.deaths,
-		})
-	end
-	table.sort(scores, function(a, b)
-		if a.kills == b.kills then
-			if a.deaths == b.deaths then
-				return a.name < b.name
-			end
-			return a.deaths < b.deaths
-		end
-		return a.kills > b.kills
-	end)
-	return scores
-end
-
-local function serialize_team_scores()
-	local team_scores = {}
-	for _, team_score in state.team_scores do
-		table.insert(team_scores, {
-			id = team_score.id,
-			name = team_score.name,
-			score = math.floor(team_score.score + 0.0001),
-		})
-	end
-	table.sort(team_scores, function(a, b)
-		if a.score == b.score then
-			return a.name < b.name
-		end
-		return a.score > b.score
-	end)
-	return team_scores
-end
-
-local function serialize_vote_options()
-	local options = {}
-	local vote_counts = {}
-	for _, mode in mode_rotation do
-		vote_counts[mode.id] = 0
-	end
-	for _, mode_id in state.votes do
-		if vote_counts[mode_id] ~= nil then
-			vote_counts[mode_id] += 1
-		end
-	end
-	for _, mode in mode_rotation do
-		table.insert(options, {
-			id = mode.id,
-			name = mode.name,
-			votes = vote_counts[mode.id] or 0,
-		})
-	end
-	return options
-end
-
-local function serialize_winners(winners: WinnerList)
-	local result = {}
-	for _, winner in winners do
-		if typeof(winner) == "Instance" and winner:IsA("Player") then
-			table.insert(result, {
-				type = "player",
-				user_id = winner.UserId,
-				name = winner.Name,
-				display_name = winner.DisplayName,
-			})
-		elseif type(winner) == "table" then
-			table.insert(result, winner)
-		end
-	end
-	return result
-end
-
-local function get_payload(winners)
-	local match = state.current_match
-	local default_mode = match_mode_registry.get_default_mode()
-	return {
-		phase = state.phase,
-		match_id = state.match_id,
-		mode_id = match and match.id or "",
-		mode_name = match and match.name or "",
-		kill_limit = match and match.kill_limit or default_mode.kill_limit or KILL_LIMIT,
-		score_limit = match and match.score_limit or match and match.kill_limit or default_mode.kill_limit or KILL_LIMIT,
-		objective = match and match.objective or nil,
-		objective_state = state.objective_state,
-		round_seconds = match and match.round_seconds or default_mode.round_seconds or 0,
-		intermission_seconds = match and match.intermission_seconds or default_mode.intermission_seconds or 0,
-		ends_at = match and match.ends_at or 0,
-		starts_at = match and match.starts_at or 0,
-		server_time = os.clock(),
-		scores = serialize_scores(),
-		team_scores = serialize_team_scores(),
-		winners = winners and serialize_winners(winners) or {},
-		vote_options = state.phase == "intermission" and serialize_vote_options() or {},
-	}
-end
-
 local function broadcast(ctx, winners: WinnerList?)
-	get_or_create_remote(ctx, "MatchState"):FireAllClients(get_payload(winners))
-	state.last_broadcast = os.clock()
+	MatchReplication.broadcast(ctx.remotes, state, mode_rotation, winners)
 end
 
 local function queue_vote_broadcast(ctx)
@@ -394,7 +143,7 @@ local function queue_vote_broadcast(ctx)
 end
 
 local function broadcast_to_player(ctx, player: Player, winners: WinnerList?)
-	get_or_create_remote(ctx, "MatchState"):FireClient(player, get_payload(winners))
+	MatchReplication.broadcast_to_player(ctx.remotes, state, mode_rotation, player, winners)
 end
 
 local function next_mode()
@@ -497,12 +246,12 @@ local function start_round(ctx)
 		starts_at = os.clock(),
 		ends_at = os.clock() + mode.round_seconds,
 	}
-	assign_round_teams(ctx, mode)
+	MatchTeams.assign_round_teams(ctx.Players, state, mode, match_mode_registry)
 	local npcs = workspace:FindFirstChild("Npcs")
 	if npcs then
 		for _, npc in npcs:GetChildren() do
 			if npc:IsA("Model") then
-				assign_npc_to_round(npc)
+				MatchTeams.assign_npc_to_round(state, mode_rotation, npc)
 			end
 		end
 	end
@@ -629,7 +378,7 @@ local function bind_npc(ctx, npc)
 		return
 	end
 	bound_humanoids[humanoid] = true
-	assign_npc_to_round(npc)
+	MatchTeams.assign_npc_to_round(state, mode_rotation, npc)
 	humanoid.Died:Connect(function()
 		on_entity_died(ctx, npc, humanoid)
 	end)
@@ -689,8 +438,8 @@ end
 
 function match_service.setup(ctx)
 	ctx.match_service = match_service
-	get_or_create_remote(ctx, "MatchState")
-	get_or_create_remote(ctx, "MatchVote").OnServerEvent:Connect(function(player, mode_id)
+	MatchReplication.get_remote(ctx.remotes, "MatchState")
+	MatchReplication.get_remote(ctx.remotes, "MatchVote").OnServerEvent:Connect(function(player, mode_id)
 		on_vote(ctx, player, mode_id)
 	end)
 	for _, player in ctx.Players:GetPlayers() do
@@ -709,7 +458,7 @@ function match_service.setup(ctx)
 		end)
 	end
 	ctx.Players.PlayerAdded:Connect(function(player)
-		assign_joining_player(ctx, player)
+		MatchTeams.assign_joining_player(state, mode_rotation, player)
 		ensure_score(player)
 		player.CharacterAdded:Connect(function(character)
 			bind_character(ctx, player, character)

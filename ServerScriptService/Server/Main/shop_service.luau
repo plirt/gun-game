@@ -5,8 +5,6 @@ local player_state = require(script.Parent.player_state)
 
 local shop_service = {}
 
-type ShopPayload = { [string]: any }
-
 local function footprints_overlap(a_x, a_y, a_w, a_h, b_x, b_y, b_w, b_h)
 	return a_x < b_x + b_w and b_x < a_x + a_w and a_y < b_y + b_h and b_y < a_y + a_h
 end
@@ -244,5 +242,4 @@ function shop_service.setup(ctx)
 	end)
 end
 return shop_service
-
 

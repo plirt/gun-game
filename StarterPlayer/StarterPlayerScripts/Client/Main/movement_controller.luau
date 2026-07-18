@@ -13,6 +13,10 @@ local function menu_blocks_movement(ctx): boolean
 	return ctx.menu_open == true or ctx.shop_open == true or ctx.attachments_open == true
 end
 
+local function is_ragdolled(ctx): boolean
+	return ctx.ragdolled == true or ctx.player:GetAttribute("ragdolled") == true
+end
+
 local function is_aiming(ctx): boolean
 	return ctx.active_gun ~= nil and ctx.active_gun.aiming == true
 end
@@ -56,6 +60,27 @@ local function reset_prediction(state)
 	state.predicted_velocity = Vector3.zero
 	state.predicted_move_direction = Vector3.zero
 	state.motion_velocity = Vector3.zero
+	state.vertical_velocity = 0
+	state.grounded = false
+end
+
+local function suspend_prediction(state)
+	if state.prediction_suspended then
+		return
+	end
+	reset_prediction(state)
+	state.prediction_suspended = true
+	state.sprinting = false
+	state.moving = false
+	state.crouching = false
+end
+
+local function resume_prediction(state)
+	if not state.prediction_suspended then
+		return
+	end
+	reset_prediction(state)
+	state.prediction_suspended = false
 end
 
 local function refresh_character(ctx, state)
@@ -69,6 +94,9 @@ local function refresh_character(ctx, state)
 	state.humanoid = humanoid
 	state.root = root and root:IsA("BasePart") and root or nil
 	state.raycast_params = character and make_raycast_params(character) or nil
+	state.base_ground_clearance = character and state.root
+		and MovementSimulation.get_ground_clearance(character, state.root)
+		or nil
 	state.base_hip_height = humanoid and math.max(0, humanoid.HipHeight) or nil
 	state.base_camera_offset = humanoid and humanoid.CameraOffset or nil
 	state.sprinting = false
@@ -165,20 +193,28 @@ local function apply_command(state, command)
 	end
 	local speed = MovementConfig.get_speed(command.crouching, command.sprinting, command.aiming)
 	local previous_position = root.Position
-	local next_cframe = MovementSimulation.step(
+	local base_ground_clearance = state.base_ground_clearance or root.Size.Y * 0.5
+	local ground_clearance = base_ground_clearance
+		+ (command.crouching and MovementConfig.CROUCH_HIP_HEIGHT_OFFSET or 0)
+	local next_cframe, vertical_velocity, grounded = MovementSimulation.step(
 		root.CFrame,
 		root.Size,
 		command.move_direction,
 		command.delta_time,
 		speed,
+		state.vertical_velocity,
+		state.grounded,
+		ground_clearance,
+		base_ground_clearance,
 		state.raycast_params
 	)
 	root.CFrame = next_cframe
+	state.vertical_velocity = vertical_velocity
+	state.grounded = grounded
 
 	local displacement = next_cframe.Position - previous_position
-	local horizontal_displacement = Vector3.new(displacement.X, 0, displacement.Z)
 	state.predicted_velocity = command.delta_time > 0
-		and horizontal_displacement / command.delta_time
+		and displacement / command.delta_time
 		or Vector3.zero
 	state.predicted_move_direction = command.move_direction.Magnitude > 0.05
 		and command.move_direction.Unit
@@ -199,6 +235,9 @@ local function reconcile_snapshot(state, payload)
 	if typeof(payload.cframe) ~= "CFrame"
 		or type(payload.acknowledged_sequence) ~= "number"
 		or type(payload.generation) ~= "string"
+		or type(payload.vertical_velocity) ~= "number"
+		or type(payload.grounded) ~= "boolean"
+		or type(payload.base_ground_clearance) ~= "number"
 	then
 		return
 	end
@@ -219,6 +258,9 @@ local function reconcile_snapshot(state, payload)
 
 	local predicted_before = root.Position
 	root.CFrame = payload.cframe
+	state.vertical_velocity = payload.vertical_velocity
+	state.grounded = payload.grounded
+	state.base_ground_clearance = payload.base_ground_clearance
 	for _, command in ipairs(state.pending_commands) do
 		apply_command(state, command)
 	end
@@ -272,6 +314,7 @@ function movement_controller.setup(ctx)
 		raycast_params = nil,
 		base_hip_height = nil,
 		base_camera_offset = nil,
+		base_ground_clearance = nil,
 		sprinting = false,
 		moving = false,
 		crouching = false,
@@ -286,6 +329,9 @@ function movement_controller.setup(ctx)
 		predicted_velocity = Vector3.zero,
 		predicted_move_direction = Vector3.zero,
 		motion_velocity = Vector3.zero,
+		vertical_velocity = 0,
+		grounded = false,
+		prediction_suspended = false,
 	}
 	ctx.movement_state = state
 	for _, manager in ctx.managers do
@@ -295,7 +341,7 @@ function movement_controller.setup(ctx)
 	local command_remote = ctx.remotes:WaitForChild("MovementCommand")
 	local snapshot_remote = ctx.remotes:WaitForChild("MovementSnapshot")
 	snapshot_remote.OnClientEvent:Connect(function(payload)
-		if type(payload) == "table" then
+		if type(payload) == "table" and not is_ragdolled(ctx) and not state.prediction_suspended then
 			reconcile_snapshot(state, payload)
 		end
 	end)
@@ -313,7 +359,13 @@ function movement_controller.setup(ctx)
 			state.moving = false
 			return
 		end
+		if is_ragdolled(ctx) or humanoid.PlatformStand then
+			suspend_prediction(state)
+			return
+		end
+		resume_prediction(state)
 		apply_jump_lock(humanoid)
+		apply_crouch_height(state)
 		set_sprinting(ctx, state, get_action_state(state.sprint_action))
 		state.moving = humanoid.MoveDirection.Magnitude > 0.05 and not menu_blocks_movement(ctx)
 		humanoid:Move(humanoid.MoveDirection, false)

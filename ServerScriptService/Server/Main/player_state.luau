@@ -2,6 +2,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local loadout_slots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
+local CombatTypes = require(script.Parent.CombatTypes)
 
 local player_state = {}
 
@@ -9,34 +10,25 @@ local player_data_schema = require(script.Parent.player_data_schema)
 local player_data_store = require(script.Parent.player_data_store)
 local player_save_queue = require(script.Parent.player_save_queue)
 
-export type WeaponRuntimeState = {
-	magazine: number,
-	reserve: number,
-	last_fire_time: number,
-	reloading: boolean,
-	reload_started: number?,
-}
+export type WeaponRuntimeState = CombatTypes.WeaponRuntimeState
+export type PlayerState = CombatTypes.PlayerState
 
-export type PlayerState = {
-	cash: number,
-	inventory: { [string]: boolean },
-	loadout: { [number]: string },
-	backpack: { [string]: { x: number, y: number } },
-	attachments: { [string]: { [string]: string } },
-	weapon_states: { [string]: WeaponRuntimeState },
+type WeaponConfig = CombatTypes.WeaponConfig
+type WeaponConfigModule = {
+	normalize: (config: unknown) -> WeaponConfig,
 }
 
 type ServerContext = {
 	Players: Players,
 	gun_configs: Folder,
-	weapon_config: any,
+	weapon_config: WeaponConfigModule,
 }
 
 local context: ServerContext? = nil
 local states: { [Player]: PlayerState } = {}
 local dirty_players: { [Player]: boolean } = {}
 local save_session_ids: { [Player]: string } = {}
-local config_cache: { [string]: any } = {}
+local config_cache: { [string]: WeaponConfig } = {}
 local SAVE_FLUSH_INTERVAL = 20
 
 local function get_context(): ServerContext
@@ -228,7 +220,7 @@ function player_state.set_attachment(player: Player, gun_id: string, attachment_
 	player_state.mark_dirty(player)
 end
 
-function player_state.get_config(gun_name: string): any?
+function player_state.get_config(gun_name: string): WeaponConfig?
 	local cached_config = config_cache[gun_name]
 	if cached_config then
 		return cached_config
@@ -243,7 +235,7 @@ function player_state.get_config(gun_name: string): any?
 	return config_cache[gun_name]
 end
 
-function player_state.get_weapon_state(player: Player, gun_name: string, config: any): WeaponRuntimeState
+function player_state.get_weapon_state(player: Player, gun_name: string, config: WeaponConfig): WeaponRuntimeState
 	local state = player_state.ensure_player_state(player)
 	local weapons = state.weapon_states
 	if not weapons[gun_name] then
@@ -305,4 +297,3 @@ function player_state.setup(ctx: ServerContext)
 	end
 end
 return player_state
-

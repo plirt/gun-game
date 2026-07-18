@@ -159,7 +159,7 @@ function npc_spawn_controller.clear(npcs_folder, map_id)
 	end
 end
 
-function npc_spawn_controller.ensure(ctx, npcs_folder, max_agents)
+function npc_spawn_controller.ensure(ctx, npcs_folder, max_agents, max_spawn_count)
 	local map_id, profile = resolve_map_profile(ctx.active_map_id or default_map_id)
 
 	if not profile then
@@ -189,6 +189,9 @@ function npc_spawn_controller.ensure(ctx, npcs_folder, max_agents)
 	end
 	local target_count = max_agents or #profile.agents
 	local spawn_count = math.max(target_count - existing_count, 0)
+	if type(max_spawn_count) == "number" then
+		spawn_count = math.min(spawn_count, math.max(math.floor(max_spawn_count), 0))
+	end
 	local spawned = 0
 	for _, definition in profile.agents do
 		if spawned >= spawn_count then

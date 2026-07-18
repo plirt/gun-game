@@ -4,8 +4,22 @@ local npc_agent_service = require(script.Parent.npc_agent_service)
 local npc_threat_service = require(script.Parent.npc_threat_service)
 
 local ragdoll_health = 10
+local ragdoll_settle_seconds = 0.8
 
 local bound_npcs = setmetatable({}, { __mode = "k" })
+
+local function freeze_ragdoll(npc)
+	if not npc.Parent then
+		return
+	end
+	for _, descendant in npc:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.AssemblyLinearVelocity = Vector3.zero
+			descendant.AssemblyAngularVelocity = Vector3.zero
+			descendant.Anchored = true
+		end
+	end
+end
 
 local function bind_npc(ctx, npc, ragdoll_handler)
 	if not npc:IsA("Model") or bound_npcs[npc] then
@@ -22,6 +36,7 @@ local function bind_npc(ctx, npc, ragdoll_handler)
 	humanoid.RequiresNeck = false
 
 	local dropped_gun = false
+	local freeze_scheduled = false
 	local function apply()
 		if not npc.Parent then
 			return
@@ -39,6 +54,10 @@ local function bind_npc(ctx, npc, ragdoll_handler)
 				hit_data and hit_data.direction,
 				hit_data and hit_data.position
 			)
+		end
+		if not freeze_scheduled then
+			freeze_scheduled = true
+			task.delay(ragdoll_settle_seconds, freeze_ragdoll, npc)
 		end
 	end
 

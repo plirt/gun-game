@@ -259,10 +259,18 @@ function player_character_weapon_service.setup(ctx)
 			return
 		end
 		local now = os.clock()
-		if now - (last_equip_requests[player] or 0) < EQUIP_REQUEST_INTERVAL then
+		local last_request = last_equip_requests[player]
+		local is_duplicate = last_request
+			and last_request.gun_name == gun_name
+			and last_request.equipped == equipped
+		if is_duplicate and now - last_request.time < EQUIP_REQUEST_INTERVAL then
 			return
 		end
-		last_equip_requests[player] = now
+		last_equip_requests[player] = {
+			time = now,
+			gun_name = gun_name,
+			equipped = equipped,
+		}
 		set_equipped(ctx, player, gun_name, equipped)
 	end)
 
@@ -312,4 +320,3 @@ function player_character_weapon_service.setup(ctx)
 	end
 end
 return player_character_weapon_service
-

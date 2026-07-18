@@ -26,11 +26,20 @@ local function clear_held_items(ctx)
 end
 
 local function set_ragdolled(ctx, value)
+	local was_ragdolled = ctx.ragdolled == true
 	ctx.ragdolled = value == true
+	if ctx.ragdolled == was_ragdolled then
+		return
+	end
 	if ctx.ragdolled then
 		clear_held_items(ctx)
-	elseif ctx.render then
+		return
+	end
+	if ctx.render then
 		ctx.render()
+	end
+	if ctx.equip_slot then
+		task.defer(ctx.equip_slot, 1, true)
 	end
 end
 

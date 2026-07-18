@@ -1,6 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local loadout_slots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
+local CombatTypes = require(script.Parent.CombatTypes)
+
+type PlayerState = CombatTypes.PlayerState
 
 local player_data_schema = {}
 
@@ -116,7 +119,7 @@ function player_data_schema.migrate(raw_data: any, player: Player?): PlayerData?
 	}
 end
 
-function player_data_schema.serialize(player: Player, session_id: string?, state: any): PlayerData
+function player_data_schema.serialize(player: Player, session_id: string?, state: PlayerState): PlayerData
 	return {
 		version = CURRENT_VERSION,
 		scoped_user_id = tostring(player.UserId),

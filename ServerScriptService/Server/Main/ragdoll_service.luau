@@ -60,7 +60,11 @@ function ragdoll_service.apply(ctx, character, source_position, hit_direction, h
 		if recovery_tokens[character] ~= recovery_token or not character.Parent or humanoid.Health <= 0 then
 			return
 		end
-		ragdoll_handler:Remove(character)
+		local removed = ragdoll_handler:Remove(character)
+		local player = ctx.Players:GetPlayerFromCharacter(character)
+		if removed and player and ctx.player_movement_service then
+			ctx.player_movement_service.recover_player(player)
+		end
 		set_ragdoll_state(ctx, character, false)
 	end)
 	return applied

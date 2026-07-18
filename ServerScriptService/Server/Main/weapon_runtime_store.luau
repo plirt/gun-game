@@ -2,11 +2,16 @@ local weapon_runtime_store = {}
 
 local player_character_weapon_service = require(script.Parent.player_character_weapon_service)
 local player_state = require(script.Parent.player_state)
+local CombatTypes = require(script.Parent.CombatTypes)
+
+type PlayerState = CombatTypes.PlayerState
+type WeaponConfig = CombatTypes.WeaponConfig
+type WeaponRuntimeState = CombatTypes.WeaponRuntimeState
 
 export type RuntimeBundle = {
-	player_state: any,
-	weapon_state: any,
-	config: any,
+	player_state: PlayerState,
+	weapon_state: WeaponRuntimeState,
+	config: WeaponConfig,
 }
 
 function weapon_runtime_store.get_bundle(player: Player, gun_name: string): RuntimeBundle?
@@ -31,17 +36,17 @@ function weapon_runtime_store.get_bundle(player: Player, gun_name: string): Runt
 	}
 end
 
-function weapon_runtime_store.begin_reload(weapon_state: any): number
+function weapon_runtime_store.begin_reload(weapon_state: WeaponRuntimeState): number
 	weapon_state.reloading = true
 	weapon_state.reload_started = os.clock()
 	return weapon_state.reload_started
 end
 
-function weapon_runtime_store.is_reload_active(weapon_state: any, reload_started: number): boolean
+function weapon_runtime_store.is_reload_active(weapon_state: WeaponRuntimeState, reload_started: number): boolean
 	return weapon_state.reloading and weapon_state.reload_started == reload_started
 end
 
-function weapon_runtime_store.load_round(weapon_state: any, config: any, reload_started: number): boolean
+function weapon_runtime_store.load_round(weapon_state: WeaponRuntimeState, config: WeaponConfig, reload_started: number): boolean
 	if not weapon_runtime_store.is_reload_active(weapon_state, reload_started) then
 		return false
 	end
@@ -53,7 +58,7 @@ function weapon_runtime_store.load_round(weapon_state: any, config: any, reload_
 	return true
 end
 
-function weapon_runtime_store.finish_reload(weapon_state: any, config: any, reload_started: number): boolean
+function weapon_runtime_store.finish_reload(weapon_state: WeaponRuntimeState, config: WeaponConfig, reload_started: number): boolean
 	if not weapon_runtime_store.is_reload_active(weapon_state, reload_started) then
 		return false
 	end
@@ -66,7 +71,7 @@ function weapon_runtime_store.finish_reload(weapon_state: any, config: any, relo
 	return true
 end
 
-function weapon_runtime_store.end_reload(weapon_state: any, reload_started: number): boolean
+function weapon_runtime_store.end_reload(weapon_state: WeaponRuntimeState, reload_started: number): boolean
 	if not weapon_runtime_store.is_reload_active(weapon_state, reload_started) then
 		return false
 	end
@@ -75,14 +80,14 @@ function weapon_runtime_store.end_reload(weapon_state: any, reload_started: numb
 	return true
 end
 
-function weapon_runtime_store.cancel_reload(weapon_state: any, reload_started: number)
+function weapon_runtime_store.cancel_reload(weapon_state: WeaponRuntimeState, reload_started: number)
 	if weapon_runtime_store.is_reload_active(weapon_state, reload_started) then
 		weapon_state.reloading = false
 		weapon_state.reload_started = nil
 	end
 end
 
-function weapon_runtime_store.can_consume_fire(weapon_state: any, config: any, now: number, grace_multiplier: number): (boolean, string?)
+function weapon_runtime_store.can_consume_fire(weapon_state: WeaponRuntimeState, config: WeaponConfig, now: number, grace_multiplier: number): (boolean, string?)
 	if weapon_state.reloading then
 		return false, "reloading"
 	end
@@ -95,7 +100,7 @@ function weapon_runtime_store.can_consume_fire(weapon_state: any, config: any, n
 	return true, nil
 end
 
-function weapon_runtime_store.consume_fire(weapon_state: any, now: number)
+function weapon_runtime_store.consume_fire(weapon_state: WeaponRuntimeState, now: number)
 	weapon_state.last_fire_time = now
 	weapon_state.magazine -= 1
 end

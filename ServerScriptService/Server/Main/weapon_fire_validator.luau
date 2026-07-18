@@ -3,6 +3,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ShotPattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
 local constants = require(script.Parent.server_constants)
 local weapon_runtime_store = require(script.Parent.weapon_runtime_store)
+local CombatTypes = require(script.Parent.CombatTypes)
+
+type WeaponConfig = CombatTypes.WeaponConfig
+type WeaponRuntimeState = CombatTypes.WeaponRuntimeState
 
 local weapon_fire_validator = {}
 
@@ -14,8 +18,8 @@ export type FireValidationResult = {
 	directions: { Vector3 }?,
 	character: Model?,
 	origin_part: BasePart?,
-	config: any?,
-	weapon_state: any?,
+	config: WeaponConfig?,
+	weapon_state: WeaponRuntimeState?,
 	fire_time: number?,
 }
 
@@ -60,7 +64,7 @@ local function normalize_direction(direction: any): Vector3?
 	return direction.Unit
 end
 
-local function normalize_directions(payload: any, config: any): { Vector3 }?
+local function normalize_directions(payload: any, config: WeaponConfig): { Vector3 }?
 	local max_pellets = ShotPattern.get_pellet_count(config)
 	local directions = {}
 	if typeof(payload) == "Vector3" then
@@ -103,7 +107,7 @@ local function validate_fire_time(fire_time: any): number?
 	return fire_time
 end
 
-function weapon_fire_validator.validate(ctx, player: Player, gun_name: any, origin: any, direction_payload: any, fire_time: any): FireValidationResult
+function weapon_fire_validator.validate(player: Player, gun_name: any, origin: any, direction_payload: any, fire_time: any): FireValidationResult
 	if player:GetAttribute("ragdolled") == true then
 		return reject("ragdolled")
 	end

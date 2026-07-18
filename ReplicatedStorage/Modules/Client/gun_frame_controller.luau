@@ -1,4 +1,3 @@
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -8,12 +7,10 @@ local GunFireController = require(ReplicatedStorage.Modules.Client.GunFireContro
 local GunMotionMath = require(ReplicatedStorage.Modules.Client.gun_motion_math)
 local GunMotionState = require(ReplicatedStorage.Modules.Client.GunMotionState)
 local GunReticleController = require(ReplicatedStorage.Modules.Client.GunReticleController)
-local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
+local GunBodyCameraViewmodel = require(ReplicatedStorage.Modules.Client.GunBodyCameraViewmodel)
 local GunViewmodelMotion = require(ReplicatedStorage.Modules.Client.GunViewmodelMotion)
 
 local gun_frame_controller = {}
-
-local local_player = Players.LocalPlayer
 
 local function get_anchor_pivot(viewmodel, anchor, target_cframe)
 	if not anchor or not anchor:IsA("BasePart") then
@@ -60,157 +57,7 @@ local function apply_arm_recoil(self, rotation)
 	end
 end
 
-local function get_body_camera_deadzone(self, mouse_delta, delta_time, aim_alpha)
-	if self.config.body_camera_enabled == false then
-		self.body_camera_deadzone = Vector3.zero
-		self.body_camera_deadzone_velocity = Vector3.zero
-		self.body_camera_mouse_delta = Vector2.zero
-		return CFrame.identity
-	end
-	local input_smoothing = self.config.body_camera_weapon_input_smoothing or 16
-	local input_alpha = 1 - math.exp(-input_smoothing * delta_time)
-	self.body_camera_mouse_delta = self.body_camera_mouse_delta:Lerp(mouse_delta, input_alpha)
-	local smoothed_mouse_delta = self.body_camera_mouse_delta
-	local hip_weight = 1 - math.clamp(aim_alpha, 0, 1)
-	local follow_weight = hip_weight + math.clamp(aim_alpha, 0, 1) * (self.config.body_camera_ads_weapon_follow or 0.85)
-	local side = math.clamp(
-		-smoothed_mouse_delta.X * (self.config.body_camera_weapon_side_response or 0.0012),
-		-(self.config.body_camera_weapon_side_limit or 0.11),
-		self.config.body_camera_weapon_side_limit or 0.11
-	)
-	local lift = math.clamp(
-		smoothed_mouse_delta.Y * (self.config.body_camera_weapon_lift_response or 0.00085),
-		-(self.config.body_camera_weapon_lift_limit or 0.06),
-		self.config.body_camera_weapon_lift_limit or 0.06
-	)
-	local pitch = math.clamp(
-		-smoothed_mouse_delta.Y * (self.config.body_camera_weapon_pitch_response or 0.006),
-		-math.rad(self.config.body_camera_weapon_pitch_limit or 7),
-		math.rad(self.config.body_camera_weapon_pitch_limit or 7)
-	)
-	local yaw = math.clamp(
-		-smoothed_mouse_delta.X * (self.config.body_camera_weapon_yaw_response or 0.0065),
-		-math.rad(self.config.body_camera_weapon_yaw_limit or 8),
-		math.rad(self.config.body_camera_weapon_yaw_limit or 8)
-	)
-	local roll = math.clamp(
-		-smoothed_mouse_delta.X * (self.config.body_camera_weapon_roll_response or 0.0035),
-		-math.rad(self.config.body_camera_weapon_roll_limit or 4.5),
-		math.rad(self.config.body_camera_weapon_roll_limit or 4.5)
-	)
-	local target = Vector3.new(side, lift, 0) * follow_weight
-	local rotation_target = Vector3.new(pitch, yaw, roll) * follow_weight
-	self.body_camera_deadzone, self.body_camera_deadzone_velocity = GunMotionMath.update_spring(
-		self.body_camera_deadzone,
-		self.body_camera_deadzone_velocity,
-		target,
-		self.config.body_camera_weapon_frequency or 4.2,
-		self.config.body_camera_weapon_damping or 0.7,
-		delta_time,
-		self.config.body_camera_weapon_limit or 0.18
-	)
-	self.body_camera_weapon_rotation, self.body_camera_weapon_rotation_velocity = GunMotionMath.update_spring(
-		self.body_camera_weapon_rotation,
-		self.body_camera_weapon_rotation_velocity,
-		rotation_target,
-		self.config.body_camera_weapon_rotation_frequency or 18,
-		self.config.body_camera_weapon_rotation_damping or 0.82,
-		delta_time,
-		math.rad(self.config.body_camera_weapon_rotation_limit or 12)
-	)
-	return CFrame.new(self.body_camera_deadzone.X, self.body_camera_deadzone.Y, 0) * CFrame.Angles(
-		self.body_camera_weapon_rotation.X,
-		self.body_camera_weapon_rotation.Y,
-		self.body_camera_weapon_rotation.Z
-	)
-end
 
-local function apply_body_camera_offset(self)
-	local movement_state = self.movement_state
-	if not movement_state then
-		return
-	end
-	movement_state.body_camera_offset = Vector3.zero
-	if self.config.body_camera_enabled ~= false then
-		return
-	end
-	local humanoid = movement_state.humanoid
-	if not humanoid then
-		return
-	end
-	local crouch_offset = movement_state.crouching and MovementConfig.CROUCH_CAMERA_OFFSET or Vector3.zero
-	humanoid.CameraOffset = (movement_state.base_camera_offset or Vector3.zero) + crouch_offset
-end
-
-local function get_body_camera_viewmodel_offset(self, aim_alpha)
-	if self.config.body_camera_enabled == false then
-		return CFrame.identity
-	end
-	local hip_offset = self.config.body_camera_viewmodel_offset or Vector3.zero
-	local ads_offset = self.config.body_camera_ads_viewmodel_offset or hip_offset
-	local ads_rotation = self.config.body_camera_ads_rotation or Vector3.zero
-	return CFrame.new(hip_offset:Lerp(ads_offset, aim_alpha)) * CFrame.Angles(
-		math.rad(ads_rotation.X * aim_alpha),
-		math.rad(ads_rotation.Y * aim_alpha),
-		math.rad(ads_rotation.Z * aim_alpha)
-	)
-end
-
-local function get_laser_dot(self)
-	if self.laser_dot and self.laser_dot.Parent then
-		return self.laser_dot
-	end
-	local dot = Instance.new("Part")
-	dot.Name = "LaserDot"
-	dot.Shape = Enum.PartType.Ball
-	dot.Size = Vector3.new(0.08, 0.08, 0.08)
-	dot.Material = Enum.Material.Neon
-	dot.Color = self.config.body_camera_laser_color or Color3.fromRGB(255, 35, 35)
-	dot.Anchored = true
-	dot.CanCollide = false
-	dot.CanTouch = false
-	dot.CanQuery = false
-	dot.CastShadow = false
-	dot.Parent = workspace.CurrentCamera
-	self.laser_dot = dot
-	return dot
-end
-
-local function update_laser_dot(self)
-	if self.config.body_camera_laser_enabled == false or not self.gun_model then
-		if self.laser_dot then
-			self.laser_dot.Transparency = 1
-		end
-		return
-	end
-	local muzzle_cframe = GunFireController.get_muzzle_cframe(self.gun_model)
-	local direction = GunFireController.get_preview_direction(self, muzzle_cframe)
-	local excluded = { self.viewmodel }
-	if local_player.Character then
-		table.insert(excluded, local_player.Character)
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = excluded
-	params.IgnoreWater = true
-	local max_distance = self.config.max_distance or 650
-	local result = workspace:Raycast(muzzle_cframe.Position, direction * max_distance, params)
-	local position = result and result.Position or muzzle_cframe.Position + direction * max_distance
-	local viewport_point = self.camera:WorldToViewportPoint(position)
-	if viewport_point.Z > 0 then
-		self.laser_dot_screen_position = Vector2.new(viewport_point.X, viewport_point.Y)
-	else
-		self.laser_dot_screen_position = nil
-	end
-	local dot = get_laser_dot(self)
-	dot.Transparency = self.config.body_camera_laser_transparency or 0.1
-	dot.Size = Vector3.one * (self.config.body_camera_laser_size or 0.08)
-	dot.CFrame = CFrame.new(position)
-end
-
-local function use_body_camera_ads(self)
-	return self.config.body_camera_enabled ~= false and self.config.body_camera_ads_lock == false
-end
 
 local function cleanup_duplicate_camera_viewmodels(self)
 	for _, child in self.camera:GetChildren() do
@@ -366,7 +213,7 @@ function gun_frame_controller.update(self, delta_time)
 		self.camera_recoil_velocity = Vector3.zero
 	end
 	local visible_aim_for_effects = math.clamp(self.aim_alpha or 0, 0, 1)
-	apply_body_camera_offset(self)
+	GunBodyCameraViewmodel.apply_camera_offset(self)
 	local movement_camera_motion = GunViewmodelMotion.get_camera_motion(
 		self.config,
 		self,
@@ -428,7 +275,7 @@ function gun_frame_controller.update(self, delta_time)
 	local sway_y = math.clamp(-camera_delta.X * hip_horizontal_sway * sway_multiplier, -math.rad(self.config.sway_limit), math.rad(self.config.sway_limit))
 	self.sway_current = self.sway_current:Lerp(Vector2.new(sway_x, sway_y), math.clamp(delta_time * self.config.sway_speed, 0, 1))
 	local view_offset = self.config.position_offset:Lerp(self.config.aim_position_offset, aim_curve)
-	local position_offset = CFrame.new(view_offset) * get_body_camera_viewmodel_offset(self, aim_curve)
+	local position_offset = CFrame.new(view_offset) * GunBodyCameraViewmodel.get_viewmodel_offset(self, aim_curve)
 	local rotation_offset = CFrame.Angles(
 		math.rad(self.config.rotation_offset.X),
 		math.rad(self.config.rotation_offset.Y),
@@ -436,7 +283,7 @@ function gun_frame_controller.update(self, delta_time)
 	)
 	local sway = CFrame.Angles(self.sway_current.X, self.sway_current.Y, 0)
 	local procedural = GunViewmodelMotion.get_procedural_motion(self.config, self, delta_time, aim_curve)
-	local body_camera_deadzone = get_body_camera_deadzone(self, mouse_delta, delta_time, visible_aim_alpha)
+	local body_camera_deadzone = GunBodyCameraViewmodel.get_deadzone(self, mouse_delta, delta_time, visible_aim_alpha)
 	local viewmodel_camera_cframe = BodyCameraMotion.get_viewmodel_cframe(
 		self,
 		self.config,
@@ -468,7 +315,7 @@ function gun_frame_controller.update(self, delta_time)
 		* sway
 		* procedural
 		* unequip_motion
-	if aim_curve > 0 and self.ads_point and use_body_camera_ads(self) then
+	if aim_curve > 0 and self.ads_point and GunBodyCameraViewmodel.use_ads(self) then
 		local ads_locked_motion = GunViewmodelMotion.get_ads_locked_motion(self.config, self, camera_delta, aim_curve)
 		local target_camera_part_cframe = base_camera_part_cframe * ads_locked_motion * viewmodel_recoil
 		local target_pivot = get_anchor_pivot(self.viewmodel, self.camera_anchor, target_camera_part_cframe)
@@ -519,7 +366,7 @@ function gun_frame_controller.update(self, delta_time)
 		corrected_pivot = target_ads_cframe * ads_locked_motion * target_ads_cframe:ToObjectSpace(corrected_pivot)
 		local final_pivot = current_pivot:Lerp(corrected_pivot, aim_path_curve)
 		self.viewmodel:PivotTo(final_pivot)
-	elseif aim_curve > 0 and self.sight_part and self.sight_part:IsA("BasePart") and not use_body_camera_ads(self) then
+	elseif aim_curve > 0 and self.sight_part and self.sight_part:IsA("BasePart") and not GunBodyCameraViewmodel.use_ads(self) then
 		self.viewmodel:PivotTo(get_anchor_pivot(self.viewmodel, self.camera_anchor, base_camera_part_cframe))
 		local sight_local = camera_cframe:PointToObjectSpace(self.sight_part.Position)
 		local ads_y_offset = self.config.ads_sight_y_offset or 0
@@ -532,7 +379,7 @@ function gun_frame_controller.update(self, delta_time)
 		local target_pivot = get_anchor_pivot(self.viewmodel, self.camera_anchor, target_camera_part_cframe)
 		self.viewmodel:PivotTo(target_pivot)
 	end
-	update_laser_dot(self)
+	GunBodyCameraViewmodel.update_laser_dot(self)
 	self:report_aim_state(false)
 end
 
