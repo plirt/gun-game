@@ -2,6 +2,7 @@ local match_service = {}
 
 local match_mode_registry = require(script.Parent.match_mode_registry)
 local constants = require(script.Parent.server_constants)
+local player_state = require(script.Parent.player_state)
 local MatchReplication = require(script.Parent.MatchReplication)
 local MatchTeams = require(script.Parent.MatchTeams)
 
@@ -115,6 +116,20 @@ local function ensure_score(player: Player): PlayerScore
 	state.scores[player] = score
 	sync_player_leaderstats(player)
 	return score
+end
+
+local function award_kill_cash(ctx, killer, victim)
+	if not is_player(killer) or not is_player(victim) then
+		return
+	end
+	local killer_state = player_state.ensure_player_state(killer)
+	killer_state.cash += constants.KILL_CASH_REWARD
+	player_state.sync_cash_leaderstat(killer, killer_state)
+	player_state.mark_dirty(killer)
+	local shop_updated = ctx.remotes:FindFirstChild("ShopUpdated")
+	if shop_updated and shop_updated:IsA("RemoteEvent") then
+		shop_updated:FireClient(killer, "KillReward", constants.KILL_CASH_REWARD)
+	end
 end
 
 local function reset_scores(ctx)
@@ -339,6 +354,7 @@ local function on_entity_died(ctx, victim, humanoid: Humanoid)
 			ensure_score(killer)
 		end
 		mode.score_kill(state.scores, state.team_scores, state.team_assignments, killer, victim)
+		award_kill_cash(ctx, killer, victim)
 		if is_player(killer) then
 			sync_player_leaderstats(killer)
 		end
