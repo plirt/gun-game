@@ -1,12 +1,3 @@
--- RuntimeGraph is a small dependency-injection and lifecycle kernel for game systems.
--- Why: implicit setup order through a shared context made services appear decoupled while
--- still depending on fields installed by earlier modules. The graph makes those edges
--- executable: missing services and cycles fail at startup instead of during a match.
---
--- Limits: factories must not yield forever and runtime-only peer lookups should use
--- try_get intentionally. destroy_all provides rollback, but cannot undo unmanaged Roblox
--- connections created by a service that does not expose a destroy method.
-
 local runtime_graph = {}
 runtime_graph.__index = runtime_graph
 

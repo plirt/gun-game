@@ -36,10 +36,6 @@ local function run_with_retries(callback): (boolean, any)
 	return false, last_error
 end
 
--- open claims a renewable datastore lease before returning profile data.
--- Why: UpdateAsync alone prevents write races inside one call, but an older server can still
--- overwrite a newer session minutes later. The lease turns that cross-server race into a
--- rejected write. A crashed server releases ownership automatically when the lease expires.
 function player_data_store.open(player: Player, session_id: string): (boolean, any)
 	local key = get_player_key(player)
 	local acquired = false

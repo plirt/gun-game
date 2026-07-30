@@ -134,8 +134,7 @@ function Main.start()
 	ctx = StateStore.bind_facade(store, ctx)
 	ctx.state_store = store
 
-	-- Controllers use the same lifecycle kernel as the server. Dependencies now document
-	-- which capability must exist before a controller installs callbacks into the facade.
+
 	local runtime = RuntimeGraph.new(ctx)
 	ctx.runtime = runtime
 	local function register(name, dependencies, controller, setup_argument)

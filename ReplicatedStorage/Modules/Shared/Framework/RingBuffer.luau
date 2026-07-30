@@ -1,9 +1,3 @@
--- RingBuffer provides bounded, allocation-stable history storage for high-frequency systems.
--- Why: replay and lag compensation need recent history, not unbounded logs. Removing index 1
--- from an array shifts every element and amplifies garbage collection under load.
---
--- Tradeoff: values() materializes an ordered snapshot for consumers that need random access.
--- Hot writers remain O(1); callers should avoid requesting values every frame.
 
 local ring_buffer = {}
 ring_buffer.__index = ring_buffer

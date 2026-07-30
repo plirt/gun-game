@@ -1,10 +1,3 @@
--- BountyTracker is a reusable state machine layered over match scoring.
--- Inputs are player deaths and time; outputs are a serializable bounty record plus reward
--- callbacks. It does not know about UI, remotes, teams, or a particular match mode.
---
--- Invariant: at most one target owns HVT attributes. clear() is the only transition that
--- removes them, so round resets, disconnects, claims, and survival share the same cleanup.
-
 local bounty_tracker = {}
 bounty_tracker.__index = bounty_tracker
 

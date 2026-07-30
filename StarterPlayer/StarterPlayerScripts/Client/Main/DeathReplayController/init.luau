@@ -1,11 +1,3 @@
--- Client replay orchestrator: records a bounded local world timeline, merges the server's
--- authoritative lethal-shot/camera data, and recreates actors, projectiles, viewmodel, and sound.
--- Snapshot encoding lives in ReplaySnapshotCodec and storage in RingBuffer so the orchestration
--- layer does not allocate a nested table for every part at 20 Hz.
---
--- Replays are intentionally observational, not a second physics simulation: topology is indexed
--- when a template is created, while late structural changes require a new template snapshot.
-
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

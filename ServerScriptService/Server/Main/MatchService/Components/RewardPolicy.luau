@@ -1,8 +1,3 @@
--- RewardPolicy is the economy boundary for combat outcomes.
--- Match rules decide what happened; this policy decides whether that outcome is payable and
--- performs one authoritative cash mutation. Keeping economy writes out of MatchService lets
--- other modes reuse scoring without inheriting this game's reward schedule.
-
 local reward_policy = {}
 
 function reward_policy.new(dependencies)

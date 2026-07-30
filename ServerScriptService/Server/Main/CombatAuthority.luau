@@ -1,10 +1,3 @@
--- CombatAuthority is the stable boundary between combat producers and match rules.
--- Weapons, grenades, and NPCs report combat through this object without requiring
--- MatchService or knowing which mode is active. MatchService binds the current policy once.
---
--- Default behavior permits non-self damage so combat can boot without a round provider.
--- Recording hooks intentionally default to no-op; they become authoritative after bind().
-
 local combat_authority = {}
 combat_authority.__index = combat_authority
 

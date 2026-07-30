@@ -131,8 +131,7 @@ function mission_service.start(ctx, map_id, player)
 	end
 
 	local resolved_map_id = type(map_id) == "string" and map_id ~= "" and map_id or constants.DEFAULT_MAP_ID
-	-- active_mission is the worker's source of truth; previously only mission_status was
-	-- assigned, leaving the completion loop permanently inert.
+	
 	active_mission = {
 		map_id = resolved_map_id,
 		complete = false,

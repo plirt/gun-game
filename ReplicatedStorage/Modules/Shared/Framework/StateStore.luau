@@ -1,11 +1,3 @@
--- StateStore owns declared mutable state behind a small observable API.
--- Why: passing one table that mixes services, callbacks, constants, and mutable gameplay
--- fields creates invisible coupling. A declared store lets controllers share state while
--- keeping service dependencies in RuntimeGraph.
---
--- Compatibility: bind_facade can expose declared keys through an existing context table.
--- This supports incremental migration; new systems should receive the store directly.
-
 local state_store = {}
 state_store.__index = state_store
 

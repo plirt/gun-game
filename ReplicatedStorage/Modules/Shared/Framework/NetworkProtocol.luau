@@ -1,12 +1,3 @@
--- NetworkProtocol is the single manifest for every game-facing remote.
--- Why: transport class, direction, reliability, and request budget used to be spread across
--- service implementations. A manifest makes the network surface inspectable and prevents a
--- stale RemoteEvent from silently replacing an intended UnreliableRemoteEvent.
---
--- Security boundary: this module describes and constructs transport only. Server handlers
--- must still validate payload meaning and enforce the listed policy; creating a remote never
--- makes client data trustworthy.
-
 local network_protocol = {}
 
 export type RemoteSpec = {

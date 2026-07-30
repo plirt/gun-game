@@ -298,8 +298,6 @@ local function update_movement(ctx, agent, now)
 	end
 
 	if state_name == "hostile" and is_combat_type(agent.npc_type) then
-		-- Perception is deliberately fixed-step and staggered. Movement can still follow the
-		-- cached target every frame without multiplying LOS queries by the render rate.
 		if perception_scheduler:should_run(agent, now)
 			or not agent.target_root
 			or not agent.target_root.Parent

@@ -1,12 +1,3 @@
--- ReplaySnapshotCodec converts mutable Roblox models into compact indexed snapshots.
--- Why: dictionary-of-table snapshots allocated one table per body part at 20 Hz. Templates
--- now own stable part ordering, so each frame stores two flat arrays and playback can lerp by
--- index. This keeps exact world reconstruction while substantially reducing GC pressure.
---
--- Limits: structural changes invalidate a template and require recloning. The codec records
--- transforms and local transparency, not arbitrary properties; new replayable properties
--- should be added as parallel sparse channels rather than per-part tables.
-
 local replay_snapshot_codec = {}
 
 function replay_snapshot_codec.index_model(root: Instance)

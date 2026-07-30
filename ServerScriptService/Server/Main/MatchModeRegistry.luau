@@ -1,8 +1,3 @@
--- Match modes implement one contract (create, score/update, should_end, serialize) and are
--- selected through this registry. MatchService owns lifecycle/replication while each module owns
--- only its rule set, allowing new modes without branching the round coordinator.
--- Mode definitions are immutable for a server lifetime; live tuning belongs in a config adapter.
-
 local free_for_all = require(script.Parent.match_modes.FreeForAll)
 local king_of_the_hill = require(script.Parent.match_modes.KingOfTheHill)
 local team_death_match = require(script.Parent.match_modes.TeamDeathMatch)

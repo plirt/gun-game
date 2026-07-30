@@ -34,9 +34,7 @@ function Main.start()
 		active_map_id = constants.DEFAULT_MAP_ID,
 		npc_hit_data = setmetatable({}, { __mode = "k" }),
 	}
-
-	-- The graph is the authoritative lifecycle. Dependencies below are executable design
-	-- decisions, so changing service order cannot silently create a half-initialized game.
+	
 	local runtime = RuntimeGraph.new(ctx)
 	ctx.runtime = runtime
 	local function register(name, dependencies, module)

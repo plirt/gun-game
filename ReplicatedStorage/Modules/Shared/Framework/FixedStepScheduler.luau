@@ -1,11 +1,3 @@
--- FixedStepScheduler gives many entities independent, staggered update budgets.
--- Why: running expensive perception or path queries for every NPC on every Heartbeat scales
--- with frame rate and creates synchronized spikes. Scheduling by deadline makes cost depend
--- on the declared simulation frequency instead.
---
--- Limits: this is cooperative scheduling, not a job system. Callers must keep each scheduled
--- unit bounded and choose an interval appropriate for gameplay responsiveness.
-
 local fixed_step_scheduler = {}
 fixed_step_scheduler.__index = fixed_step_scheduler
 

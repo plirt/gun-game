@@ -186,8 +186,7 @@ function player_state.ensure_player_state(player: Player): PlayerState
 	local ok, saved_data = player_data_store.open(player, session_id)
 	local migrated_data = ok and player_data_schema.migrate(saved_data, player) or nil
 	state = apply_saved_data(create_default_state(), migrated_data or inventory_array_to_map(saved_data))
-	-- A failed lease becomes read-only instead of risking a default profile overwriting
-	-- valid data owned by another live server.
+
 	read_only_players[player] = not ok or nil
 	states[player] = state
 	player_state.sync_cash_leaderstat(player, state)

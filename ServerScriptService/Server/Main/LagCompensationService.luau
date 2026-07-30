@@ -1,11 +1,3 @@
--- Server-side historical collision service for latency-compensated hitscan.
--- It records bounded root snapshots in a preallocated ring and caches character parts only
--- when descendants change; firing never walks every character descendant at 30 Hz.
---
--- Rewind is intentionally capped by LAG_COMPENSATION_HISTORY_SECONDS. Requests outside that
--- trust window are clamped, and interpolation reconstructs transient hitboxes without moving
--- live characters or transferring network ownership.
-
 local RunService = game:GetService("RunService")
 
 local constants = require(script.Parent.ServerConstants)

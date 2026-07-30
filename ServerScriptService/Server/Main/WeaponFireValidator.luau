@@ -1,9 +1,3 @@
--- Authoritative validation boundary for the untrusted fire remote.
--- The client may suggest aim, seed, and shot time; this module reconstructs spread and verifies
--- equip state, cadence, ammo, origin, direction count, timestamps, and geometry before damage.
--- Returning structured rejection codes lets WeaponService resynchronize state without exposing
--- validation policy to presentation code.
-
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ShotPattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
