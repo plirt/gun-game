@@ -1,4 +1,4 @@
-local WeaponConfig = {}
+local weapon_config = {}
 
 local DEFAULT = {
 	name = "Rifle",
@@ -153,11 +153,11 @@ local function merge(base, overrides)
 	return result
 end
 
-function WeaponConfig.get_defaults()
+function weapon_config.get_defaults()
 	return table.clone(DEFAULT)
 end
 
-function WeaponConfig.normalize(config)
+function weapon_config.normalize(config)
 	local normalized = merge(DEFAULT, config)
 
 	normalized.seconds_per_shot = 60 / math.max(normalized.fire_rate, 1)
@@ -165,5 +165,5 @@ function WeaponConfig.normalize(config)
 	normalized.reload_tactical_time = normalized.tactical_reload_time or normalized.reload_time
 	return normalized
 end
-return WeaponConfig
+return weapon_config
 

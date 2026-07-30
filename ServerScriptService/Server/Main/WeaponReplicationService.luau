@@ -1,4 +1,4 @@
-local weapon_replication_service = {}
+local WeaponReplicationService = {}
 
 local MAX_REPLICATION_DISTANCE = 180
 local MAX_REPLICATION_DISTANCE_SQUARED = MAX_REPLICATION_DISTANCE * MAX_REPLICATION_DISTANCE
@@ -57,7 +57,7 @@ local function get_state(dependencies)
 	return state
 end
 
-function weapon_replication_service.queue_fire(
+function WeaponReplicationService.queue_fire(
 	dependencies: Dependencies,
 	shooter: Instance,
 	gun_name: string,
@@ -96,14 +96,14 @@ function weapon_replication_service.queue_fire(
 	end
 end
 
-function weapon_replication_service.replicate_fire(
+function WeaponReplicationService.replicate_fire(
 	dependencies: Dependencies,
 	player: Player,
 	gun_name: string,
 	origin: Vector3,
 	directions: { Vector3 }
 )
-	weapon_replication_service.queue_fire(dependencies, player, gun_name, origin, directions, true)
+	WeaponReplicationService.queue_fire(dependencies, player, gun_name, origin, directions, true)
 end
 
-return weapon_replication_service
+return WeaponReplicationService

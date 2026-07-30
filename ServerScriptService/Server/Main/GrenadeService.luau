@@ -5,27 +5,27 @@ local player_state = require(script.Parent.PlayerState)
 local constants = require(script.Parent.ServerConstants)
 local ThrowableDriver = require(script.Parent.Combat.Drivers.ThrowableDriver)
 
-local grenade_service = {}
+local GrenadeService = {}
 
-local utility_item_id = "GRENADE"
-local utility_slot = 3
-local replenish_seconds = 1.5
-local ready_attribute = "grenade_ready_at"
-local fuse_seconds = 3
-local throw_speed = 78
-local throw_lift = 12
-local spawn_distance = 2.4
-local explosion_radius = 20
-local maximum_damage = 90
-local minimum_damage = 18
-local self_damage_multiplier = 0.65
-local explosion_origin_lift = 0.45
-local target_sample_lift = 0.65
-local ragdoll_duration = 1.8
-local minimum_knockback = 0.55
-local maximum_knockback = 1.65
-local shake_radius = 90
-local explosion_light_duration = 0.14
+local UTILITY_ITEM_ID = "GRENADE"
+local UTILITY_SLOT = 3
+local REPLENISH_SECONDS = 1.5
+local READY_ATTRIBUTE = "grenade_ready_at"
+local FUSE_SECONDS = 3
+local THROW_SPEED = 78
+local THROW_LIFT = 12
+local SPAWN_DISTANCE = 2.4
+local EXPLOSION_RADIUS = 20
+local MAXIMUM_DAMAGE = 90
+local MINIMUM_DAMAGE = 18
+local SELF_DAMAGE_MULTIPLIER = 0.65
+local EXPLOSION_ORIGIN_LIFT = 0.45
+local TARGET_SAMPLE_LIFT = 0.65
+local RAGDOLL_DURATION = 1.8
+local MINIMUM_KNOCKBACK = 0.55
+local MAXIMUM_KNOCKBACK = 1.65
+local SHAKE_RADIUS = 90
+local EXPLOSION_LIGHT_DURATION = 0.14
 
 local held_grenades = setmetatable({}, { __mode = "k" })
 local last_equip_requests = setmetatable({}, { __mode = "k" })
@@ -123,7 +123,7 @@ local function validate_direction(direction)
 end
 
 local function get_spawn_position(character, origin_part, direction)
-	local offset = direction * spawn_distance
+	local offset = direction * SPAWN_DISTANCE
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
@@ -155,7 +155,7 @@ local function prepare_grenade(template, position, direction)
 	grenade:PivotTo(CFrame.lookAt(position, position + direction))
 	grenade.Parent = get_or_create_active_folder()
 	main:SetNetworkOwner(nil)
-	main.AssemblyLinearVelocity = direction * throw_speed + Vector3.new(0, throw_lift, 0)
+	main.AssemblyLinearVelocity = direction * THROW_SPEED + Vector3.new(0, THROW_LIFT, 0)
 	main.AssemblyAngularVelocity = Vector3.new(8, 11, 6)
 	return grenade
 end
@@ -185,8 +185,8 @@ local function get_target_models(ctx)
 end
 
 local function has_explosion_line_of_sight(position, target_model, target_part, grenade, attacker_character)
-	local origin = position + Vector3.new(0, explosion_origin_lift, 0)
-	local target_position = target_part.Position + Vector3.new(0, target_sample_lift, 0)
+	local origin = position + Vector3.new(0, EXPLOSION_ORIGIN_LIFT, 0)
+	local target_position = target_part.Position + Vector3.new(0, TARGET_SAMPLE_LIFT, 0)
 	local offset = target_position - origin
 	if offset.Magnitude <= 0.1 then
 		return true
@@ -209,7 +209,7 @@ local function apply_explosion_damage(ctx, attacker, grenade, position)
 			continue
 		end
 		local distance = (root.Position - position).Magnitude
-		if distance > explosion_radius then
+		if distance > EXPLOSION_RADIUS then
 			continue
 		end
 		local is_self_damage = target.entity == attacker
@@ -219,16 +219,16 @@ local function apply_explosion_damage(ctx, attacker, grenade, position)
 		if not has_explosion_line_of_sight(position, target.model, root, grenade, attacker_character) then
 			continue
 		end
-		local alpha = 1 - math.clamp(distance / explosion_radius, 0, 1)
-		local damage = minimum_damage + (maximum_damage - minimum_damage) * alpha
+		local alpha = 1 - math.clamp(distance / EXPLOSION_RADIUS, 0, 1)
+		local damage = MINIMUM_DAMAGE + (MAXIMUM_DAMAGE - MINIMUM_DAMAGE) * alpha
 		if is_self_damage then
-			damage *= self_damage_multiplier
+			damage *= SELF_DAMAGE_MULTIPLIER
 		end
 		local hit_direction = root.Position - position
 		hit_direction = hit_direction.Magnitude > 0.01 and hit_direction.Unit or Vector3.yAxis
 		local lethal = humanoid.Health <= damage
-		local duration = lethal and nil or ragdoll_duration
-		local knockback = minimum_knockback + (maximum_knockback - minimum_knockback) * alpha
+		local duration = lethal and nil or RAGDOLL_DURATION
+		local knockback = MINIMUM_KNOCKBACK + (MAXIMUM_KNOCKBACK - MINIMUM_KNOCKBACK) * alpha
 		ctx.runtime:get("RagdollService").apply(ctx, target.model, position, hit_direction, root.Position, duration, knockback)
 		table.insert(applications, {
 			humanoid = humanoid,
@@ -272,7 +272,7 @@ local function apply_explosion_damage(ctx, attacker, grenade, position)
 				health_after = health_after,
 			})
 		end,
-	}, attacker, applications, utility_item_id)
+	}, attacker, applications, UTILITY_ITEM_ID)
 end
 
 local function emit_explosion_effects(position, grenade)
@@ -309,7 +309,7 @@ local function emit_explosion_effects(position, grenade)
 				end)
 			elseif descendant:IsA("Light") then
 				descendant.Enabled = true
-				task.delay(explosion_light_duration, function()
+				task.delay(EXPLOSION_LIGHT_DURATION, function()
 					if descendant.Parent then
 						descendant.Enabled = false
 					end
@@ -328,7 +328,7 @@ local function detonate(ctx, remote, attacker, grenade, event_stream)
 	local position = main and main.Position or grenade:GetPivot().Position
 	event_stream:emit("throwable_detonated", {
 		actor = attacker,
-		item_id = utility_item_id,
+		item_id = UTILITY_ITEM_ID,
 		position = position,
 	})
 	apply_explosion_damage(ctx, attacker, grenade, position)
@@ -336,15 +336,15 @@ local function detonate(ctx, remote, attacker, grenade, event_stream)
 	for _, player in ctx.Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") and (root.Position - position).Magnitude <= shake_radius then
-			remote:FireClient(player, position, shake_radius)
+		if root and root:IsA("BasePart") and (root.Position - position).Magnitude <= SHAKE_RADIUS then
+			remote:FireClient(player, position, SHAKE_RADIUS)
 		end
 	end
 	grenade:Destroy()
 end
 
 local function is_available(player)
-	local ready_at = player:GetAttribute(ready_attribute)
+	local ready_at = player:GetAttribute(READY_ATTRIBUTE)
 	return type(ready_at) ~= "number" or workspace:GetServerTimeNow() >= ready_at
 end
 
@@ -356,14 +356,14 @@ local function can_throw(ctx, player)
 		return false, "replenishing"
 	end
 	local state = player_state.ensure_player_state(player)
-	if not state.inventory[utility_item_id] or state.loadout[utility_slot] ~= utility_item_id then
+	if not state.inventory[UTILITY_ITEM_ID] or state.loadout[UTILITY_SLOT] ~= UTILITY_ITEM_ID then
 		return false, "invalid_loadout"
 	end
 	return true
 end
 
 local function send_throw_result(remote, player, request_id, success, reason)
-	remote:FireClient(player, request_id, success, player:GetAttribute(ready_attribute) or 0, reason)
+	remote:FireClient(player, request_id, success, player:GetAttribute(READY_ATTRIBUTE) or 0, reason)
 end
 
 local function execute_throw(ctx, explode_remote, player, direction, event_stream)
@@ -378,22 +378,22 @@ local function execute_throw(ctx, explode_remote, player, direction, event_strea
 		return false, "spawn_failed"
 	end
 	remove_held_grenade(player)
-	local ready_at = workspace:GetServerTimeNow() + replenish_seconds
-	player:SetAttribute(ready_attribute, ready_at)
+	local ready_at = workspace:GetServerTimeNow() + REPLENISH_SECONDS
+	player:SetAttribute(READY_ATTRIBUTE, ready_at)
 	event_stream:emit("throwable_created", {
 		actor = player,
-		item_id = utility_item_id,
+		item_id = UTILITY_ITEM_ID,
 		position = position,
 		direction = direction,
 	})
-	task.delay(fuse_seconds, detonate, ctx, explode_remote, player, grenade, event_stream)
+	task.delay(FUSE_SECONDS, detonate, ctx, explode_remote, player, grenade, event_stream)
 	return true, {
 		instance = grenade,
 		ready_at = ready_at,
 	}
 end
 
-function grenade_service.setup(ctx)
+function GrenadeService.setup(ctx)
 	local event_stream = ctx.runtime:get("CombatEventStream")
 	ctx.runtime:get("WeaponDriverRegistry"):replace("Throwable", ThrowableDriver.new(event_stream))
 	local equip_remote = ctx.remote_map.GrenadeEquip
@@ -414,7 +414,7 @@ function grenade_service.setup(ctx)
 			return
 		end
 		local state = player_state.ensure_player_state(player)
-		if is_available(player) and state.inventory[utility_item_id] and state.loadout[utility_slot] == utility_item_id then
+		if is_available(player) and state.inventory[UTILITY_ITEM_ID] and state.loadout[UTILITY_SLOT] == UTILITY_ITEM_ID then
 			equip_held_grenade(player)
 		end
 	end)
@@ -442,7 +442,7 @@ function grenade_service.setup(ctx)
 			return
 		end
 		local result = ctx.runtime:get("CombatPipeline"):activate(player, "Throwable", {
-			item_id = utility_item_id,
+			item_id = UTILITY_ITEM_ID,
 			requires_equipped = false,
 			direction = direction,
 			execute = function(actor, action, stream)
@@ -458,4 +458,4 @@ function grenade_service.setup(ctx)
 	end)
 end
 
-return grenade_service
+return GrenadeService

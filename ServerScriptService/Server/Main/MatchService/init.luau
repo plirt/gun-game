@@ -1,10 +1,10 @@
-local match_service = {}
+local MatchService = {}
 
 local match_mode_registry = require(script.Parent.MatchModeRegistry)
 local constants = require(script.Parent.ServerConstants)
 local player_state = require(script.Parent.PlayerState)
-local MatchReplication = require(script.Parent.MatchReplication)
-local MatchTeams = require(script.Parent.MatchTeams)
+local match_replication = require(script.Parent.MatchReplication)
+local match_teams = require(script.Parent.MatchTeams)
 local BountyTracker = require(script.Components.BountyTracker)
 local RewardPolicy = require(script.Components.RewardPolicy)
 
@@ -27,7 +27,7 @@ type WinnerList = { Winner }
 local DAMAGE_CREDIT_SECONDS = 8
 local DEFAULT_UPDATE_INTERVAL = 5
 local OBJECTIVE_UPDATE_INTERVAL = 1
-local damage_enabled_phases = {
+local DAMAGE_ENABLED_PHASES = {
 	round = true,
 }
 
@@ -152,7 +152,7 @@ local function reset_scores(ctx)
 end
 
 local function broadcast(ctx, winners: WinnerList?)
-	MatchReplication.broadcast(ctx.remotes, state, mode_rotation, winners)
+	match_replication.broadcast(ctx.remotes, state, mode_rotation, winners)
 end
 
 local function clear_bounty()
@@ -185,7 +185,7 @@ local function queue_vote_broadcast(ctx)
 end
 
 local function broadcast_to_player(ctx, player: Player, winners: WinnerList?)
-	MatchReplication.broadcast_to_player(ctx.remotes, state, mode_rotation, player, winners)
+	match_replication.broadcast_to_player(ctx.remotes, state, mode_rotation, player, winners)
 end
 
 local function next_mode()
@@ -288,12 +288,12 @@ local function start_round(ctx)
 		starts_at = os.clock(),
 		ends_at = os.clock() + mode.round_seconds,
 	}
-	MatchTeams.assign_round_teams(ctx.Players, state, mode, match_mode_registry)
+	match_teams.assign_round_teams(ctx.Players, state, mode, match_mode_registry)
 	local npcs = workspace:FindFirstChild("Npcs")
 	if npcs then
 		for _, npc in npcs:GetChildren() do
 			if npc:IsA("Model") then
-				MatchTeams.assign_npc_to_round(state, mode_rotation, npc)
+				match_teams.assign_npc_to_round(state, mode_rotation, npc)
 			end
 		end
 	end
@@ -414,41 +414,41 @@ local function bind_npc(ctx, npc)
 		return
 	end
 	bound_humanoids[humanoid] = true
-	MatchTeams.assign_npc_to_round(state, mode_rotation, npc)
+	match_teams.assign_npc_to_round(state, mode_rotation, npc)
 	humanoid.Died:Connect(function()
 		on_entity_died(ctx, npc, humanoid)
 	end)
 end
 
-function match_service.register_npc(ctx, npc)
+function MatchService.register_npc(ctx, npc)
 	bind_npc(ctx, npc)
 end
 
-function match_service.get_combat_entity(ctx, humanoid: Humanoid)
+function MatchService.get_combat_entity(ctx, humanoid: Humanoid)
 	return get_combat_entity(ctx, humanoid)
 end
 
-function match_service.record_damage(ctx, attacker, humanoid: Humanoid)
+function MatchService.record_damage(ctx, attacker, humanoid: Humanoid)
 	local victim = get_combat_entity(ctx, humanoid)
-	if not victim or victim == attacker or not match_service.can_damage(ctx, attacker, victim) then
+	if not victim or victim == attacker or not MatchService.can_damage(ctx, attacker, victim) then
 		return
 	end
 	credit_recent_damage(humanoid, attacker)
 end
 
-function match_service.record_death(ctx, humanoid: Humanoid)
+function MatchService.record_death(ctx, humanoid: Humanoid)
 	local victim = get_combat_entity(ctx, humanoid)
 	if victim then
 		on_entity_died(ctx, victim, humanoid)
 	end
 end
 
-function match_service.can_damage(ctx, attacker, victim): boolean
+function MatchService.can_damage(ctx, attacker, victim): boolean
 	if not attacker or not victim or attacker == victim then
 		return false
 	end
 	local match = state.current_match
-	if damage_enabled_phases[state.phase] ~= true or not match then
+	if DAMAGE_ENABLED_PHASES[state.phase] ~= true or not match then
 		return false
 	end
 	local mode = match_mode_registry.get_module(match.id)
@@ -458,11 +458,11 @@ function match_service.can_damage(ctx, attacker, victim): boolean
 	return mode.can_damage(state.team_assignments, attacker, victim)
 end
 
-function match_service.is_round_active()
+function MatchService.is_round_active()
 	return state.phase == "round" and state.current_match ~= nil
 end
 
-function match_service.get_objective_position()
+function MatchService.get_objective_position()
 	local match = state.current_match
 	if state.phase ~= "round" or not match or match.objective ~= "hill" then
 		return nil
@@ -472,7 +472,7 @@ function match_service.get_objective_position()
 	return hill and hill:IsA("BasePart") and hill.Position or nil
 end
 
-function match_service.setup(ctx)
+function MatchService.setup(ctx)
 	rewards = RewardPolicy.new({
 		is_player = is_player,
 		is_npc = is_npc,
@@ -485,21 +485,21 @@ function match_service.setup(ctx)
 	end)
 	ctx.combat_authority:bind({
 		get_combat_entity = function(humanoid)
-			return match_service.get_combat_entity(ctx, humanoid)
+			return MatchService.get_combat_entity(ctx, humanoid)
 		end,
 		can_damage = function(attacker, victim)
-			return match_service.can_damage(ctx, attacker, victim)
+			return MatchService.can_damage(ctx, attacker, victim)
 		end,
 		record_damage = function(attacker, humanoid)
-			match_service.record_damage(ctx, attacker, humanoid)
+			MatchService.record_damage(ctx, attacker, humanoid)
 		end,
 		record_death = function(humanoid)
-			match_service.record_death(ctx, humanoid)
+			MatchService.record_death(ctx, humanoid)
 		end,
-		get_objective_position = match_service.get_objective_position,
+		get_objective_position = MatchService.get_objective_position,
 	})
-	MatchReplication.get_remote(ctx.remotes, "MatchState")
-	MatchReplication.get_remote(ctx.remotes, "MatchVote").OnServerEvent:Connect(function(player, mode_id)
+	match_replication.get_remote(ctx.remotes, "MatchState")
+	match_replication.get_remote(ctx.remotes, "MatchVote").OnServerEvent:Connect(function(player, mode_id)
 		on_vote(ctx, player, mode_id)
 	end)
 	for _, player in ctx.Players:GetPlayers() do
@@ -518,7 +518,7 @@ function match_service.setup(ctx)
 		end)
 	end
 	ctx.Players.PlayerAdded:Connect(function(player)
-		MatchTeams.assign_joining_player(state, mode_rotation, player)
+		match_teams.assign_joining_player(state, mode_rotation, player)
 		ensure_score(player)
 		player.CharacterAdded:Connect(function(character)
 			bind_character(ctx, player, character)
@@ -564,4 +564,4 @@ function match_service.setup(ctx)
 	end)
 end
 
-return match_service
+return MatchService

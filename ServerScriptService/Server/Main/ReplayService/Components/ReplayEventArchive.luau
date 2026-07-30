@@ -1,5 +1,5 @@
-local replay_event_archive = {}
-replay_event_archive.__index = replay_event_archive
+local ReplayEventArchive = {}
+ReplayEventArchive.__index = ReplayEventArchive
 
 local INCLUDED_TYPES = {
 	weapon_activated = true,
@@ -9,12 +9,12 @@ local INCLUDED_TYPES = {
 	damage_applied = true,
 }
 
-function replay_event_archive.new(event_stream, history_seconds, max_events)
+function ReplayEventArchive.new(event_stream, history_seconds, max_events)
 	return setmetatable({
 		event_stream = event_stream,
 		history_seconds = history_seconds,
 		max_events = max_events,
-	}, replay_event_archive)
+	}, ReplayEventArchive)
 end
 
 local function get_actor_fields(actor)
@@ -27,7 +27,7 @@ local function get_actor_fields(actor)
 	return nil, actor.Name
 end
 
-function replay_event_archive:serialize(lethal_time)
+function ReplayEventArchive:serialize(lethal_time)
 	local events = self.event_stream:get_since(lethal_time - self.history_seconds, function(event)
 		return INCLUDED_TYPES[event.type] == true
 	end)
@@ -58,4 +58,4 @@ function replay_event_archive:serialize(lethal_time)
 	return serialized
 end
 
-return replay_event_archive
+return ReplayEventArchive

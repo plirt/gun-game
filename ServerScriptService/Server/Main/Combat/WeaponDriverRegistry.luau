@@ -1,13 +1,13 @@
-local weapon_driver_registry = {}
-weapon_driver_registry.__index = weapon_driver_registry
+local WeaponDriverRegistry = {}
+WeaponDriverRegistry.__index = WeaponDriverRegistry
 
-function weapon_driver_registry.new()
+function WeaponDriverRegistry.new()
 	return setmetatable({
 		drivers = {},
-	}, weapon_driver_registry)
+	}, WeaponDriverRegistry)
 end
 
-function weapon_driver_registry:register(driver_id, driver)
+function WeaponDriverRegistry:register(driver_id, driver)
 	assert(type(driver_id) == "string" and driver_id ~= "", "driver_id is required")
 	assert(type(driver) == "table", "driver is required")
 	assert(type(driver.validate) == "function", "driver.validate is required")
@@ -17,7 +17,7 @@ function weapon_driver_registry:register(driver_id, driver)
 	return driver
 end
 
-function weapon_driver_registry:replace(driver_id, driver)
+function WeaponDriverRegistry:replace(driver_id, driver)
 	assert(type(driver_id) == "string" and driver_id ~= "", "driver_id is required")
 	assert(type(driver) == "table", "driver is required")
 	assert(type(driver.validate) == "function", "driver.validate is required")
@@ -26,11 +26,11 @@ function weapon_driver_registry:replace(driver_id, driver)
 	return driver
 end
 
-function weapon_driver_registry:get(driver_id)
+function WeaponDriverRegistry:get(driver_id)
 	return self.drivers[driver_id]
 end
 
-function weapon_driver_registry:get_ids()
+function WeaponDriverRegistry:get_ids()
 	local ids = {}
 	for driver_id in self.drivers do
 		table.insert(ids, driver_id)
@@ -39,4 +39,4 @@ function weapon_driver_registry:get_ids()
 	return ids
 end
 
-return weapon_driver_registry
+return WeaponDriverRegistry

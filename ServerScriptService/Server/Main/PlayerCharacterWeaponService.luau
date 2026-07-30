@@ -1,8 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local player_character_weapon_service = {}
+local PlayerCharacterWeaponService = {}
 
-local AttachmentModifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
+local attachment_modifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
 local player_state = require(script.Parent.PlayerState)
 local constants = require(script.Parent.ServerConstants)
 local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
@@ -101,7 +101,7 @@ local function play_external_idle(player, character, gun)
 	external_idle_tracks[player] = track
 end
 
-function player_character_weapon_service.play_external_fire(player: Player)
+function PlayerCharacterWeaponService.play_external_fire(player: Player)
 	local character = player.Character
 	local gun = character and character:FindFirstChild(CHARACTER_GUN_NAME)
 	if not character or not gun then
@@ -219,7 +219,7 @@ local function equip_character_gun(ctx, player, gun_name)
 	gun.Name = CHARACTER_GUN_NAME
 	gun:SetAttribute("gun_name", gun_name)
 	local state = player_state.ensure_player_state(player)
-	AttachmentModifier.apply_loadout(gun, state.attachments[gun_name])
+	attachment_modifier.apply_loadout(gun, state.attachments[gun_name])
 	gun.Parent = character
 	if not attach_to_character(character, gun, gun_name) then
 		gun:Destroy()
@@ -254,15 +254,15 @@ local function set_equipped(ctx, player, gun_name, equipped)
 	end
 end
 
-function player_character_weapon_service.get_equipped_gun(player: Player): string?
+function PlayerCharacterWeaponService.get_equipped_gun(player: Player): string?
 	return equipped_guns[player]
 end
 
-function player_character_weapon_service.is_equipped(player: Player, gun_name: string): boolean
+function PlayerCharacterWeaponService.is_equipped(player: Player, gun_name: string): boolean
 	return equipped_guns[player] == gun_name
 end
 
-function player_character_weapon_service.setup(ctx)
+function PlayerCharacterWeaponService.setup(ctx)
 
 	ctx.remotes.WeaponEquip.OnServerEvent:Connect(function(player, gun_name, equipped)
 		if type(equipped) ~= "boolean"
@@ -332,5 +332,5 @@ function player_character_weapon_service.setup(ctx)
 		end)
 	end
 end
-return player_character_weapon_service
+return PlayerCharacterWeaponService
 

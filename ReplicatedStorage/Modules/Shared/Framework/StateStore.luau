@@ -1,7 +1,7 @@
-local state_store = {}
-state_store.__index = state_store
+local StateStore = {}
+StateStore.__index = StateStore
 
-function state_store.new(initial_values: { [string]: any }?, declared_keys: { string }?)
+function StateStore.new(initial_values: { [string]: any }?, declared_keys: { string }?)
 	local declared = {}
 	for _, key in declared_keys or {} do
 		assert(type(key) == "string" and key ~= "", "state keys must be non-empty strings")
@@ -15,19 +15,19 @@ function state_store.new(initial_values: { [string]: any }?, declared_keys: { st
 		declared = declared,
 		listeners = {},
 		version = 0,
-	}, state_store)
+	}, StateStore)
 end
 
-function state_store:has(key: string): boolean
+function StateStore:has(key: string): boolean
 	return self.declared[key] == true
 end
 
-function state_store:get(key: string)
+function StateStore:get(key: string)
 	assert(self:has(key), string.format("undeclared state key %s", key))
 	return self.values[key]
 end
 
-function state_store:set(key: string, value: any)
+function StateStore:set(key: string, value: any)
 	assert(self:has(key), string.format("undeclared state key %s", key))
 	local previous = self.values[key]
 	if previous == value then
@@ -44,11 +44,11 @@ function state_store:set(key: string, value: any)
 	return true
 end
 
-function state_store:update(key: string, transform: (any) -> any)
+function StateStore:update(key: string, transform: (any) -> any)
 	return self:set(key, transform(self:get(key)))
 end
 
-function state_store:subscribe(key: string, callback: (any, any, number) -> ())
+function StateStore:subscribe(key: string, callback: (any, any, number) -> ())
 	assert(self:has(key), string.format("undeclared state key %s", key))
 	assert(type(callback) == "function", "listener must be a function")
 	local listeners = self.listeners[key]
@@ -66,11 +66,11 @@ function state_store:subscribe(key: string, callback: (any, any, number) -> ())
 	end
 end
 
-function state_store:snapshot()
+function StateStore:snapshot()
 	return table.clone(self.values)
 end
 
-function state_store.bind_facade(store, facade: { [any]: any })
+function StateStore.bind_facade(store, facade: { [any]: any })
 	return setmetatable(facade, {
 		__index = function(_, key)
 			if type(key) == "string" and store:has(key) then
@@ -88,4 +88,4 @@ function state_store.bind_facade(store, facade: { [any]: any })
 	})
 end
 
-return state_store
+return StateStore

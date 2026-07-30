@@ -1,9 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local WeaponReloadPlan = require(ReplicatedStorage.Modules.Shared.WeaponReloadPlan)
+local weapon_reload_plan = require(ReplicatedStorage.Modules.Shared.WeaponReloadPlan)
 local weapon_runtime_store = require(script.Parent.WeaponRuntimeStore)
 
-local weapon_reload_service = {}
+local WeaponReloadService = {}
 
 local function notify(on_state_changed)
 	if on_state_changed then
@@ -41,7 +41,7 @@ local function run_per_round_reload(player, gun_name, weapon_state, config, relo
 	end)
 end
 
-function weapon_reload_service.reload(player: Player, gun_name: any, on_state_changed): { ok: boolean, code: string? }
+function WeaponReloadService.reload(player: Player, gun_name: any, on_state_changed): { ok: boolean, code: string? }
 	if type(gun_name) ~= "string" then
 		return { ok = false, code = "bad_request" }
 	end
@@ -60,7 +60,7 @@ function weapon_reload_service.reload(player: Player, gun_name: any, on_state_ch
 	if weapon_state.reserve <= 0 then
 		return { ok = false, code = "no_reserve" }
 	end
-	local reload_plan = WeaponReloadPlan.build(config, weapon_state.magazine, weapon_state.reserve)
+	local reload_plan = weapon_reload_plan.build(config, weapon_state.magazine, weapon_state.reserve)
 	if reload_plan.round_count <= 0 then
 		return { ok = false, code = "nothing_to_load" }
 	end
@@ -78,4 +78,4 @@ function weapon_reload_service.reload(player: Player, gun_name: any, on_state_ch
 	return { ok = true }
 end
 
-return weapon_reload_service
+return WeaponReloadService

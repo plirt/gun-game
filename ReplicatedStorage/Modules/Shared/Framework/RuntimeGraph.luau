@@ -1,5 +1,5 @@
-local runtime_graph = {}
-runtime_graph.__index = runtime_graph
+local RuntimeGraph = {}
+RuntimeGraph.__index = RuntimeGraph
 
 export type Scope = {
 	core: { [string]: any },
@@ -15,13 +15,13 @@ export type RuntimeGraph = typeof(setmetatable({} :: {
 	start_order: { string },
 	states: { [string]: string },
 	sealed: boolean,
-}, runtime_graph))
+}, RuntimeGraph))
 
 local function assert_name(name: any)
 	assert(type(name) == "string" and name ~= "", "service name must be a non-empty string")
 end
 
-function runtime_graph.new(core: { [string]: any }?): RuntimeGraph
+function RuntimeGraph.new(core: { [string]: any }?): RuntimeGraph
 	return setmetatable({
 		core = core or {},
 		definitions = {},
@@ -30,10 +30,10 @@ function runtime_graph.new(core: { [string]: any }?): RuntimeGraph
 		start_order = {},
 		states = {},
 		sealed = false,
-	}, runtime_graph)
+	}, RuntimeGraph)
 end
 
-function runtime_graph:register(name: string, dependencies: { string }?, factory: (Scope) -> any)
+function RuntimeGraph:register(name: string, dependencies: { string }?, factory: (Scope) -> any)
 	assert(not self.sealed, "runtime is sealed")
 	assert_name(name)
 	assert(self.definitions[name] == nil, string.format("service %s is already registered", name))
@@ -52,11 +52,11 @@ function runtime_graph:register(name: string, dependencies: { string }?, factory
 	return self
 end
 
-function runtime_graph:try_get(name: string)
+function RuntimeGraph:try_get(name: string)
 	return self.instances[name]
 end
 
-function runtime_graph:get(name: string)
+function RuntimeGraph:get(name: string)
 	local instance = self.instances[name]
 	assert(instance ~= nil, string.format("service %s has not started", name))
 	return instance
@@ -101,7 +101,7 @@ local function start_definition(graph: RuntimeGraph, name: string, chain: { stri
 	table.insert(graph.start_order, name)
 end
 
-function runtime_graph:start_all()
+function RuntimeGraph:start_all()
 	assert(not self.sealed, "runtime has already started")
 	local scope = make_scope(self)
 	local ok, start_error = xpcall(function()
@@ -117,7 +117,7 @@ function runtime_graph:start_all()
 	return self
 end
 
-function runtime_graph:destroy_all()
+function RuntimeGraph:destroy_all()
 	for index = #self.start_order, 1, -1 do
 		local name = self.start_order[index]
 		local instance = self.instances[name]
@@ -134,8 +134,8 @@ function runtime_graph:destroy_all()
 	self.sealed = false
 end
 
-function runtime_graph:get_start_order(): { string }
+function RuntimeGraph:get_start_order(): { string }
 	return table.clone(self.start_order)
 end
 
-return runtime_graph
+return RuntimeGraph

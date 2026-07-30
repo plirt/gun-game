@@ -1,17 +1,17 @@
-local fixed_step_scheduler = {}
-fixed_step_scheduler.__index = fixed_step_scheduler
+local FixedStepScheduler = {}
+FixedStepScheduler.__index = FixedStepScheduler
 
-function fixed_step_scheduler.new(default_interval: number, phase_count: number?)
+function FixedStepScheduler.new(default_interval: number, phase_count: number?)
 	assert(type(default_interval) == "number" and default_interval > 0, "default_interval must be positive")
 	return setmetatable({
 		default_interval = default_interval,
 		phase_count = math.max(math.floor(phase_count or 8), 1),
 		next_times = setmetatable({}, { __mode = "k" }),
 		next_phase = 0,
-	}, fixed_step_scheduler)
+	}, FixedStepScheduler)
 end
 
-function fixed_step_scheduler:should_run(key: any, now: number?, interval: number?): boolean
+function FixedStepScheduler:should_run(key: any, now: number?, interval: number?): boolean
 	local current_time = now or os.clock()
 	local step = interval or self.default_interval
 	assert(type(step) == "number" and step > 0, "interval must be positive")
@@ -30,13 +30,13 @@ function fixed_step_scheduler:should_run(key: any, now: number?, interval: numbe
 	return true
 end
 
-function fixed_step_scheduler:forget(key: any)
+function FixedStepScheduler:forget(key: any)
 	self.next_times[key] = nil
 end
 
-function fixed_step_scheduler:clear()
+function FixedStepScheduler:clear()
 	table.clear(self.next_times)
 	self.next_phase = 0
 end
 
-return fixed_step_scheduler
+return FixedStepScheduler

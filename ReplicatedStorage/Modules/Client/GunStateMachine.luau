@@ -2,7 +2,7 @@ local gun_state_machine = {}
 
 export type WeaponState = "idle" | "equipping" | "reloading" | "unequipping" | "blocked"
 
-local allowed: { [WeaponState]: { [WeaponState]: boolean } } = {
+local ALLOWED: { [WeaponState]: { [WeaponState]: boolean } } = {
 	idle = { equipping = true, reloading = true, unequipping = true, blocked = true },
 	equipping = { idle = true, unequipping = true, blocked = true },
 	reloading = { idle = true, unequipping = true, blocked = true },
@@ -15,7 +15,7 @@ function gun_state_machine.set(manager, next_state: WeaponState): boolean
 	if current_state == next_state then
 		return true
 	end
-	if not allowed[current_state] or not allowed[current_state][next_state] then
+	if not ALLOWED[current_state] or not ALLOWED[current_state][next_state] then
 		return false
 	end
 	manager.weapon_state = next_state

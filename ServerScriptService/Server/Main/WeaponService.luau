@@ -1,9 +1,9 @@
-local weapon_service = {}
+local WeaponService = {}
 
 local weapon_damage_resolver = require(script.Parent.WeaponDamageResolver)
 local weapon_fire_validator = require(script.Parent.WeaponFireValidator)
-local weapon_hit_scan_service = require(script.Parent.WeaponHitScanService)
-local weapon_reload_service = require(script.Parent.WeaponReloadService)
+local WeaponHitScanService = require(script.Parent.WeaponHitScanService)
+local WeaponReloadService = require(script.Parent.WeaponReloadService)
 local weapon_runtime_store = require(script.Parent.WeaponRuntimeStore)
 local CombatReplicationService = require(script.Parent.Combat.CombatReplicationService)
 local HitscanDriver = require(script.Parent.Combat.Drivers.HitscanDriver)
@@ -138,13 +138,13 @@ local function on_fire(ctx, player, gun_name, origin, base_direction, fire_time)
 	end
 end
 
-function weapon_service.setup(ctx)
+function WeaponService.setup(ctx)
 	ctx.weapon_replicate_remote = ctx.remote_map.WeaponReplicate
 	ctx.weapon_hit_confirm_remote = ctx.remote_map.WeaponHitConfirm
 	ctx.weapon_state_remote = ctx.remote_map.WeaponState
 	hit_scan_dependencies = {
 		Players = ctx.Players,
-		Ballistics = ctx.Ballistics,
+		ballistics = ctx.ballistics,
 	}
 	local event_stream = ctx.runtime:get("CombatEventStream")
 	ctx.runtime:get("WeaponDriverRegistry"):replace("Hitscan", HitscanDriver.new({
@@ -152,7 +152,7 @@ function weapon_service.setup(ctx)
 		combat_authority = ctx.combat_authority,
 		npc_hit_data = ctx.npc_hit_data,
 		hit_scan_dependencies = hit_scan_dependencies,
-		hit_scan_service = weapon_hit_scan_service,
+		hit_scan_service = WeaponHitScanService,
 		damage_resolver = weapon_damage_resolver,
 	}))
 	combat_replication = CombatReplicationService.new(event_stream, {
@@ -163,7 +163,7 @@ function weapon_service.setup(ctx)
 		if not RemoteRateLimiter.allow(reload_remote_limiter, player) then
 			return
 		end
-		local result = weapon_reload_service.reload(player, gun_name, function()
+		local result = WeaponReloadService.reload(player, gun_name, function()
 			send_weapon_state(ctx, player, gun_name, true, nil)
 		end)
 		if not result.ok then
@@ -186,4 +186,4 @@ function weapon_service.setup(ctx)
 	end)
 end
 
-return weapon_service
+return WeaponService

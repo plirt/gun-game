@@ -3,7 +3,7 @@ local RunService = game:GetService("RunService")
 
 local projectile_handler = require(ReplicatedStorage.Modules.Client.ProjectileHandler)
 local visualizer = require(ReplicatedStorage.Modules.Client.ProjectileHandler:WaitForChild("Visualizer"))
-local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 
 local remote_projectile_controller = {}
 local config_cache = {}
@@ -41,7 +41,7 @@ local function get_config(gun_name: string)
 	end
 
 	local ok, config = pcall(function()
-		return WeaponConfig.normalize(require(config_module))
+		return weapon_config.normalize(require(config_module))
 	end)
 
 	if not ok then
@@ -221,7 +221,7 @@ local function process_shot(ctx: Context, shot)
 		end
 		apply_near_miss_suppression(ctx, shooter, origin, direction, config)
 	end
-	visualizer:ShowMuzzleFlash(muzzle_attachment, config, muzzle_cframe or CFrame.new(origin))
+	visualizer:show_muzzle_flash(muzzle_attachment, config, muzzle_cframe or CFrame.new(origin))
 	if play_sound ~= false then
 		play_shoot_sound(character_gun)
 	end

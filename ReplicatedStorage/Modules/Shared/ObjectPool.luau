@@ -1,8 +1,8 @@
-export type reset_callback<T> = (object: T) -> ()
+export type ResetCallback<T> = (object: T) -> ()
 
-export type prepare_callback<T> = (object: T) -> ()
+export type PrepareCallback<T> = (object: T) -> ()
 
-export type create_pool_params<T> = {
+export type CreatePoolParams<T> = {
 	title: string?,
 	count: number,
 	template: T,
@@ -10,11 +10,11 @@ export type create_pool_params<T> = {
 	prewarm: boolean?,
 	allow_growth: boolean?,
 	growth_limit: number?,
-	reset: reset_callback<T>?,
-	prepare: prepare_callback<T>?,
+	reset: ResetCallback<T>?,
+	prepare: PrepareCallback<T>?,
 }
 
-export type pool_stats = {
+export type PoolStats = {
 	capacity: number,
 	allocated: number,
 	available: number,
@@ -23,7 +23,7 @@ export type pool_stats = {
 	destroyed: boolean,
 }
 
-export type object_pool_record<T> = {
+export type ObjectPoolRecord<T> = {
 	available: { T },
 	available_lookup: { [Instance]: boolean },
 	active_lookup: { [Instance]: T },
@@ -35,8 +35,8 @@ export type object_pool_record<T> = {
 	growth_limit: number,
 	destroyed: boolean,
 	default_parent: Instance?,
-	reset_callback: reset_callback<T>?,
-	prepare_callback: prepare_callback<T>?,
+	reset_callback: ResetCallback<T>?,
+	prepare_callback: PrepareCallback<T>?,
 }
 
 local object_pool = {}
@@ -70,7 +70,7 @@ local function reset_instance(instance: Instance)
 	end
 end
 
-local function can_allocate<T>(pool: object_pool_record<T>): boolean
+local function can_allocate<T>(pool: ObjectPoolRecord<T>): boolean
 	if pool.destroyed then
 		return false
 	end
@@ -81,7 +81,7 @@ local function can_allocate<T>(pool: object_pool_record<T>): boolean
 	return pool.allow_growth and pool.allocated_count < pool.growth_limit
 end
 
-local function clone_to_pool<T>(pool: object_pool_record<T>): T?
+local function clone_to_pool<T>(pool: ObjectPoolRecord<T>): T?
 	if not can_allocate(pool) then
 		return nil
 	end
@@ -102,7 +102,7 @@ local function clone_to_pool<T>(pool: object_pool_record<T>): T?
 	return object
 end
 
-function object_pool.create<T>(params: create_pool_params<T>): object_pool_record<T>
+function object_pool.create<T>(params: CreatePoolParams<T>): ObjectPoolRecord<T>
 	assert(params ~= nil, "object_pool.Create requires params")
 	assert(type(params.count) == "number" and params.count > 0, "object_pool count must be greater than 0")
 	assert(params.template ~= nil, "object_pool requires a template")
@@ -112,7 +112,7 @@ function object_pool.create<T>(params: create_pool_params<T>): object_pool_recor
 	local growth_limit = params.growth_limit or params.count
 	local allow_growth = params.allow_growth == true and growth_limit > params.count
 
-	local pool: object_pool_record<T> = {
+	local pool: ObjectPoolRecord<T> = {
 		available = {},
 		available_lookup = {},
 		active_lookup = {},
@@ -136,7 +136,7 @@ function object_pool.create<T>(params: create_pool_params<T>): object_pool_recor
 	return pool
 end
 
-function object_pool.acquire<T>(pool: object_pool_record<T>, parent: Instance?): T?
+function object_pool.acquire<T>(pool: ObjectPoolRecord<T>, parent: Instance?): T?
 	if pool.destroyed then
 		warn("cannot acquire from a destroyed object pool")
 		return nil
@@ -164,7 +164,7 @@ function object_pool.acquire<T>(pool: object_pool_record<T>, parent: Instance?):
 	return object
 end
 
-function object_pool.release<T>(pool: object_pool_record<T>, object: T?)
+function object_pool.release<T>(pool: ObjectPoolRecord<T>, object: T?)
 	if object == nil or pool.destroyed then
 		return
 	end
@@ -194,7 +194,7 @@ function object_pool.release<T>(pool: object_pool_record<T>, object: T?)
 	table.insert(pool.available, object)
 end
 
-function object_pool.release_all<T>(pool: object_pool_record<T>)
+function object_pool.release_all<T>(pool: ObjectPoolRecord<T>)
 	local active_objects = {}
 
 	for _, object in pool.active_lookup do
@@ -206,7 +206,7 @@ function object_pool.release_all<T>(pool: object_pool_record<T>)
 	end
 end
 
-function object_pool.resize<T>(pool: object_pool_record<T>, capacity: number, growth_limit: number?)
+function object_pool.resize<T>(pool: ObjectPoolRecord<T>, capacity: number, growth_limit: number?)
 	assert(type(capacity) == "number" and capacity > 0, "object_pool capacity must be greater than 0")
 
 	pool.capacity = capacity
@@ -222,7 +222,7 @@ function object_pool.resize<T>(pool: object_pool_record<T>, capacity: number, gr
 	end
 end
 
-function object_pool.get_stats<T>(pool: object_pool_record<T>): pool_stats
+function object_pool.get_stats<T>(pool: ObjectPoolRecord<T>): PoolStats
 	return {
 		capacity = pool.capacity,
 		allocated = pool.allocated_count,
@@ -233,7 +233,7 @@ function object_pool.get_stats<T>(pool: object_pool_record<T>): pool_stats
 	}
 end
 
-function object_pool.delete<T>(pool: object_pool_record<T>)
+function object_pool.delete<T>(pool: ObjectPoolRecord<T>)
 	if pool.destroyed then
 		return
 	end
@@ -256,15 +256,15 @@ function object_pool.delete<T>(pool: object_pool_record<T>)
 	pool.active_count = 0
 end
 
-function object_pool.create_pool<T>(params: create_pool_params<T>): object_pool_record<T>
+function object_pool.create_pool<T>(params: CreatePoolParams<T>): ObjectPoolRecord<T>
 	return object_pool.create(params)
 end
 
-function object_pool.get_object<T>(pool: object_pool_record<T>, overwritten_parent: Instance?): T?
+function object_pool.get_object<T>(pool: ObjectPoolRecord<T>, overwritten_parent: Instance?): T?
 	return object_pool.acquire(pool, overwritten_parent)
 end
 
-function object_pool.release_object<T>(pool: object_pool_record<T>, object: T?)
+function object_pool.release_object<T>(pool: ObjectPoolRecord<T>, object: T?)
 	object_pool.release(pool, object)
 end
 return object_pool

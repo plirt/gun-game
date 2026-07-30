@@ -4,15 +4,15 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
-local GunViewmodelBuilder = require(ReplicatedStorage.Modules.Client.GunViewmodelBuilder)
+local gun_viewmodel_builder = require(ReplicatedStorage.Modules.Client.GunViewmodelBuilder)
 local projectile_visualizer = require(
 	ReplicatedStorage.Modules.Client.ProjectileHandler:WaitForChild("Visualizer")
 )
-local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 local RingBuffer = require(ReplicatedStorage.Modules.Shared.Framework.RingBuffer)
-local NetworkProtocol = require(ReplicatedStorage.Modules.Shared.Framework.NetworkProtocol)
-local ReplaySnapshotCodec = require(script.Components.ReplaySnapshotCodec)
-local ReplayLethalDataCodec = require(script.Components.ReplayLethalDataCodec)
+local network_protocol = require(ReplicatedStorage.Modules.Shared.Framework.NetworkProtocol)
+local replay_snapshot_codec = require(script.Components.ReplaySnapshotCodec)
+local replay_lethal_data_codec = require(script.Components.ReplayLethalDataCodec)
 local ReplayTimeline = require(script.Components.ReplayTimeline)
 local ReplayProjectilePlayer = require(script.Components.ReplayProjectilePlayer)
 local ReplaySoundPlayer = require(script.Components.ReplaySoundPlayer)
@@ -24,7 +24,7 @@ local REPLAY_SECONDS = 4
 local POST_DEATH_SECONDS = 3
 local REPLAY_WINDOW_SECONDS = REPLAY_SECONDS + POST_DEATH_SECONDS
 local RECORD_INTERVAL = 1 / 20
-local POV_NETWORK_INTERVAL = 1 / NetworkProtocol.get_spec("ReplayCameraSnapshot").rate
+local POV_NETWORK_INTERVAL = 1 / network_protocol.get_spec("ReplayCameraSnapshot").rate
 local LETHAL_DATA_MAX_AGE = POST_DEATH_SECONDS + 3
 local MAX_POV_SAMPLES = 128
 local MAX_REPLAY_SHOTS = 320
@@ -82,12 +82,12 @@ local function create_replay_gui(player_gui: PlayerGui)
 end
 
 local function collect_parts_by_path(root)
-	return ReplaySnapshotCodec.index_model(root)
+	return replay_snapshot_codec.index_model(root)
 end
 
 
 local function prepare_replay_clone(model)
-	ReplaySnapshotCodec.prepare_clone(model, REPLAY_CLONE_ATTRIBUTE)
+	replay_snapshot_codec.prepare_clone(model, REPLAY_CLONE_ATTRIBUTE)
 end
 
 local function clone_model(model)
@@ -146,9 +146,9 @@ local function create_killer_viewmodel(gun_name)
 		local gun_model = gun_template:Clone()
 		gun_model.Name = gun_name
 		gun_model.Parent = viewmodel
-		local config = WeaponConfig.normalize(require(config_module))
-		GunViewmodelBuilder.weld(viewmodel)
-		GunViewmodelBuilder.attach_gun(gun_model, viewmodel.HumanoidRootPart, config)
+		local config = weapon_config.normalize(require(config_module))
+		gun_viewmodel_builder.weld(viewmodel)
+		gun_viewmodel_builder.attach_gun(gun_model, viewmodel.HumanoidRootPart, config)
 		viewmodel.Name = "ReplayKillerViewmodel"
 		prepare_replay_clone(viewmodel)
 		for _, descendant in viewmodel:GetDescendants() do
@@ -185,7 +185,7 @@ local function get_pov_sample(camera_samples, relative_time)
 end
 
 local function set_replay_model_visible(replay_model, visible)
-	ReplaySnapshotCodec.set_visible(replay_model, visible)
+	replay_snapshot_codec.set_visible(replay_model, visible)
 end
 
 local function select_snapshot_state(first_state, second_state, alpha)
@@ -199,7 +199,7 @@ local function select_snapshot_state(first_state, second_state, alpha)
 end
 
 local function apply_snapshot_state(replay_model, first_state, second_state, alpha)
-	ReplaySnapshotCodec.apply(replay_model, first_state, second_state, alpha)
+	replay_snapshot_codec.apply(replay_model, first_state, second_state, alpha)
 end
 
 function death_replay_controller.setup(ctx)
@@ -239,7 +239,7 @@ function death_replay_controller.setup(ctx)
 	local death_replay_data_remote = ctx.remotes:WaitForChild("DeathReplayData")
 
 	local function sanitize_lethal_data(payload)
-		return ReplayLethalDataCodec.sanitize(payload, MAX_POV_SAMPLES, 256)
+		return replay_lethal_data_codec.sanitize(payload, MAX_POV_SAMPLES, 256)
 	end
 
 	death_replay_data_remote.OnClientEvent:Connect(function(payload)
@@ -557,7 +557,7 @@ function death_replay_controller.setup(ctx)
 				focus_index = index
 			end
 		end
-		ReplaySnapshotCodec.tag_clone(clone, source_by_key, REPLAY_PART_KEY_ATTRIBUTE)
+		replay_snapshot_codec.tag_clone(clone, source_by_key, REPLAY_PART_KEY_ATTRIBUTE)
 		prepare_replay_clone(clone)
 		clone.Parent = nil
 
@@ -594,7 +594,7 @@ function death_replay_controller.setup(ctx)
 			return nil
 		end
 
-		local snapshot = ReplaySnapshotCodec.capture(template, source)
+		local snapshot = replay_snapshot_codec.capture(template, source)
 		if not snapshot then
 			return nil
 		end
@@ -668,7 +668,7 @@ function death_replay_controller.setup(ctx)
 		local model = template.clone:Clone()
 		model.Name = "Replay_" .. template.clone.Name
 		model:SetAttribute(REPLAY_CLONE_ATTRIBUTE, true)
-		local parts, ordered_parts = ReplaySnapshotCodec.collect_clone_parts(
+		local parts, ordered_parts = replay_snapshot_codec.collect_clone_parts(
 			model,
 			template.part_keys,
 			REPLAY_PART_KEY_ATTRIBUTE

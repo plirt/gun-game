@@ -9,7 +9,7 @@ local INTERMISSION_SECONDS = 15
 local KILL_LIMIT = 30
 local HILL_SCORE_LIMIT = 100
 
-local modes = {
+local MODES = {
 	free_for_all.create({
 		round_seconds = ROUND_SECONDS,
 		intermission_seconds = INTERMISSION_SECONDS,
@@ -27,30 +27,30 @@ local modes = {
 	}),
 }
 
-local modules = {
+local MODULES = {
 	[free_for_all.id] = free_for_all,
 	[king_of_the_hill.id] = king_of_the_hill,
 	[team_death_match.id] = team_death_match,
 }
 
 function match_mode_registry.get_modes()
-	return modes
+	return MODES
 end
 
 function match_mode_registry.get_module(mode_id: string)
-	return modules[mode_id] or free_for_all
+	return MODULES[mode_id] or free_for_all
 end
 
 function match_mode_registry.get_default_mode()
-	return modes[1]
+	return MODES[1]
 end
 
 function match_mode_registry.get_next_mode(mode_index: number)
 	local next_index = mode_index + 1
-	if next_index > #modes then
+	if next_index > #MODES then
 		next_index = 1
 	end
-	return modes[next_index], next_index
+	return MODES[next_index], next_index
 end
 
 return match_mode_registry

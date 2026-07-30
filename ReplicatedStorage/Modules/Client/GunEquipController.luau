@@ -2,8 +2,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
-local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
+local gun_state_machine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
+local movement_config = require(ReplicatedStorage.Modules.Shared.MovementConfig)
 
 local gun_equip_controller = {}
 
@@ -64,7 +64,7 @@ function gun_equip_controller.equip(manager, deps): boolean?
 	manager.unequip_token += 1
 	manager.equip_token += 1
 	local equip_token = manager.equip_token
-	GunStateMachine.set(manager, "equipping")
+	gun_state_machine.set(manager, "equipping")
 	manager.unequipping = false
 	manager.equipping = true
 	manager.equipped = true
@@ -118,7 +118,7 @@ function gun_equip_controller.equip(manager, deps): boolean?
 		task.delay(fire_ready_delay, function()
 			if manager.equipped and manager.equipping and manager.equip_token == equip_token then
 				manager.equipping = false
-				GunStateMachine.set(manager, "idle")
+				gun_state_machine.set(manager, "idle")
 			end
 		end)
 		task.delay(equip_duration, function()
@@ -131,7 +131,7 @@ function gun_equip_controller.equip(manager, deps): boolean?
 		end)
 	else
 		manager.equipping = false
-		GunStateMachine.set(manager, "idle")
+		gun_state_machine.set(manager, "idle")
 		manager:resume_idle(manager.config.idle_fade_time or 0.15)
 	end
 	if not manager.render_bound then
@@ -151,7 +151,7 @@ function gun_equip_controller.finish_unequip(manager, deps)
 	local humanoid = movement_state and movement_state.humanoid
 	if humanoid and movement_state.base_camera_offset then
 		movement_state.body_camera_offset = Vector3.zero
-		local crouch_offset = movement_state.crouching and MovementConfig.CROUCH_CAMERA_OFFSET or Vector3.zero
+		local crouch_offset = movement_state.crouching and movement_config.CROUCH_CAMERA_OFFSET or Vector3.zero
 		humanoid.CameraOffset = movement_state.base_camera_offset + crouch_offset
 	end
 	if manager.camera and manager.camera:GetAttribute("ActiveGunManager") == manager.active_camera_owner then
@@ -173,7 +173,7 @@ function gun_equip_controller.finish_unequip(manager, deps)
 	clear_character_visibility(manager)
 	manager.unequipping = false
 	manager.equipping = false
-	GunStateMachine.set(manager, "idle")
+	gun_state_machine.set(manager, "idle")
 	manager.equip_token += 1
 	manager.equipped = false
 	manager.aiming = false
@@ -194,7 +194,7 @@ function gun_equip_controller.unequip(manager, deps): boolean
 	if not manager.equipped or manager.equipping or manager.unequipping then
 		return false
 	end
-	GunStateMachine.set(manager, "unequipping")
+	gun_state_machine.set(manager, "unequipping")
 	manager.equipped = false
 	manager.equipping = false
 	manager.unequipping = true

@@ -1,4 +1,4 @@
-local pseudo_spawn_service = {}
+local PseudoSpawnService = {}
 
 local SPAWN_FOLDER_NAME = "PseudoSpawnLocations"
 local SPAWN_HEIGHT_OFFSET = 3.5
@@ -39,7 +39,7 @@ local function clear_velocity(character: Model)
 	end
 end
 
-function pseudo_spawn_service.get_random_spawn(): BasePart?
+function PseudoSpawnService.get_random_spawn(): BasePart?
 	local spawns = get_spawn_parts()
 	if #spawns == 0 then
 		return nil
@@ -47,8 +47,8 @@ function pseudo_spawn_service.get_random_spawn(): BasePart?
 	return spawns[random:NextInteger(1, #spawns)]
 end
 
-function pseudo_spawn_service.teleport_character(character: Model): boolean
-	local spawn_part = pseudo_spawn_service.get_random_spawn()
+function PseudoSpawnService.teleport_character(character: Model): boolean
+	local spawn_part = PseudoSpawnService.get_random_spawn()
 	if not spawn_part then
 		return false
 	end
@@ -64,12 +64,12 @@ function pseudo_spawn_service.teleport_character(character: Model): boolean
 	return true
 end
 
-function pseudo_spawn_service.teleport_player(player: Player): boolean
+function PseudoSpawnService.teleport_player(player: Player): boolean
 	local character = player.Character or player.CharacterAdded:Wait()
-	return pseudo_spawn_service.teleport_character(character)
+	return PseudoSpawnService.teleport_character(character)
 end
 
-function pseudo_spawn_service.setup(ctx)
+function PseudoSpawnService.setup(ctx)
 end
 
-return pseudo_spawn_service
+return PseudoSpawnService

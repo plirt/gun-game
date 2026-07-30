@@ -1,4 +1,4 @@
-local ragdoll_service = {}
+local RagdollService = {}
 
 local recovery_tokens = setmetatable({}, { __mode = "k" })
 local bound_humanoids = setmetatable({}, { __mode = "k" })
@@ -34,7 +34,7 @@ local function get_hit_data(ctx, character)
 	return hit_data.origin, hit_data.direction, hit_data.position
 end
 
-function ragdoll_service.apply(ctx, character, source_position, hit_direction, hit_position, duration, multiplier)
+function RagdollService.apply(ctx, character, source_position, hit_direction, hit_position, duration, multiplier)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not humanoid or not ragdoll_handler then
 		return false
@@ -65,7 +65,7 @@ function ragdoll_service.apply(ctx, character, source_position, hit_direction, h
 	return applied
 end
 
-function ragdoll_service.is_ragdolled(character)
+function RagdollService.is_ragdolled(character)
 	return ragdoll_handler and ragdoll_handler:IsRagdolled(character) or false
 end
 
@@ -84,7 +84,7 @@ local function bind_character(ctx, character)
 	humanoid.RequiresNeck = false
 	humanoid.Died:Connect(function()
 		local source_position, hit_direction, hit_position = get_hit_data(ctx, character)
-		ragdoll_service.apply(ctx, character, source_position, hit_direction, hit_position, nil, 1)
+		RagdollService.apply(ctx, character, source_position, hit_direction, hit_position, nil, 1)
 	end)
 end
 
@@ -97,7 +97,7 @@ local function bind_player(ctx, player)
 	end)
 end
 
-function ragdoll_service.setup(ctx)
+function RagdollService.setup(ctx)
 	local modules = ctx.ServerStorage:WaitForChild("Modules", 5)
 	local packages = modules and modules:WaitForChild("Packages", 5)
 	local ragdoll_module = packages and packages:WaitForChild("RagdollHandler", 5)
@@ -114,4 +114,4 @@ function ragdoll_service.setup(ctx)
 	end)
 end
 
-return ragdoll_service
+return RagdollService

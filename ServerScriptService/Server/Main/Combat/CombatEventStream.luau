@@ -2,16 +2,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RingBuffer = require(ReplicatedStorage.Modules.Shared.Framework.RingBuffer)
 
-local combat_event_stream = {}
-combat_event_stream.__index = combat_event_stream
+local CombatEventStream = {}
+CombatEventStream.__index = CombatEventStream
 
-function combat_event_stream.new(capacity)
+function CombatEventStream.new(capacity)
 	return setmetatable({
 		sequence = 0,
 		listeners = {},
 		all_listeners = {},
 		history = RingBuffer.new(capacity or 1024),
-	}, combat_event_stream)
+	}, CombatEventStream)
 end
 
 local function make_connection(bucket, callback)
@@ -27,7 +27,7 @@ local function make_connection(bucket, callback)
 	}
 end
 
-function combat_event_stream:subscribe(event_name, callback)
+function CombatEventStream:subscribe(event_name, callback)
 	assert(type(event_name) == "string" and event_name ~= "", "event_name is required")
 	assert(type(callback) == "function", "callback is required")
 	local bucket = self.listeners[event_name]
@@ -39,7 +39,7 @@ function combat_event_stream:subscribe(event_name, callback)
 	return make_connection(bucket, callback)
 end
 
-function combat_event_stream:subscribe_all(callback)
+function CombatEventStream:subscribe_all(callback)
 	assert(type(callback) == "function", "callback is required")
 	self.all_listeners[callback] = true
 	return make_connection(self.all_listeners, callback)
@@ -61,7 +61,7 @@ local function dispatch(bucket, event)
 	end
 end
 
-function combat_event_stream:emit(event_name, payload)
+function CombatEventStream:emit(event_name, payload)
 	self.sequence += 1
 	local event = table.clone(payload or {})
 	event.type = event_name
@@ -74,7 +74,7 @@ function combat_event_stream:emit(event_name, payload)
 	return event
 end
 
-function combat_event_stream:get_since(oldest_time, predicate)
+function CombatEventStream:get_since(oldest_time, predicate)
 	local events = {}
 	for _, event in self.history:values() do
 		if event.time >= oldest_time and (not predicate or predicate(event)) then
@@ -84,8 +84,8 @@ function combat_event_stream:get_since(oldest_time, predicate)
 	return events
 end
 
-function combat_event_stream:clear()
+function CombatEventStream:clear()
 	self.history:clear()
 end
 
-return combat_event_stream
+return CombatEventStream

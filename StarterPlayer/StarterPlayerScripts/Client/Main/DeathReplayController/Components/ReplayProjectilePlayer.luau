@@ -1,17 +1,17 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 
-local replay_projectile_player = {}
-replay_projectile_player.__index = replay_projectile_player
+local ReplayProjectilePlayer = {}
+ReplayProjectilePlayer.__index = ReplayProjectilePlayer
 
-function replay_projectile_player.new(visualizer)
+function ReplayProjectilePlayer.new(visualizer)
 	return setmetatable({
 		visualizer = visualizer,
 		shots = {},
 		active = {},
 		lethal_added = false,
-	}, replay_projectile_player)
+	}, ReplayProjectilePlayer)
 end
 
 local function get_muzzle_velocity(gun_name)
@@ -24,7 +24,7 @@ local function get_muzzle_velocity(gun_name)
 		return 1000
 	end
 	local ok, config = pcall(function()
-		return WeaponConfig.normalize(require(config_module))
+		return weapon_config.normalize(require(config_module))
 	end)
 	if not ok or type(config.muzzle_velocity) ~= "number" then
 		return 1000
@@ -72,7 +72,7 @@ local function resolve_event_shot(event, death_time)
 	}
 end
 
-function replay_projectile_player:merge_lethal(kill_data, first_time, death_time)
+function ReplayProjectilePlayer:merge_lethal(kill_data, first_time, death_time)
 	if self.lethal_added or not kill_data then
 		return
 	end
@@ -111,7 +111,7 @@ function replay_projectile_player:merge_lethal(kill_data, first_time, death_time
 	self.lethal_added = true
 end
 
-function replay_projectile_player:prepare(local_shots, kill_data, first_time, last_time, death_time)
+function ReplayProjectilePlayer:prepare(local_shots, kill_data, first_time, last_time, death_time)
 	table.clear(self.shots)
 	table.clear(self.active)
 	self.lethal_added = false
@@ -134,7 +134,7 @@ function replay_projectile_player:prepare(local_shots, kill_data, first_time, la
 	self:merge_lethal(kill_data, first_time, death_time)
 end
 
-function replay_projectile_player:update(replay_time)
+function ReplayProjectilePlayer:update(replay_time)
 	for _, shot in self.shots do
 		if not shot.started and shot.time <= replay_time then
 			shot.started = true
@@ -153,22 +153,22 @@ function replay_projectile_player:update(replay_time)
 		local alpha = math.clamp(elapsed / math.max(travel_time, 1 / 240), 0, 1)
 		local position = shot.origin:Lerp(shot.hit_position, alpha)
 		if (position - projectile.previous_position).Magnitude > 0.001 then
-			self.visualizer:ShowTracer(projectile.previous_position, position, { tracer_lifetime = 0.045 })
+			self.visualizer:show_tracer(projectile.previous_position, position, { tracer_lifetime = 0.045 })
 			projectile.previous_position = position
 		end
 		if alpha >= 1 then
 			if shot.did_hit then
-				self.visualizer:ShowImpact(shot.hit_position, shot.hit_normal, { impact_lifetime = 0.12 })
+				self.visualizer:show_impact(shot.hit_position, shot.hit_normal, { impact_lifetime = 0.12 })
 			end
 			table.remove(self.active, index)
 		end
 	end
 end
 
-function replay_projectile_player:clear()
+function ReplayProjectilePlayer:clear()
 	table.clear(self.shots)
 	table.clear(self.active)
 	self.lethal_added = false
 end
 
-return replay_projectile_player
+return ReplayProjectilePlayer

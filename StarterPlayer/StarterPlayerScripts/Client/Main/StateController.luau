@@ -1,5 +1,5 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
+local gun_state_machine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
 
 local state_controller = {}
 
@@ -113,7 +113,7 @@ function state_controller.start(ctx)
 		if payload.reloading ~= true and manager.reloading then
 			manager.reload_token += 1
 			manager.reloading = false
-			GunStateMachine.set(manager, "idle")
+			gun_state_machine.set(manager, "idle")
 		end
 	end)
 

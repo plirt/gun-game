@@ -8,7 +8,7 @@ export type RemoteSpec = {
 	description: string,
 }
 
-local specs: { [string]: RemoteSpec } = {
+local SPECS: { [string]: RemoteSpec } = {
 	WeaponFire = { class_name = "RemoteEvent", direction = "client_to_server", rate = 24, burst = 12, description = "Authoritative weapon fire request" },
 	WeaponReload = { class_name = "RemoteEvent", direction = "client_to_server", rate = 4, burst = 2, description = "Reload request" },
 	WeaponEquip = { class_name = "RemoteEvent", direction = "client_to_server", rate = 8, burst = 4, description = "Character weapon presentation request" },
@@ -34,22 +34,22 @@ local specs: { [string]: RemoteSpec } = {
 	NpcCommand = { class_name = "RemoteEvent", direction = "client_to_server", rate = 7, burst = 2, description = "Validated NPC interaction ray" },
 }
 
-for _, spec in specs do
+for _, spec in SPECS do
 	table.freeze(spec)
 end
-table.freeze(specs)
+table.freeze(SPECS)
 
 function network_protocol.get_spec(name: string): RemoteSpec?
-	return specs[name]
+	return SPECS[name]
 end
 
 function network_protocol.get_specs(): { [string]: RemoteSpec }
-	return specs
+	return SPECS
 end
 
 function network_protocol.ensure_server(remotes: Folder): { [string]: Instance }
 	local resolved = {}
-	for name, spec in specs do
+	for name, spec in SPECS do
 		local remote = remotes:FindFirstChild(name)
 		if remote and remote.ClassName ~= spec.class_name then
 			remote:Destroy()
@@ -67,7 +67,7 @@ end
 
 function network_protocol.wait_for_client(remotes: Folder, timeout: number?): { [string]: Instance }
 	local resolved = {}
-	for name, spec in specs do
+	for name, spec in SPECS do
 		local remote = remotes:WaitForChild(name, timeout)
 		assert(remote, string.format("network protocol timed out waiting for %s", name))
 		assert(remote.ClassName == spec.class_name, string.format("network protocol expected %s to be %s, got %s", name, spec.class_name, remote.ClassName))
@@ -78,7 +78,7 @@ end
 
 function network_protocol.audit(remotes: Folder): { string }
 	local issues = {}
-	for name, spec in specs do
+	for name, spec in SPECS do
 		local remote = remotes:FindFirstChild(name)
 		if not remote then
 			table.insert(issues, string.format("missing %s", name))
@@ -87,7 +87,7 @@ function network_protocol.audit(remotes: Folder): { string }
 		end
 	end
 	for _, child in remotes:GetChildren() do
-		if (child:IsA("RemoteEvent") or child:IsA("RemoteFunction") or child:IsA("UnreliableRemoteEvent")) and not specs[child.Name] then
+		if (child:IsA("RemoteEvent") or child:IsA("RemoteFunction") or child:IsA("UnreliableRemoteEvent")) and not SPECS[child.Name] then
 			table.insert(issues, string.format("unmanifested remote %s", child.Name))
 		end
 	end

@@ -1,7 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AttachmentEffects = require(ReplicatedStorage.Modules.Shared.AttachmentEffects)
-local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local attachment_effects = require(ReplicatedStorage.Modules.Shared.AttachmentEffects)
+local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 local player_state = require(script.Parent.Parent.PlayerState)
 
 local weapon_config_resolver = {}
@@ -36,8 +36,8 @@ function weapon_config_resolver.resolve(item_id, base_config, attachments)
 	if cached then
 		return cached
 	end
-	local resolved = AttachmentEffects.apply(base_config, names)
-	resolved = WeaponConfig.normalize(resolved)
+	local resolved = attachment_effects.apply(base_config, names)
+	resolved = weapon_config.normalize(resolved)
 	resolved_cache[cache_key] = table.freeze(resolved)
 	return resolved_cache[cache_key]
 end

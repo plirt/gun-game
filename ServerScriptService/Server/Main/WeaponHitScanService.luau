@@ -1,9 +1,9 @@
 local RunService = game:GetService("RunService")
 
-local weapon_hit_scan_service = {}
+local WeaponHitScanService = {}
 
 local constants = require(script.Parent.ServerConstants)
-local lag_compensation_service = require(script.Parent.LagCompensationService)
+local LagCompensationService = require(script.Parent.LagCompensationService)
 local CombatTypes = require(script.Parent.CombatTypes)
 
 type WeaponConfig = CombatTypes.WeaponConfig
@@ -19,7 +19,7 @@ type RewindHit = {
 
 export type Dependencies = {
 	Players: Players,
-	Ballistics: {
+	ballistics: {
 		position_at_time: (Vector3, Vector3, Vector3, number) -> Vector3,
 		velocity_at_time: (Vector3, Vector3, number) -> Vector3,
 	},
@@ -61,8 +61,8 @@ local function get_projectile_values(dependencies, origin: Vector3, direction: V
 	local initial_velocity = direction.Unit * config.muzzle_velocity
 	local acceleration = config.gravity
 	return {
-		position = dependencies.Ballistics.position_at_time(origin, initial_velocity, acceleration, elapsed),
-		velocity = dependencies.Ballistics.velocity_at_time(initial_velocity, acceleration, elapsed),
+		position = dependencies.ballistics.position_at_time(origin, initial_velocity, acceleration, elapsed),
+		velocity = dependencies.ballistics.velocity_at_time(initial_velocity, acceleration, elapsed),
 	}
 end
 
@@ -106,16 +106,16 @@ end
 local function find_compensated_hit(dependencies, shooter, origin: Vector3, direction: Vector3, config: WeaponConfig, fire_time: number, view_delay: number, segment_origin: Vector3, segment: Vector3, traveled: number, previous_elapsed: number, step_time: number, static_result: ProjectileResult?): ProjectileResult?
 	local segment_length = segment.Magnitude
 	local segment_time = previous_elapsed + step_time * 0.5
-	local snapshot = lag_compensation_service.get_projectile_snapshot(fire_time, segment_time, view_delay)
+	local snapshot = LagCompensationService.get_projectile_snapshot(fire_time, segment_time, view_delay)
 	local hitbox_padding = get_hitbox_padding(config)
-	local rewind_hit = lag_compensation_service.find_segment_hit(snapshot, shooter, segment_origin, segment, hitbox_padding)
+	local rewind_hit = LagCompensationService.find_segment_hit(snapshot, shooter, segment_origin, segment, hitbox_padding)
 	if not rewind_hit then
 		return nil
 	end
 	local refined_alpha = math.clamp(rewind_hit.distance / segment_length, 0, 1)
 	local refined_elapsed = previous_elapsed + step_time * refined_alpha
-	local refined_snapshot = lag_compensation_service.get_projectile_snapshot(fire_time, refined_elapsed, view_delay)
-	local refined_hit = lag_compensation_service.find_segment_hit(refined_snapshot, shooter, segment_origin, segment, hitbox_padding) or rewind_hit
+	local refined_snapshot = LagCompensationService.get_projectile_snapshot(fire_time, refined_elapsed, view_delay)
+	local refined_hit = LagCompensationService.find_segment_hit(refined_snapshot, shooter, segment_origin, segment, hitbox_padding) or rewind_hit
 	local refined_distance = traveled + refined_hit.distance
 	local static_blocks_hit = static_result and static_result.hit and static_result.distance < refined_distance
 	if static_blocks_hit then
@@ -321,9 +321,9 @@ local function simulate_live(dependencies, player, character: Model, origin: Vec
 	})
 end
 
-function weapon_hit_scan_service.cast(dependencies: Dependencies, player, character: Model, origin: Vector3, directions: { Vector3 }, config: WeaponConfig, fire_time: number, on_late_result): { HitScanResult }
+function WeaponHitScanService.cast(dependencies: Dependencies, player, character: Model, origin: Vector3, directions: { Vector3 }, config: WeaponConfig, fire_time: number, on_late_result): { HitScanResult }
 	local static_params = get_static_params(dependencies, character)
-	local view_delay = lag_compensation_service.get_shooter_view_delay(player)
+	local view_delay = LagCompensationService.get_shooter_view_delay(player)
 	local catchup_elapsed = get_elapsed_since_fire(fire_time)
 	local results = table.create(#directions)
 
@@ -354,4 +354,4 @@ function weapon_hit_scan_service.cast(dependencies: Dependencies, player, charac
 	return results
 end
 
-return weapon_hit_scan_service
+return WeaponHitScanService

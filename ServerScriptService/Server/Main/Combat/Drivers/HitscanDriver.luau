@@ -1,13 +1,13 @@
-local hitscan_driver = {}
-hitscan_driver.__index = hitscan_driver
+local HitscanDriver = {}
+HitscanDriver.__index = HitscanDriver
 
-function hitscan_driver.new(dependencies)
+function HitscanDriver.new(dependencies)
 	return setmetatable({
 		dependencies = dependencies,
-	}, hitscan_driver)
+	}, HitscanDriver)
 end
 
-function hitscan_driver:validate(actor, action)
+function HitscanDriver:validate(actor, action)
 	if typeof(action.origin) ~= "Vector3"
 		or type(action.directions) ~= "table"
 		or #action.directions == 0
@@ -28,7 +28,7 @@ function hitscan_driver:validate(actor, action)
 	return true, action
 end
 
-function hitscan_driver:activate(actor, action)
+function HitscanDriver:activate(actor, action)
 	local dependencies = self.dependencies
 	local attacker = actor:get_entity()
 	local damaged_humanoids = {}
@@ -120,4 +120,4 @@ function hitscan_driver:activate(actor, action)
 	}
 end
 
-return hitscan_driver
+return HitscanDriver

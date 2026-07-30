@@ -1,7 +1,7 @@
-local bounty_tracker = {}
-bounty_tracker.__index = bounty_tracker
+local BountyTracker = {}
+BountyTracker.__index = BountyTracker
 
-function bounty_tracker.new(state, constants, is_player, award_cash)
+function BountyTracker.new(state, constants, is_player, award_cash)
 	assert(type(state) == "table", "BountyTracker requires match state")
 	assert(type(is_player) == "function", "BountyTracker requires is_player")
 	assert(type(award_cash) == "function", "BountyTracker requires award_cash")
@@ -10,10 +10,10 @@ function bounty_tracker.new(state, constants, is_player, award_cash)
 		constants = constants,
 		is_player = is_player,
 		award_cash = award_cash,
-	}, bounty_tracker)
+	}, BountyTracker)
 end
 
-function bounty_tracker:clear()
+function BountyTracker:clear()
 	local bounty = self.state.bounty
 	if bounty and bounty.target and bounty.target.Parent then
 		bounty.target:SetAttribute("IsHighValueTarget", nil)
@@ -22,12 +22,12 @@ function bounty_tracker:clear()
 	self.state.bounty = nil
 end
 
-function bounty_tracker:reset()
+function BountyTracker:reset()
 	self:clear()
 	table.clear(self.state.kill_streaks)
 end
 
-function bounty_tracker:mark(player: Player)
+function BountyTracker:mark(player: Player)
 	local reward = self.constants.BOUNTY_BASE_REWARD
 	self.state.bounty = {
 		target = player,
@@ -38,7 +38,7 @@ function bounty_tracker:mark(player: Player)
 	player:SetAttribute("BountyReward", reward)
 end
 
-function bounty_tracker:on_death(killer, victim)
+function BountyTracker:on_death(killer, victim)
 	if not self.is_player(victim) then
 		return
 	end
@@ -70,7 +70,7 @@ function bounty_tracker:on_death(killer, victim)
 	end
 end
 
-function bounty_tracker:resolve_expired(now: number): boolean
+function BountyTracker:resolve_expired(now: number): boolean
 	local bounty = self.state.bounty
 	if not bounty or now < bounty.expires_at then
 		return false
@@ -86,11 +86,11 @@ function bounty_tracker:resolve_expired(now: number): boolean
 	return true
 end
 
-function bounty_tracker:on_player_removing(player: Player)
+function BountyTracker:on_player_removing(player: Player)
 	self.state.kill_streaks[player] = nil
 	if self.state.bounty and self.state.bounty.target == player then
 		self:clear()
 	end
 end
 
-return bounty_tracker
+return BountyTracker

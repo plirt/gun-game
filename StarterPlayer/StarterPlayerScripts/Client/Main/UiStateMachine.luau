@@ -2,7 +2,7 @@ local ui_state_machine = {}
 
 export type UiFlowState = "first_join" | "menu" | "spawning" | "alive" | "dying" | "dead"
 
-local allowed: { [UiFlowState]: { [UiFlowState]: boolean } } = {
+local ALLOWED: { [UiFlowState]: { [UiFlowState]: boolean } } = {
 	first_join = { menu = true, spawning = true },
 	menu = { spawning = true, dying = true },
 	spawning = { alive = true, menu = true, dying = true },
@@ -16,7 +16,7 @@ function ui_state_machine.set(ctx, next_state: UiFlowState): boolean
 	if current_state == next_state then
 		return true
 	end
-	if not allowed[current_state] or not allowed[current_state][next_state] then
+	if not ALLOWED[current_state] or not ALLOWED[current_state][next_state] then
 		return false
 	end
 	ctx.ui_flow_state = next_state

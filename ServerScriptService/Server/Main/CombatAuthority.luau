@@ -1,14 +1,14 @@
-local combat_authority = {}
-combat_authority.__index = combat_authority
+local CombatAuthority = {}
+CombatAuthority.__index = CombatAuthority
 
-function combat_authority.new()
+function CombatAuthority.new()
 	return setmetatable({
 		provider = nil,
 		version = 0,
-	}, combat_authority)
+	}, CombatAuthority)
 end
 
-function combat_authority:bind(provider)
+function CombatAuthority:bind(provider)
 	assert(type(provider) == "table", "combat provider must be a table")
 	assert(type(provider.can_damage) == "function", "combat provider requires can_damage")
 	self.provider = provider
@@ -16,7 +16,7 @@ function combat_authority:bind(provider)
 	return self.version
 end
 
-function combat_authority:can_damage(attacker, victim): boolean
+function CombatAuthority:can_damage(attacker, victim): boolean
 	if not attacker or not victim or attacker == victim then
 		return false
 	end
@@ -24,28 +24,28 @@ function combat_authority:can_damage(attacker, victim): boolean
 	return not provider or provider.can_damage(attacker, victim)
 end
 
-function combat_authority:get_combat_entity(humanoid: Humanoid)
+function CombatAuthority:get_combat_entity(humanoid: Humanoid)
 	local provider = self.provider
 	return provider and provider.get_combat_entity and provider.get_combat_entity(humanoid) or nil
 end
 
-function combat_authority:record_damage(attacker, humanoid: Humanoid)
+function CombatAuthority:record_damage(attacker, humanoid: Humanoid)
 	local provider = self.provider
 	if provider and provider.record_damage then
 		provider.record_damage(attacker, humanoid)
 	end
 end
 
-function combat_authority:record_death(humanoid: Humanoid)
+function CombatAuthority:record_death(humanoid: Humanoid)
 	local provider = self.provider
 	if provider and provider.record_death then
 		provider.record_death(humanoid)
 	end
 end
 
-function combat_authority:get_objective_position(): Vector3?
+function CombatAuthority:get_objective_position(): Vector3?
 	local provider = self.provider
 	return provider and provider.get_objective_position and provider.get_objective_position() or nil
 end
 
-return combat_authority
+return CombatAuthority

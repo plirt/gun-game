@@ -1,13 +1,13 @@
-local combat_pipeline = {}
-combat_pipeline.__index = combat_pipeline
+local CombatPipeline = {}
+CombatPipeline.__index = CombatPipeline
 
-function combat_pipeline.new(actor_registry, driver_registry, event_stream)
+function CombatPipeline.new(actor_registry, driver_registry, event_stream)
 	return setmetatable({
 		actor_registry = actor_registry,
 		driver_registry = driver_registry,
 		event_stream = event_stream,
 		active_operations = setmetatable({}, { __mode = "k" }),
-	}, combat_pipeline)
+	}, CombatPipeline)
 end
 
 local function reject(code)
@@ -17,7 +17,7 @@ local function reject(code)
 	}
 end
 
-function combat_pipeline:cancel_actor(entity, reason)
+function CombatPipeline:cancel_actor(entity, reason)
 	local operation = self.active_operations[entity]
 	self.active_operations[entity] = nil
 	if operation and type(operation.cancel) == "function" then
@@ -33,7 +33,7 @@ function combat_pipeline:cancel_actor(entity, reason)
 	end
 end
 
-function combat_pipeline:activate(entity, driver_id, action)
+function CombatPipeline:activate(entity, driver_id, action)
 	local actor = self.actor_registry:get(entity)
 	if not actor then
 		return reject("actor_unavailable")
@@ -91,4 +91,4 @@ function combat_pipeline:activate(entity, driver_id, action)
 	}
 end
 
-return combat_pipeline
+return CombatPipeline

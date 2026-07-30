@@ -3,7 +3,7 @@ local npc_spawn_controller = {}
 local map_profiles = require(script.Parent.NpcMapProfiles)
 local npc_values = require(script.Parent.NpcValues)
 
-local default_map_id = "Default"
+local DEFAULT_MAP_ID = "Default"
 local spawn_random = Random.new()
 
 local function resolve_map_profile(map_id)
@@ -13,7 +13,7 @@ local function resolve_map_profile(map_id)
 		return map_id, profile
 	end
 
-	return default_map_id, map_profiles[default_map_id]
+	return DEFAULT_MAP_ID, map_profiles[DEFAULT_MAP_ID]
 end
 
 local function refresh_humanoid(npc)
@@ -160,7 +160,7 @@ function npc_spawn_controller.clear(npcs_folder, map_id)
 end
 
 function npc_spawn_controller.ensure(ctx, npcs_folder, max_agents, max_spawn_count)
-	local map_id, profile = resolve_map_profile(ctx.active_map_id or default_map_id)
+	local map_id, profile = resolve_map_profile(ctx.active_map_id or DEFAULT_MAP_ID)
 
 	if not profile then
 		warn("No NPC map profile found")
@@ -232,7 +232,7 @@ function npc_spawn_controller.trim(npcs_folder, max_agents)
 end
 
 function npc_spawn_controller.start(ctx, npcs_folder, map_id, max_agents)
-	ctx.active_map_id = map_id or default_map_id
+	ctx.active_map_id = map_id or DEFAULT_MAP_ID
 
 	npc_spawn_controller.clear(npcs_folder)
 

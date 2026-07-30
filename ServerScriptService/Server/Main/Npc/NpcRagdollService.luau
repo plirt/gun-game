@@ -1,10 +1,10 @@
-local npc_ragdoll_service = {}
+local NpcRagdollService = {}
 
-local npc_agent_service = require(script.Parent.NpcAgentService)
-local npc_threat_service = require(script.Parent.NpcThreatService)
+local NpcAgentService = require(script.Parent.NpcAgentService)
+local NpcThreatService = require(script.Parent.NpcThreatService)
 
-local ragdoll_health = 10
-local ragdoll_settle_seconds = 0.8
+local RAGDOLL_HEALTH = 10
+local RAGDOLL_SETTLE_SECONDS = 0.8
 
 local bound_npcs = setmetatable({}, { __mode = "k" })
 
@@ -42,10 +42,10 @@ local function bind_npc(ctx, npc, ragdoll_handler)
 			return
 		end
 		local hit_data = ctx.npc_hit_data[npc]
-		npc_threat_service.set_state(npc, "ragdolled")
+		NpcThreatService.set_state(npc, "ragdolled")
 		if not dropped_gun then
 			dropped_gun = true
-			npc_agent_service.drop_gun(npc, hit_data and hit_data.direction)
+			NpcAgentService.drop_gun(npc, hit_data and hit_data.direction)
 		end
 		if not ragdoll_handler:IsRagdolled(npc) then
 			ragdoll_handler:Apply(
@@ -57,11 +57,11 @@ local function bind_npc(ctx, npc, ragdoll_handler)
 		end
 		if not freeze_scheduled then
 			freeze_scheduled = true
-			task.delay(ragdoll_settle_seconds, freeze_ragdoll, npc)
+			task.delay(RAGDOLL_SETTLE_SECONDS, freeze_ragdoll, npc)
 		end
 	end
 
-	if humanoid.Health <= ragdoll_health then
+	if humanoid.Health <= RAGDOLL_HEALTH then
 		apply()
 		return
 	end
@@ -69,7 +69,7 @@ local function bind_npc(ctx, npc, ragdoll_handler)
 	local health_connection
 	local died_connection
 	health_connection = humanoid.HealthChanged:Connect(function(health)
-		if health <= ragdoll_health then
+		if health <= RAGDOLL_HEALTH then
 			apply()
 			if health_connection then
 				health_connection:Disconnect()
@@ -90,7 +90,7 @@ local function bind_npc(ctx, npc, ragdoll_handler)
 	end)
 end
 
-function npc_ragdoll_service.setup(ctx)
+function NpcRagdollService.setup(ctx)
 	local packages = ctx.ServerStorage:FindFirstChild("Modules") and ctx.ServerStorage.Modules:FindFirstChild("Packages")
 	local ragdoll_module = packages and packages:FindFirstChild("RagdollHandler")
 	if not ragdoll_module then
@@ -111,5 +111,5 @@ function npc_ragdoll_service.setup(ctx)
 		task.defer(bind_npc, ctx, npc, ragdoll_handler)
 	end)
 end
-return npc_ragdoll_service
+return NpcRagdollService
 

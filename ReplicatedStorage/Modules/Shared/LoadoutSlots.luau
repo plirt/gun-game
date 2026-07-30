@@ -1,18 +1,18 @@
 local loadout_slots = {}
 
-local slots = {
+local SLOTS = {
 	{ id = 1, key = "primary", display_name = "Primary", category = "firearm", key_code = Enum.KeyCode.One },
 	{ id = 2, key = "secondary", display_name = "Secondary", category = "firearm", key_code = Enum.KeyCode.Two },
 	{ id = 3, key = "utility", display_name = "Utility", category = "utility", key_code = Enum.KeyCode.Three },
 }
 
 local by_id = {}
-for _, slot in slots do
+for _, slot in SLOTS do
 	by_id[slot.id] = slot
 end
 
 function loadout_slots.get_all()
-	return slots
+	return SLOTS
 end
 
 function loadout_slots.get(slot_id)
@@ -20,12 +20,12 @@ function loadout_slots.get(slot_id)
 end
 
 function loadout_slots.get_count()
-	return #slots
+	return #SLOTS
 end
 
 function loadout_slots.create_empty()
 	local loadout = {}
-	for _, slot in slots do
+	for _, slot in SLOTS do
 		loadout[slot.id] = ""
 	end
 	return loadout
@@ -37,7 +37,7 @@ function loadout_slots.accepts(slot_id, category)
 end
 
 function loadout_slots.find_other_slot(slot_id, category)
-	for _, slot in slots do
+	for _, slot in SLOTS do
 		if slot.id ~= slot_id and slot.category == category then
 			return slot.id
 		end

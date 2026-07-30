@@ -2,17 +2,17 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Framework = ReplicatedStorage.Modules.Shared.Framework
-local NetworkProtocol = require(Framework.NetworkProtocol)
-local RuntimeGraph = require(Framework.RuntimeGraph)
+local framework = ReplicatedStorage.Modules.Shared.Framework
+local network_protocol = require(framework.NetworkProtocol)
+local RuntimeGraph = require(framework.RuntimeGraph)
 
-local Main = {}
+local main = {}
 
 local constants = require(script.ServerConstants)
 
-function Main.start()
+function main.start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local remote_map = NetworkProtocol.ensure_server(remotes)
+	local remote_map = network_protocol.ensure_server(remotes)
 
 	local ctx = {
 		Players = Players,
@@ -20,7 +20,7 @@ function Main.start()
 		ServerStorage = ServerStorage,
 		remotes = remotes,
 		remote_map = remote_map,
-		network_protocol = NetworkProtocol,
+		network_protocol = network_protocol,
 
 		BACKPACK_COLUMNS = constants.BACKPACK_COLUMNS,
 		BACKPACK_ROWS = constants.BACKPACK_ROWS,
@@ -28,7 +28,7 @@ function Main.start()
 		gun_catalog = require(ReplicatedStorage.Modules.Shared.GunCatalog),
 		weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig),
 		weapon_math = require(ReplicatedStorage.Modules.Shared.WeaponMath),
-		Ballistics = require(ReplicatedStorage.Modules.Shared.Ballistics),
+		ballistics = require(ReplicatedStorage.Modules.Shared.Ballistics),
 		gun_configs = ReplicatedStorage:WaitForChild("GunConfigs"),
 
 		active_map_id = constants.DEFAULT_MAP_ID,
@@ -116,4 +116,4 @@ function Main.start()
 	runtime:start_all()
 end
 
-return Main
+return main

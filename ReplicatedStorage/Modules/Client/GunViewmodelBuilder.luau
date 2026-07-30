@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AttachmentModifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
+local attachment_modifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
 
 local gun_viewmodel_builder = {}
 
@@ -104,7 +104,7 @@ function gun_viewmodel_builder.attach_gun(gun_model, root, config)
 end
 
 function gun_viewmodel_builder.find_ads_point(gun_model)
-	local mounted_ads_point = AttachmentModifier.find_mounted_ads_point(gun_model)
+	local mounted_ads_point = attachment_modifier.find_mounted_ads_point(gun_model)
 	if mounted_ads_point then
 		return mounted_ads_point
 	end
@@ -128,7 +128,7 @@ end
 function gun_viewmodel_builder.get_supported_attachments(gun_model, attachments)
 	local supported = {}
 	for attachment_type, attachment_name in attachments or {} do
-		if attachment_name and attachment_name ~= "" and AttachmentModifier.can_attach(gun_model, attachment_name) then
+		if attachment_name and attachment_name ~= "" and attachment_modifier.can_attach(gun_model, attachment_name) then
 			supported[attachment_type] = attachment_name
 		end
 	end

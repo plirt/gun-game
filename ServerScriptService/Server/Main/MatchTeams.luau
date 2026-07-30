@@ -2,7 +2,7 @@ local Teams = game:GetService("Teams")
 
 local npc_values = require(script.Parent.Npc.NpcValues)
 
-local MatchTeams = {}
+local match_teams = {}
 
 local function get_team_instance(team_info)
 	local team = Teams:FindFirstChild(team_info.name)
@@ -75,7 +75,7 @@ local function find_mode(mode_rotation, mode_id)
 	return nil
 end
 
-function MatchTeams.assign_round_teams(players: Players, state, mode, match_mode_registry)
+function match_teams.assign_round_teams(players: Players, state, mode, match_mode_registry)
 	clear_round_teams(players, state)
 	build_team_scores(state, mode)
 	local mode_module = match_mode_registry.get_module(mode.id)
@@ -96,7 +96,7 @@ function MatchTeams.assign_round_teams(players: Players, state, mode, match_mode
 	end
 end
 
-function MatchTeams.assign_npc_to_round(state, mode_rotation, npc: Model)
+function match_teams.assign_npc_to_round(state, mode_rotation, npc: Model)
 	local match = state.current_match
 	if state.phase ~= "round" or not match then
 		npc_values.clear(npc, "team_id")
@@ -116,7 +116,7 @@ function MatchTeams.assign_npc_to_round(state, mode_rotation, npc: Model)
 	npc_values.write_string(npc, "team_id", team_id)
 end
 
-function MatchTeams.assign_joining_player(state, mode_rotation, player: Player)
+function match_teams.assign_joining_player(state, mode_rotation, player: Player)
 	local match = state.current_match
 	if state.phase ~= "round" or not match then
 		player.Neutral = true
@@ -143,4 +143,4 @@ function MatchTeams.assign_joining_player(state, mode_rotation, player: Player)
 	player.Neutral = false
 end
 
-return MatchTeams
+return match_teams

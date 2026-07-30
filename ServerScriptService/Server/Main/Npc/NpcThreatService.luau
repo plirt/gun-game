@@ -1,7 +1,7 @@
-local npc_threat_service = {}
+local NpcThreatService = {}
 
 local constants = require(script.Parent.Parent.ServerConstants)
-local player_character_weapon_service = require(script.Parent.Parent.PlayerCharacterWeaponService)
+local PlayerCharacterWeaponService = require(script.Parent.Parent.PlayerCharacterWeaponService)
 local player_state = require(script.Parent.Parent.PlayerState)
 local npc_line_of_sight = require(script.Parent.NpcLineOfSight)
 local npc_spawn_controller = require(script.Parent.NpcSpawnController)
@@ -43,7 +43,7 @@ local function get_character_origin(player)
 	return character, head or root
 end
 
-function npc_threat_service.get_state_data(npc: Model)
+function NpcThreatService.get_state_data(npc: Model)
 	local state = npc_states[npc]
 
 	if state then
@@ -64,12 +64,12 @@ function npc_threat_service.get_state_data(npc: Model)
 	return state
 end
 
-function npc_threat_service.get_state(npc: Model): string
-	return npc_threat_service.get_state_data(npc).name
+function NpcThreatService.get_state(npc: Model): string
+	return NpcThreatService.get_state_data(npc).name
 end
 
-function npc_threat_service.is_stunned(npc: Model): boolean
-	local state_name = npc_threat_service.get_state(npc)
+function NpcThreatService.is_stunned(npc: Model): boolean
+	local state_name = NpcThreatService.get_state(npc)
 	if state_name == "stunned" or state_name == "ragdolled" then
 		return true
 	end
@@ -86,8 +86,8 @@ function npc_threat_service.is_stunned(npc: Model): boolean
 		or humanoid_state == Enum.HumanoidStateType.Ragdoll
 end
 
-function npc_threat_service.set_state(npc: Model, state_name: string, player: Player?)
-	local state = npc_threat_service.get_state_data(npc)
+function NpcThreatService.set_state(npc: Model, state_name: string, player: Player?)
+	local state = NpcThreatService.get_state_data(npc)
 
 	if state.name == "ragdolled" and state_name ~= "ragdolled" then
 		return state
@@ -116,7 +116,7 @@ local function is_terrorist(npc)
 end
 
 local function schedule_fake_fright_turn(npc)
-	local state = npc_threat_service.get_state_data(npc)
+	local state = NpcThreatService.get_state_data(npc)
 
 	state.version += 1
 
@@ -145,13 +145,13 @@ local function schedule_fake_fright_turn(npc)
 			return
 		end
 
-		npc_threat_service.set_state(npc, "hostile")
+		NpcThreatService.set_state(npc, "hostile")
 		latest_state.hostile_at = os.clock()
 	end)
 end
 
 local function threaten_npc(player, npc)
-	local state = npc_threat_service.get_state_data(npc)
+	local state = NpcThreatService.get_state_data(npc)
 
 	if COMPLIANCE_LOCKED_STATES[state.name] then
 		return
@@ -159,16 +159,16 @@ local function threaten_npc(player, npc)
 
 	if is_terrorist(npc) then
 		if state.name ~= "fake_fright" and state.name ~= "hostile" then
-			npc_threat_service.set_state(npc, "fake_fright", player)
+			NpcThreatService.set_state(npc, "fake_fright", player)
 			schedule_fake_fright_turn(npc)
 		else
-			npc_threat_service.set_state(npc, state.name, player)
+			NpcThreatService.set_state(npc, state.name, player)
 		end
 		return
 	end
 
 	if state.name ~= "hands_up" and state.name ~= "kneeling" then
-		npc_threat_service.set_state(npc, "frightened", player)
+		NpcThreatService.set_state(npc, "frightened", player)
 	end
 end
 
@@ -190,7 +190,7 @@ local function validate_weapon_command(ctx, player, gun_name, origin, direction)
 	if not state.inventory[gun_name] or not player_state.is_in_loadout(state, gun_name) then
 		return nil, nil, nil
 	end
-	if not player_character_weapon_service.is_equipped(player, gun_name) then
+	if not PlayerCharacterWeaponService.is_equipped(player, gun_name) then
 		return nil, nil, nil
 	end
 
@@ -270,24 +270,24 @@ local function on_npc_command(ctx, player, gun_name, origin, direction)
 		return
 	end
 
-	local state = npc_threat_service.get_state_data(npc)
+	local state = NpcThreatService.get_state_data(npc)
 
 	if state.name == "ragdolled" or state.name == "restrained" then
 		return
 	end
 
 	if is_terrorist(npc) then
-		npc_threat_service.set_state(npc, "hostile", player)
+		NpcThreatService.set_state(npc, "hostile", player)
 		state.hostile_at = os.clock()
 		return
 	end
 
 	if state.name == "hands_up" then
-		npc_threat_service.set_state(npc, "kneeling", player)
+		NpcThreatService.set_state(npc, "kneeling", player)
 	elseif state.name == "kneeling" then
-		npc_threat_service.set_state(npc, "kneeling", player)
+		NpcThreatService.set_state(npc, "kneeling", player)
 	else
-		npc_threat_service.set_state(npc, "hands_up", player)
+		NpcThreatService.set_state(npc, "hands_up", player)
 	end
 end
 
@@ -305,7 +305,7 @@ local function expire_stale_threats()
 	end
 end
 
-function npc_threat_service.setup(ctx)
+function NpcThreatService.setup(ctx)
 	local weapon_aim_remote = ctx.remote_map.WeaponAim
 	weapon_aim_remote.OnServerEvent:Connect(function(player, gun_name, aiming, origin, direction)
 		on_weapon_aim(ctx, player, gun_name, aiming, origin, direction)
@@ -328,4 +328,4 @@ function npc_threat_service.setup(ctx)
 	end)
 end
 
-return npc_threat_service
+return NpcThreatService

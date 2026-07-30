@@ -1,13 +1,13 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local utility_viewmodel_motion = require(ReplicatedStorage.Modules.Client.UtilityViewmodelMotion)
+local UtilityViewmodelMotion = require(ReplicatedStorage.Modules.Client.UtilityViewmodelMotion)
 
 local grenade_controller = {}
 
-local local_cooldown = 0.35
-local replenish_seconds = 1.5
-local ready_attribute = "grenade_ready_at"
-local shake_binding_name = "GrenadeCameraShake"
+local LOCAL_COOLDOWN = 0.35
+local REPLENISH_SECONDS = 1.5
+local READY_ATTRIBUTE = "grenade_ready_at"
+local SHAKE_BINDING_NAME = "GrenadeCameraShake"
 local last_throw_at = 0
 local throw_request_id = 0
 local local_ready_at = 0
@@ -98,7 +98,7 @@ local function destroy_held_model(ctx)
 end
 
 local function get_ready_at(ctx)
-	local replicated_ready_at = ctx.player:GetAttribute(ready_attribute)
+	local replicated_ready_at = ctx.player:GetAttribute(READY_ATTRIBUTE)
 	if type(replicated_ready_at) ~= "number" then
 		replicated_ready_at = 0
 	end
@@ -178,7 +178,7 @@ local function create_held_model(ctx)
 		animation_track:Play(0.15)
 		ctx.grenade_animation_track = animation_track
 	end
-	ctx.grenade_motion_state = utility_viewmodel_motion.new(ctx.movement_state, workspace.CurrentCamera)
+	ctx.grenade_motion_state = UtilityViewmodelMotion.new(ctx.movement_state, workspace.CurrentCamera)
 	return held_model
 end
 
@@ -189,7 +189,7 @@ local function update_held_model(ctx, delta_time)
 	if not held_model or not held_model.Parent or not motion_state or not camera then
 		return
 	end
-	local viewmodel_camera_cframe, motion = utility_viewmodel_motion.update(
+	local viewmodel_camera_cframe, motion = UtilityViewmodelMotion.update(
 		motion_state,
 		ctx.movement_state,
 		camera,
@@ -289,7 +289,7 @@ function grenade_controller.setup(ctx)
 		end
 		local camera = workspace.CurrentCamera
 		local now = os.clock()
-		if not camera or ctx.grenade_throw_pending or now - last_throw_at < local_cooldown then
+		if not camera or ctx.grenade_throw_pending or now - last_throw_at < LOCAL_COOLDOWN then
 			return false
 		end
 		throw_request_id += 1
@@ -319,7 +319,7 @@ function grenade_controller.setup(ctx)
 			return
 		end
 		last_throw_at = os.clock()
-		local_ready_at = type(ready_at) == "number" and ready_at or workspace:GetServerTimeNow() + replenish_seconds
+		local_ready_at = type(ready_at) == "number" and ready_at or workspace:GetServerTimeNow() + REPLENISH_SECONDS
 		destroy_held_model(ctx)
 		ctx.active_utility_id = nil
 		ctx.active_slot = nil
@@ -341,7 +341,7 @@ function grenade_controller.setup(ctx)
 		end
 	end)
 
-	ctx.RunService:BindToRenderStep(shake_binding_name, Enum.RenderPriority.Camera.Value + 2, function(delta_time)
+	ctx.RunService:BindToRenderStep(SHAKE_BINDING_NAME, Enum.RenderPriority.Camera.Value + 2, function(delta_time)
 		update_held_model(ctx, delta_time)
 		update_shake()
 	end)

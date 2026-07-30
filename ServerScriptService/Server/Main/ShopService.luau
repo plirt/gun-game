@@ -5,7 +5,7 @@ local player_state = require(script.Parent.PlayerState)
 local constants = require(script.Parent.ServerConstants)
 local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
 
-local shop_service = {}
+local ShopService = {}
 local shop_remote_limiter = RemoteRateLimiter.new(
 	constants.SHOP_REMOTE_RATE,
 	constants.SHOP_REMOTE_BURST
@@ -215,7 +215,7 @@ local function handle_remove_backpack(ctx, player, state, payload)
 	return serialize_state(ctx, player, true, "Removed from backpack.")
 end
 
-function shop_service.setup(ctx)
+function ShopService.setup(ctx)
 	ctx.remotes.ShopRequest.OnServerInvoke = function(player, action, payload)
 		if not RemoteRateLimiter.allow(shop_remote_limiter, player) then
 			return nil
@@ -250,6 +250,6 @@ function shop_service.setup(ctx)
 		end
 	end)
 end
-return shop_service
+return ShopService
 
 

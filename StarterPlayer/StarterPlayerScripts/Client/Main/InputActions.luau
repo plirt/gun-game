@@ -1,7 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GunAimController = require(ReplicatedStorage.Modules.Client.GunAimController)
-local GunReloadController = require(ReplicatedStorage.Modules.Client.GunReloadController)
+local gun_aim_controller = require(ReplicatedStorage.Modules.Client.GunAimController)
+local gun_reload_controller = require(ReplicatedStorage.Modules.Client.GunReloadController)
 
 local input_actions = {}
 
@@ -22,13 +22,13 @@ function input_actions.reload(ctx)
 	end
 	input_actions.stop_firing(ctx)
 	if input_actions.gun_ready_for_actions(ctx) then
-		GunReloadController.reload(ctx.active_gun)
+		gun_reload_controller.reload(ctx.active_gun)
 	end
 end
 
 function input_actions.command_target(ctx)
 	if input_actions.gun_ready_for_actions(ctx) then
-		GunAimController.command_targeted_npc(ctx.active_gun)
+		gun_aim_controller.command_targeted_npc(ctx.active_gun)
 	end
 end
 

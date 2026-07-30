@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local FootstepModule = require(ReplicatedStorage.Modules.Client.Packages.FootstepModule)
+local footstep_module = require(ReplicatedStorage.Modules.Client.Packages.FootstepModule)
 
 local footstep_controller = {}
 
@@ -13,7 +13,7 @@ local DEFAULT_ROLLOFF_DISTANCE = 45
 local PITCH_VARIANCE = 0.08
 local FOOTSTEP_POOL_SIZE = 4
 
-local muted_default_sounds = {
+local MUTED_DEFAULT_SOUNDS = {
 	Running = true,
 	Walk = true,
 	Walking = true,
@@ -52,7 +52,7 @@ local function clear_default_sound_connections()
 end
 
 local function mute_default_sound(instance: Instance)
-	if not instance:IsA("Sound") or not muted_default_sounds[instance.Name] then
+	if not instance:IsA("Sound") or not MUTED_DEFAULT_SOUNDS[instance.Name] then
 		return
 	end
 	instance.Volume = 0
@@ -100,7 +100,7 @@ end
 local function get_sound_id(material: Enum.Material): string?
 	local sounds: {string}? = FootstepModule:GetTableFromMaterial(material)
 	if not sounds or #sounds == 0 then
-		sounds = FootstepModule.SoundIds.Concrete
+		sounds = footstep_module.SoundIds.Concrete
 	end
 	if not sounds or #sounds == 0 then
 		return nil

@@ -1,8 +1,8 @@
 local weapon_runtime_store = {}
 
-local player_character_weapon_service = require(script.Parent.PlayerCharacterWeaponService)
+local PlayerCharacterWeaponService = require(script.Parent.PlayerCharacterWeaponService)
 local player_state = require(script.Parent.PlayerState)
-local WeaponConfigResolver = require(script.Parent.Combat.WeaponConfigResolver)
+local weapon_config_resolver = require(script.Parent.Combat.WeaponConfigResolver)
 local CombatTypes = require(script.Parent.CombatTypes)
 
 type PlayerState = CombatTypes.PlayerState
@@ -23,7 +23,7 @@ function weapon_runtime_store.get_bundle(player: Player, gun_name: string): Runt
 	if not player_state.is_in_loadout(state, gun_name) then
 		return nil
 	end
-	if not player_character_weapon_service.is_equipped(player, gun_name) then
+	if not PlayerCharacterWeaponService.is_equipped(player, gun_name) then
 		return nil
 	end
 	local config = player_state.get_config(gun_name)

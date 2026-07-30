@@ -3,15 +3,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local Framework = ReplicatedStorage.Modules.Shared.Framework
-local NetworkProtocol = require(Framework.NetworkProtocol)
-local RuntimeGraph = require(Framework.RuntimeGraph)
-local StateStore = require(Framework.StateStore)
+local framework = ReplicatedStorage.Modules.Shared.Framework
+local network_protocol = require(framework.NetworkProtocol)
+local RuntimeGraph = require(framework.RuntimeGraph)
+local StateStore = require(framework.StateStore)
 
-local gun_manager = require(ReplicatedStorage.Modules.Client.GunManager)
-local AttachmentModifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
+local GunManager = require(ReplicatedStorage.Modules.Client.GunManager)
+local attachment_modifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
 
-local Main = {}
+local main = {}
 
 local function enable_ignore_gui_inset(instance)
 	if instance:IsA("ScreenGui") then
@@ -19,7 +19,7 @@ local function enable_ignore_gui_inset(instance)
 	end
 end
 
-function Main.start()
+function main.start()
 	local player = Players.LocalPlayer
 	local player_gui = player:WaitForChild("PlayerGui")
 	for _, child in player_gui:GetChildren() do
@@ -27,7 +27,7 @@ function Main.start()
 	end
 	player_gui.ChildAdded:Connect(enable_ignore_gui_inset)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local remote_map = NetworkProtocol.wait_for_client(remotes)
+	local remote_map = network_protocol.wait_for_client(remotes)
 
 	local state_controller = require(script.StateController)
 	local mouse_controller = require(script.MouseController)
@@ -66,11 +66,11 @@ function Main.start()
 		ReplicatedStorage = ReplicatedStorage,
 		RunService = RunService,
 		UserInputService = UserInputService,
-		gun_manager = gun_manager,
-		attachment_modifier = AttachmentModifier,
+		gun_manager = GunManager,
+		attachment_modifier = attachment_modifier,
 		remotes = remotes,
 		remote_map = remote_map,
-		network_protocol = NetworkProtocol,
+		network_protocol = network_protocol,
 		player = player,
 		gui = gui,
 		default_mouse_icon_enabled = UserInputService.MouseIconEnabled,
@@ -169,4 +169,4 @@ function Main.start()
 	state_controller.start(ctx)
 end
 
-return Main
+return main

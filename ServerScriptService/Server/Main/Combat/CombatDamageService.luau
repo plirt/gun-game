@@ -1,6 +1,6 @@
-local combat_damage_service = {}
+local CombatDamageService = {}
 
-function combat_damage_service.apply(dependencies, attacker, applications, item_id)
+function CombatDamageService.apply(dependencies, attacker, applications, item_id)
 	for _, application in applications do
 		if application.hit_model then
 			dependencies.npc_hit_data[application.hit_model] = {
@@ -23,4 +23,4 @@ function combat_damage_service.apply(dependencies, attacker, applications, item_
 	end
 end
 
-return combat_damage_service
+return CombatDamageService

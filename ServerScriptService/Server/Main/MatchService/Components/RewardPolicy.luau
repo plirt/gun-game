@@ -1,6 +1,6 @@
-local reward_policy = {}
+local RewardPolicy = {}
 
-function reward_policy.new(dependencies)
+function RewardPolicy.new(dependencies)
 	assert(type(dependencies) == "table", "RewardPolicy dependencies are required")
 	assert(type(dependencies.is_player) == "function", "RewardPolicy requires is_player")
 	assert(type(dependencies.is_npc) == "function", "RewardPolicy requires is_npc")
@@ -11,7 +11,7 @@ function reward_policy.new(dependencies)
 	}
 end
 
-function reward_policy.award_cash(policy, player, amount: number, reason: string)
+function RewardPolicy.award_cash(policy, player, amount: number, reason: string)
 	local dependencies = policy.dependencies
 	if not dependencies.is_player(player) or amount <= 0 then
 		return false
@@ -27,17 +27,17 @@ function reward_policy.award_cash(policy, player, amount: number, reason: string
 	return true
 end
 
-function reward_policy.award_kill(policy, killer, victim)
+function RewardPolicy.award_kill(policy, killer, victim)
 	local dependencies = policy.dependencies
 	if not dependencies.is_player(killer) then
 		return false
 	end
 	if dependencies.is_player(victim) then
-		return reward_policy.award_cash(policy, killer, dependencies.constants.KILL_CASH_REWARD, "KillReward")
+		return RewardPolicy.award_cash(policy, killer, dependencies.constants.KILL_CASH_REWARD, "KillReward")
 	elseif dependencies.is_npc(victim) then
-		return reward_policy.award_cash(policy, killer, dependencies.constants.NPC_KILL_CASH_REWARD, "NpcKillReward")
+		return RewardPolicy.award_cash(policy, killer, dependencies.constants.NPC_KILL_CASH_REWARD, "NpcKillReward")
 	end
 	return false
 end
 
-return reward_policy
+return RewardPolicy

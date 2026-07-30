@@ -1,4 +1,4 @@
-local MovementConfig = require(script.Parent.MovementConfig)
+local movement_config = require(script.Parent.MovementConfig)
 
 local movement_simulation = {}
 
@@ -115,8 +115,8 @@ function movement_simulation.step(
 	end
 
 	vertical_velocity = math.max(
-		vertical_velocity - MovementConfig.GRAVITY * delta_time,
-		-MovementConfig.MAX_FALL_SPEED
+		vertical_velocity - movement_config.GRAVITY * delta_time,
+		-movement_config.MAX_FALL_SPEED
 	)
 	local vertical_displacement = vertical_velocity * delta_time
 	if vertical_displacement > 0 then
@@ -135,7 +135,7 @@ function movement_simulation.step(
 		local probe_distance = math.max(ground_clearance, max_ground_clearance)
 			+ STEP_HEIGHT
 			+ math.abs(vertical_displacement)
-			+ MovementConfig.GROUND_SNAP_DISTANCE
+			+ movement_config.GROUND_SNAP_DISTANCE
 		local floor = workspace:Raycast(
 			current.Position + Vector3.yAxis * COLLISION_SKIN,
 			-Vector3.yAxis * probe_distance,
@@ -144,7 +144,7 @@ function movement_simulation.step(
 		if floor and floor.Normal.Y >= 0.35 then
 			local floor_y = floor.Position.Y + ground_clearance
 			local can_snap = grounded
-				and target_y - floor_y <= MovementConfig.GROUND_SNAP_DISTANCE
+				and target_y - floor_y <= movement_config.GROUND_SNAP_DISTANCE
 			if target_y <= floor_y or can_snap then
 				target_y = floor_y
 				vertical_velocity = 0

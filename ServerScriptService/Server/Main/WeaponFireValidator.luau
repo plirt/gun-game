@@ -1,9 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local ShotPattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
+local shot_pattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
 local constants = require(script.Parent.ServerConstants)
 local weapon_runtime_store = require(script.Parent.WeaponRuntimeStore)
-local player_movement_service = require(script.Parent.PlayerMovementService)
+local PlayerMovementService = require(script.Parent.PlayerMovementService)
 local CombatTypes = require(script.Parent.CombatTypes)
 
 type WeaponConfig = CombatTypes.WeaponConfig
@@ -117,8 +117,8 @@ function weapon_fire_validator.validate(player: Player, gun_name: any, origin: a
 		return reject(reason or "fire_rejected")
 	end
 	local spread_heat = weapon_runtime_store.get_next_spread_heat(bundle.weapon_state, bundle.config, now)
-	local aiming = player_movement_service.is_aiming(player, constants.WEAPON_AIM_STALE_SECONDS)
-	local directions = ShotPattern.build_weapon_directions(
+	local aiming = PlayerMovementService.is_aiming(player, constants.WEAPON_AIM_STALE_SECONDS)
+	local directions = shot_pattern.build_weapon_directions(
 		base_direction,
 		bundle.config,
 		aiming,

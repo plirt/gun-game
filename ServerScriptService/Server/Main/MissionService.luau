@@ -1,11 +1,11 @@
-local mission_service = {}
+local MissionService = {}
 
 local constants = require(script.Parent.ServerConstants)
 local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
 local npc_folder = script.Parent.Npc
-local npc_threat_service = require(npc_folder.NpcThreatService)
+local NpcThreatService = require(npc_folder.NpcThreatService)
 local npc_values = require(npc_folder.NpcValues)
-local pseudo_spawn_service = require(script.Parent.PseudoSpawnService)
+local PseudoSpawnService = require(script.Parent.PseudoSpawnService)
 
 local active_mission = nil
 local mission_status = nil
@@ -51,7 +51,7 @@ local function is_dead(npc)
 end
 
 local function is_restrained(_, npc)
-	return npc_threat_service.get_state(npc) == "restrained"
+	return NpcThreatService.get_state(npc) == "restrained"
 end
 
 local function scan(ctx, mission)
@@ -120,11 +120,11 @@ local function check_completion(ctx)
 	end
 end
 
-function mission_service.start(ctx, map_id, player)
+function MissionService.start(ctx, map_id, player)
 	local teleported = false
 
 	if player then
-		teleported = pseudo_spawn_service.teleport_player(player)
+		teleported = PseudoSpawnService.teleport_player(player)
 		if teleported then
 			ctx.runtime:get("PlayerMovementService").resync_player(player)
 		end
@@ -148,7 +148,7 @@ function mission_service.start(ctx, map_id, player)
 	return mission_status
 end
 
-function mission_service.get_status(ctx)
+function MissionService.get_status(ctx)
 	if active_mission then
 		set_status(scan(ctx, active_mission))
 	end
@@ -156,15 +156,15 @@ function mission_service.get_status(ctx)
 	return mission_status
 end
 
-function mission_service.setup(ctx)
+function MissionService.setup(ctx)
 	ctx.remotes.MissionStart.OnServerInvoke = function(player, map_id)
 		if not RemoteRateLimiter.allow(mission_start_limiter, player) then
 			return mission_status
 		end
-		return mission_service.start(ctx, map_id, player)
+		return MissionService.start(ctx, map_id, player)
 	end
 
 	task.spawn(check_completion, ctx)
 end
 
-return mission_service
+return MissionService

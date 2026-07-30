@@ -4,7 +4,7 @@ local RingBuffer = require(ReplicatedStorage.Modules.Shared.Framework.RingBuffer
 local constants = require(script.Parent.ServerConstants)
 local ReplayEventArchive = require(script.Components.ReplayEventArchive)
 
-local replay_service = {}
+local ReplayService = {}
 
 local PRE_DEATH_HISTORY_SECONDS = 4.5
 local POST_DEATH_SECONDS = 3
@@ -128,7 +128,7 @@ local function get_killer_name(attacker)
 	return attacker.Name
 end
 
-function replay_service.notify_lethal_shot(ctx, attacker, humanoid, application, gun_name)
+function ReplayService.notify_lethal_shot(ctx, attacker, humanoid, application, gun_name)
 	local victim_character = humanoid.Parent
 	local victim = victim_character and ctx.Players:GetPlayerFromCharacter(victim_character)
 	if not victim or not victim.Parent or not attacker or attacker == victim then
@@ -161,13 +161,13 @@ function replay_service.notify_lethal_shot(ctx, attacker, humanoid, application,
 	end
 end
 
-function replay_service.setup(ctx)
+function ReplayService.setup(ctx)
 	ctx.replay_camera_snapshot_remote = ctx.remote_map.ReplayCameraSnapshot
 	ctx.death_replay_data_remote = ctx.remote_map.DeathReplayData
 	local event_stream = ctx.runtime:get("CombatEventStream")
 	event_archive = ReplayEventArchive.new(event_stream, CAMERA_HISTORY_SECONDS, 256)
 	lethal_connection = event_stream:subscribe("lethal_hit", function(event)
-		replay_service.notify_lethal_shot(ctx, event.actor, event.humanoid, {
+		ReplayService.notify_lethal_shot(ctx, event.actor, event.humanoid, {
 			origin = event.origin,
 			position = event.position,
 			direction = event.direction,
@@ -183,4 +183,4 @@ function replay_service.setup(ctx)
 	end)
 end
 
-return replay_service
+return ReplayService

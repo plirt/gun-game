@@ -2,7 +2,7 @@ local RunService = game:GetService("RunService")
 
 local constants = require(script.Parent.ServerConstants)
 
-local lag_compensation_service = {}
+local LagCompensationService = {}
 
 type PartSample = {
 	part: BasePart,
@@ -52,11 +52,11 @@ export type Snapshot = {
 	view_delay: number?,
 }
 
-local history_capacity = math.max(
+local HISTORY_CAPACITY = math.max(
 	4,
 	math.ceil(constants.LAG_COMPENSATION_HISTORY_SECONDS / constants.LAG_COMPENSATION_SAMPLE_INTERVAL) + 3
 )
-local history: { HistorySlot } = table.create(history_capacity)
+local history: { HistorySlot } = table.create(HISTORY_CAPACITY)
 local history_count = 0
 local history_write_index = 0
 local tracked_humanoids: { [Humanoid]: TrackedCharacter } = {}
@@ -286,8 +286,8 @@ local function add_character_sample(slot: HistorySlot, entity: Instance, charact
 end
 
 local function take_sample(players: Players)
-	history_write_index = history_write_index % history_capacity + 1
-	history_count = math.min(history_count + 1, history_capacity)
+	history_write_index = history_write_index % HISTORY_CAPACITY + 1
+	history_count = math.min(history_count + 1, HISTORY_CAPACITY)
 
 	local slot = get_or_create_slot(history_write_index)
 	slot.time = workspace:GetServerTimeNow()
@@ -327,8 +327,8 @@ local function clamp_target_time(target_time)
 end
 
 local function get_history_slot(logical_index: number): HistorySlot
-	local oldest_index = (history_write_index - history_count) % history_capacity + 1
-	local physical_index = (oldest_index + logical_index - 2) % history_capacity + 1
+	local oldest_index = (history_write_index - history_count) % HISTORY_CAPACITY + 1
+	local physical_index = (oldest_index + logical_index - 2) % HISTORY_CAPACITY + 1
 	return history[physical_index]
 end
 
@@ -636,7 +636,7 @@ local function find_segment_hit(
 	}
 end
 
-function lag_compensation_service.get_snapshot(fire_time): Snapshot?
+function LagCompensationService.get_snapshot(fire_time): Snapshot?
 	local target_time = clamp_target_time(fire_time)
 	local before, after = find_samples_at(target_time)
 	if not before or not after then
@@ -654,7 +654,7 @@ function lag_compensation_service.get_snapshot(fire_time): Snapshot?
 	}
 end
 
-function lag_compensation_service.get_shooter_view_delay(player): number
+function LagCompensationService.get_shooter_view_delay(player): number
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then
 		return 0
 	end
@@ -669,9 +669,9 @@ function lag_compensation_service.get_shooter_view_delay(player): number
 	return math.clamp(view_delay, 0, constants.LAG_COMPENSATION_MAX_VIEW_DELAY_SECONDS)
 end
 
-function lag_compensation_service.get_projectile_snapshot(fire_time, projectile_elapsed, view_delay)
+function LagCompensationService.get_projectile_snapshot(fire_time, projectile_elapsed, view_delay)
 	if type(fire_time) ~= "number" then
-		return lag_compensation_service.get_snapshot(nil)
+		return LagCompensationService.get_snapshot(nil)
 	end
 	local target_time = fire_time + math.max(projectile_elapsed or 0, 0) - math.max(view_delay or 0, 0)
 	local now = workspace:GetServerTimeNow()
@@ -681,7 +681,7 @@ function lag_compensation_service.get_projectile_snapshot(fire_time, projectile_
 	if target_time < now - constants.LAG_COMPENSATION_HISTORY_SECONDS then
 		return nil
 	end
-	local snapshot = lag_compensation_service.get_snapshot(target_time)
+	local snapshot = LagCompensationService.get_snapshot(target_time)
 	if snapshot then
 		snapshot.projectile_elapsed = math.max(projectile_elapsed or 0, 0)
 		snapshot.view_delay = math.max(view_delay or 0, 0)
@@ -689,7 +689,7 @@ function lag_compensation_service.get_projectile_snapshot(fire_time, projectile_
 	return snapshot
 end
 
-function lag_compensation_service.find_segment_hit(snapshot, shooter, segment_origin, segment, hitbox_padding)
+function LagCompensationService.find_segment_hit(snapshot, shooter, segment_origin, segment, hitbox_padding)
 	if not snapshot then
 		return nil
 	end
@@ -704,7 +704,7 @@ local function track_existing_humanoids()
 	end
 end
 
-function lag_compensation_service.setup(ctx)
+function LagCompensationService.setup(ctx)
 	local players: Players = ctx.Players
 	track_existing_humanoids()
 	workspace.DescendantAdded:Connect(function(descendant)
@@ -723,4 +723,4 @@ function lag_compensation_service.setup(ctx)
 	take_sample(players)
 end
 
-return lag_compensation_service
+return LagCompensationService

@@ -1,11 +1,11 @@
-local npc_agent_service = {}
+local NpcAgentService = {}
 
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FixedStepScheduler = require(ReplicatedStorage.Modules.Shared.Framework.FixedStepScheduler)
 local NpcCombatActor = require(script.Parent.Parent.Combat.Actors.NpcCombatActor)
-local npc_threat_service = require(script.Parent.NpcThreatService)
+local NpcThreatService = require(script.Parent.NpcThreatService)
 local npc_aim_controller = require(script.Parent.NpcAimController)
 local npc_animation_controller = require(script.Parent.NpcAnimationController)
 local npc_interaction_controller = require(script.Parent.NpcInteractionController)
@@ -14,32 +14,32 @@ local npc_navigation_controller = require(script.Parent.NpcNavigationController)
 local npc_values = require(script.Parent.NpcValues)
 local npc_weapon_controller = require(script.Parent.NpcWeaponController)
 
-local npc_type_name = "npc_type"
+local NPC_TYPE_NAME = "npc_type"
 
-local wander_radius = 28
-local wander_repath_min = 1.8
-local wander_repath_max = 3.6
+local WANDER_RADIUS = 28
+local WANDER_REPATH_MIN = 1.8
+local WANDER_REPATH_MAX = 3.6
 
-local target_scan_interval = 0.16
-local perception_scheduler = FixedStepScheduler.new(target_scan_interval, 8)
-local shoot_range = 125
+local TARGET_SCAN_INTERVAL = 0.16
+local perception_scheduler = FixedStepScheduler.new(TARGET_SCAN_INTERVAL, 8)
+local SHOOT_RANGE = 125
 
-local chase_distance = 48
-local hold_distance = 24
-local retreat_distance = 13
-local strafe_distance = 11
+local CHASE_DISTANCE = 48
+local HOLD_DISTANCE = 24
+local RETREAT_DISTANCE = 13
+local STRAFE_DISTANCE = 11
 
-local strafe_repath_min = 0.45
-local strafe_repath_max = 0.95
+local STRAFE_REPATH_MIN = 0.45
+local STRAFE_REPATH_MAX = 0.95
 
-local default_walk_speed = 16
-local default_sprint_speed = 20
-local terrorist_walk_speed = 13
-local terrorist_sprint_speed = 17
-local civilian_walk_speed = 8
+local DEFAULT_WALK_SPEED = 16
+local DEFAULT_SPRINT_SPEED = 20
+local TERRORIST_WALK_SPEED = 13
+local TERRORIST_SPRINT_SPEED = 17
+local CIVILIAN_WALK_SPEED = 8
 
 
-local stopped_states = {
+local STOPPED_STATES = {
 	frightened = true,
 	fake_fright = true,
 	hands_up = true,
@@ -91,24 +91,24 @@ local function get_walk_speed(npc_type)
 	npc_type = normalize_npc_type(npc_type)
 
 	if npc_type == "default" then
-		return default_walk_speed
+		return DEFAULT_WALK_SPEED
 	elseif npc_type == "terrorist" then
-		return terrorist_walk_speed
+		return TERRORIST_WALK_SPEED
 	end
 
-	return civilian_walk_speed
+	return CIVILIAN_WALK_SPEED
 end
 
 local function get_sprint_speed(npc_type)
 	npc_type = normalize_npc_type(npc_type)
 
 	if npc_type == "default" then
-		return default_sprint_speed
+		return DEFAULT_SPRINT_SPEED
 	elseif npc_type == "terrorist" then
-		return terrorist_sprint_speed
+		return TERRORIST_SPRINT_SPEED
 	end
 
-	return civilian_walk_speed
+	return CIVILIAN_WALK_SPEED
 end
 
 local function random_wander_point(agent)
@@ -117,7 +117,7 @@ local function random_wander_point(agent)
 	local attempts = math.min(math.max(#roam_points, 1), 5)
 	for _ = 1, attempts do
 		local origin = #roam_points > 0 and roam_points[random:NextInteger(1, #roam_points)] or agent.spawn_position
-		local radius = random:NextNumber(wander_radius * 0.35, wander_radius)
+		local radius = random:NextNumber(WANDER_RADIUS * 0.35, WANDER_RADIUS)
 		local theta = random:NextNumber(0, math.pi * 2)
 		local point = origin + Vector3.new(math.cos(theta) * radius, 0, math.sin(theta) * radius)
 		local distance = (point - agent.root.Position).Magnitude
@@ -130,7 +130,7 @@ local function random_wander_point(agent)
 end
 
 local function set_next_wander(agent, now)
-	agent.next_wander_at = now + random:NextNumber(wander_repath_min, wander_repath_max)
+	agent.next_wander_at = now + random:NextNumber(WANDER_REPATH_MIN, WANDER_REPATH_MAX)
 	agent.wander_position = random_wander_point(agent)
 	npc_navigation_controller.move_to(agent, agent.wander_position, now, false)
 end
@@ -138,7 +138,7 @@ end
 local function get_alive_target(ctx, agent)
 	local best_root
 	local best_score = math.huge
-	local best_distance = shoot_range
+	local best_distance = SHOOT_RANGE
 
 	local function consider(model, entity)
 		if model == agent.npc or not entity then
@@ -153,7 +153,7 @@ local function get_alive_target(ctx, agent)
 			return
 		end
 		local distance = (root.Position - agent.root.Position).Magnitude
-		if distance > shoot_range then
+		if distance > SHOOT_RANGE then
 			return
 		end
 		local fire_origin = npc_weapon_controller.get_fire_origin(agent)
@@ -162,7 +162,7 @@ local function get_alive_target(ctx, agent)
 				fire_origin,
 				model,
 				{ agent.npc, agent.gun },
-				shoot_range
+				SHOOT_RANGE
 			)
 		local score = distance + (visible and 0 or 80)
 		if score < best_score then
@@ -201,7 +201,7 @@ local function has_line_of_sight(agent, target_root)
 		fire_origin,
 		target_model,
 		{ agent.npc, agent.gun },
-		shoot_range
+		SHOOT_RANGE
 	)
 end
 
@@ -217,7 +217,7 @@ end
 local function get_strafe_direction(agent, now)
 	if not agent.next_strafe_at or now >= agent.next_strafe_at then
 		agent.strafe_side = agent.random:NextInteger(0, 1) == 0 and -1 or 1
-		agent.next_strafe_at = now + agent.random:NextNumber(strafe_repath_min, strafe_repath_max)
+		agent.next_strafe_at = now + agent.random:NextNumber(STRAFE_REPATH_MIN, STRAFE_REPATH_MAX)
 	end
 
 	return agent.strafe_side or 1
@@ -235,7 +235,7 @@ local function move_like_player(agent, target_root, distance, now)
 	local right = Vector3.new(-forward.Z, 0, forward.X)
 	local strafe_side = get_strafe_direction(agent, now)
 
-	if distance > chase_distance then
+	if distance > CHASE_DISTANCE then
 		agent.humanoid.WalkSpeed = get_sprint_speed(agent.npc_type)
 		npc_navigation_controller.move_to(agent, target_root.Position, now, true)
 		return
@@ -245,12 +245,12 @@ local function move_like_player(agent, target_root, distance, now)
 
 	local move_position
 
-	if distance < retreat_distance then
-		move_position = agent.root.Position - forward * 10 + right * strafe_distance * strafe_side
-	elseif distance < hold_distance then
-		move_position = agent.root.Position - forward * 4 + right * strafe_distance * strafe_side
+	if distance < RETREAT_DISTANCE then
+		move_position = agent.root.Position - forward * 10 + right * STRAFE_DISTANCE * strafe_side
+	elseif distance < HOLD_DISTANCE then
+		move_position = agent.root.Position - forward * 4 + right * STRAFE_DISTANCE * strafe_side
 	else
-		move_position = target_root.Position + right * strafe_distance * strafe_side
+		move_position = target_root.Position + right * STRAFE_DISTANCE * strafe_side
 	end
 
 	npc_navigation_controller.move_to(agent, move_position, now, true)
@@ -274,17 +274,17 @@ local function update_visual_state(ctx, agent, state_name)
 end
 
 local function update_movement(ctx, agent, now)
-	local state_name = npc_threat_service.get_state(agent.npc)
-	local stunned = npc_threat_service.is_stunned(agent.npc)
+	local state_name = NpcThreatService.get_state(agent.npc)
+	local stunned = NpcThreatService.is_stunned(agent.npc)
 
 	if is_always_aggressive(agent) and state_name ~= "ragdolled" and not stunned then
 		state_name = "hostile"
-		npc_threat_service.set_state(agent.npc, "hostile")
+		NpcThreatService.set_state(agent.npc, "hostile")
 	end
 
 	update_visual_state(ctx, agent, state_name)
 
-	if stunned or (stopped_states[state_name] and not is_always_aggressive(agent)) then
+	if stunned or (STOPPED_STATES[state_name] and not is_always_aggressive(agent)) then
 		if not agent.was_stopped then
 			agent.was_stopped = true
 			agent.humanoid.WalkSpeed = 0
@@ -334,15 +334,15 @@ local function update_movement(ctx, agent, now)
 end
 
 local function update_combat(ctx, agent, now)
-	if not is_combat_type(agent.npc_type) or npc_threat_service.is_stunned(agent.npc) then
+	if not is_combat_type(agent.npc_type) or NpcThreatService.is_stunned(agent.npc) then
 		return
 	end
 
-	local state_name = npc_threat_service.get_state(agent.npc)
+	local state_name = NpcThreatService.get_state(agent.npc)
 
 	if is_always_aggressive(agent) and state_name ~= "ragdolled" then
 		state_name = "hostile"
-		npc_threat_service.set_state(agent.npc, "hostile")
+		NpcThreatService.set_state(agent.npc, "hostile")
 	end
 
 	if state_name ~= "hostile" then
@@ -391,7 +391,7 @@ local function setup_agent(ctx, npc)
 		return
 	end
 
-	local npc_type = normalize_npc_type(npc_values.read_string(npc, npc_type_name, "Default"))
+	local npc_type = normalize_npc_type(npc_values.read_string(npc, NPC_TYPE_NAME, "Default"))
 	local gun_id = npc_values.read_string(npc, "gun_id", "")
 
 	local agent = {
@@ -413,8 +413,8 @@ local function setup_agent(ctx, npc)
 
 	agents[npc] = agent
 	ctx.runtime:get("CombatActorRegistry"):register(npc, NpcCombatActor.new(agent, {
-		is_stunned = npc_threat_service.is_stunned,
-		get_state = npc_threat_service.get_state,
+		is_stunned = NpcThreatService.is_stunned,
+		get_state = NpcThreatService.get_state,
 	}))
 
 	humanoid.WalkSpeed = agent.base_walk_speed
@@ -425,13 +425,13 @@ local function setup_agent(ctx, npc)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 
 	if is_combat_type(npc_type) then
-		npc_threat_service.set_state(npc, "hostile")
+		NpcThreatService.set_state(npc, "hostile")
 	end
 
 	set_next_wander(agent, os.clock())
 end
 
-function npc_agent_service.setup(ctx)
+function NpcAgentService.setup(ctx)
 	refresh_roam_points()
 	local npcs = workspace:FindFirstChild("Npcs")
 
@@ -467,7 +467,7 @@ function npc_agent_service.setup(ctx)
 	end)
 end
 
-function npc_agent_service.drop_gun(npc, impulse_direction)
+function NpcAgentService.drop_gun(npc, impulse_direction)
 	local agent = agents[npc]
 
 	if not agent then
@@ -477,8 +477,8 @@ function npc_agent_service.drop_gun(npc, impulse_direction)
 	return npc_weapon_controller.drop(agent, impulse_direction)
 end
 
-function npc_agent_service.get_agent(npc)
+function NpcAgentService.get_agent(npc)
 	return agents[npc]
 end
 
-return npc_agent_service
+return NpcAgentService

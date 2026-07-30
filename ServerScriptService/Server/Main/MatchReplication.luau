@@ -1,4 +1,4 @@
-local MatchReplication = {}
+local match_replication = {}
 
 local match_mode_registry = require(script.Parent.MatchModeRegistry)
 
@@ -12,7 +12,7 @@ type TeamWinner = {
 type Winner = Player | TeamWinner
 type WinnerList = { Winner }
 
-function MatchReplication.get_remote(remotes: Folder, name: string): RemoteEvent
+function match_replication.get_remote(remotes: Folder, name: string): RemoteEvent
 	local remote = remotes:FindFirstChild(name)
 	if remote and remote:IsA("RemoteEvent") then
 		return remote
@@ -142,19 +142,19 @@ local function get_payload(state, mode_rotation, winners: WinnerList?)
 	}
 end
 
-function MatchReplication.broadcast(remotes: Folder, state, mode_rotation, winners: WinnerList?)
-	MatchReplication.get_remote(remotes, "MatchState"):FireAllClients(get_payload(state, mode_rotation, winners))
+function match_replication.broadcast(remotes: Folder, state, mode_rotation, winners: WinnerList?)
+	match_replication.get_remote(remotes, "MatchState"):FireAllClients(get_payload(state, mode_rotation, winners))
 	state.last_broadcast = os.clock()
 end
 
-function MatchReplication.broadcast_to_player(
+function match_replication.broadcast_to_player(
 	remotes: Folder,
 	state,
 	mode_rotation,
 	player: Player,
 	winners: WinnerList?
 )
-	MatchReplication.get_remote(remotes, "MatchState"):FireClient(player, get_payload(state, mode_rotation, winners))
+	match_replication.get_remote(remotes, "MatchState"):FireClient(player, get_payload(state, mode_rotation, winners))
 end
 
-return MatchReplication
+return match_replication
