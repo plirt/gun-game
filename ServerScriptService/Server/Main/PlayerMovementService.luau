@@ -27,6 +27,7 @@ local function new_state(generation: number, base_hip_height: number?, base_grou
 		simulated_time = 0,
 		started_at = os.clock(),
 		last_snapshot_at = 0,
+		last_command_at = 0,
 		base_hip_height = base_hip_height,
 		base_ground_clearance = base_ground_clearance,
 		authoritative_cframe = authoritative_cframe,
@@ -358,6 +359,7 @@ local function process_command(snapshot_remote, player, sequence, delta_time, mo
 	end
 
 	state.last_sequence = command.sequence
+	state.last_command_at = os.clock()
 	state.simulated_time = command.next_simulated_time
 	state.crouching = command.crouching
 	state.sprinting = command.sprinting
@@ -414,6 +416,13 @@ local function setup_player(ctx, player: Player)
 	player.CharacterAdded:Connect(function(character)
 		configure_character(ctx, player, character)
 	end)
+end
+
+function player_movement_service.is_aiming(player: Player, stale_seconds: number): boolean
+	local state = movement_states[player]
+	return state ~= nil
+		and state.aiming == true
+		and os.clock() - state.last_command_at <= stale_seconds
 end
 
 function player_movement_service.setup(ctx)

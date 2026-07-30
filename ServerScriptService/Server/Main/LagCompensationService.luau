@@ -4,11 +4,21 @@ local constants = require(script.Parent.ServerConstants)
 
 local lag_compensation_service = {}
 
+type PartSample = {
+	part: BasePart,
+	cframe: CFrame,
+	size: Vector3,
+}
+
 type CharacterSample = {
 	entity: Instance,
 	character: Model,
 	humanoid: Humanoid,
 	root_cframe: CFrame,
+	parts: { PartSample },
+	part_lookup: { [BasePart]: PartSample },
+	part_count: number,
+	bounds_radius: number,
 }
 
 type HistorySlot = {
@@ -16,6 +26,9 @@ type HistorySlot = {
 	characters: { CharacterSample },
 	character_lookup: { [Model]: CharacterSample },
 	character_count: number,
+	spatial_cells: { [string]: { CharacterSample } },
+	spatial_buckets: { { CharacterSample } },
+	spatial_bucket_count: number,
 }
 
 type TrackedCharacter = {
@@ -48,6 +61,9 @@ local history_count = 0
 local history_write_index = 0
 local tracked_humanoids: { [Humanoid]: TrackedCharacter } = {}
 local sampled_characters: { [Model]: boolean } = {}
+local candidate_characters: { Model } = {}
+local candidate_lookup: { [Model]: boolean } = {}
+local spatial_cell_size = constants.LAG_COMPENSATION_SPATIAL_CELL_SIZE
 local accumulator = 0
 
 local function refresh_tracked_parts(tracked: TrackedCharacter)
@@ -126,6 +142,54 @@ local function track_humanoid(humanoid: Humanoid): TrackedCharacter?
 	return tracked
 end
 
+local function get_cell_coordinate(value: number): number
+	return math.floor(value / spatial_cell_size)
+end
+
+local function get_cell_key(x: number, y: number, z: number): string
+	return tostring(x) .. ":" .. tostring(y) .. ":" .. tostring(z)
+end
+
+local function reset_spatial_cells(slot: HistorySlot)
+	for index = 1, slot.spatial_bucket_count do
+		table.clear(slot.spatial_buckets[index])
+	end
+	table.clear(slot.spatial_cells)
+	slot.spatial_bucket_count = 0
+end
+
+local function get_spatial_bucket(slot: HistorySlot, x: number, y: number, z: number): { CharacterSample }
+	local key = get_cell_key(x, y, z)
+	local bucket = slot.spatial_cells[key]
+	if bucket then
+		return bucket
+	end
+	local next_index = slot.spatial_bucket_count + 1
+	bucket = slot.spatial_buckets[next_index]
+	if not bucket then
+		bucket = {}
+		slot.spatial_buckets[next_index] = bucket
+	end
+	slot.spatial_bucket_count = next_index
+	slot.spatial_cells[key] = bucket
+	return bucket
+end
+
+local function add_spatial_sample(slot: HistorySlot, sample: CharacterSample)
+	local center = sample.root_cframe.Position
+	local radius = sample.bounds_radius
+	local minimum = center - Vector3.new(radius, radius, radius)
+	local maximum = center + Vector3.new(radius, radius, radius)
+	for x = get_cell_coordinate(minimum.X), get_cell_coordinate(maximum.X) do
+		for y = get_cell_coordinate(minimum.Y), get_cell_coordinate(maximum.Y) do
+			for z = get_cell_coordinate(minimum.Z), get_cell_coordinate(maximum.Z) do
+				local bucket = get_spatial_bucket(slot, x, y, z)
+				bucket[#bucket + 1] = sample
+			end
+		end
+	end
+end
+
 local function get_or_create_slot(slot_index: number): HistorySlot
 	local slot = history[slot_index]
 	if slot then
@@ -136,6 +200,9 @@ local function get_or_create_slot(slot_index: number): HistorySlot
 		characters = {},
 		character_lookup = {},
 		character_count = 0,
+		spatial_cells = {},
+		spatial_buckets = {},
+		spatial_bucket_count = 0,
 	}
 	history[slot_index] = slot
 	return slot
@@ -159,6 +226,10 @@ local function write_character_sample(slot: HistorySlot, entity: Instance, track
 			character = tracked.character,
 			humanoid = tracked.humanoid,
 			root_cframe = root.CFrame,
+			parts = {},
+			part_lookup = {},
+			part_count = 0,
+			bounds_radius = 0,
 		}
 		slot.characters[next_index] = character_sample
 	end
@@ -167,8 +238,40 @@ local function write_character_sample(slot: HistorySlot, entity: Instance, track
 	character_sample.character = tracked.character
 	character_sample.humanoid = tracked.humanoid
 	character_sample.root_cframe = root.CFrame
+	character_sample.part_count = 0
+	character_sample.bounds_radius = 0
+	table.clear(character_sample.part_lookup)
+	for index = 1, tracked.part_count do
+		local part = tracked.parts[index]
+		if part.Parent ~= tracked.character or part.Transparency >= 1 or not part.CanQuery then
+			continue
+		end
+		local part_index = character_sample.part_count + 1
+		local part_sample = character_sample.parts[part_index]
+		if not part_sample then
+			part_sample = {
+				part = part,
+				cframe = part.CFrame,
+				size = part.Size,
+			}
+			character_sample.parts[part_index] = part_sample
+		end
+		part_sample.part = part
+		part_sample.cframe = part.CFrame
+		part_sample.size = part.Size
+		character_sample.part_count = part_index
+		character_sample.part_lookup[part] = part_sample
+		character_sample.bounds_radius = math.max(
+			character_sample.bounds_radius,
+			(part.Position - root.Position).Magnitude + part.Size.Magnitude * 0.5
+		)
+	end
+	if character_sample.part_count <= 0 then
+		return
+	end
 	slot.character_count = next_index
 	slot.character_lookup[tracked.character] = character_sample
+	add_spatial_sample(slot, character_sample)
 end
 
 local function add_character_sample(slot: HistorySlot, entity: Instance, character: Model)
@@ -190,6 +293,7 @@ local function take_sample(players: Players)
 	slot.time = workspace:GetServerTimeNow()
 	slot.character_count = 0
 	table.clear(slot.character_lookup)
+	reset_spatial_cells(slot)
 	table.clear(sampled_characters)
 
 	for _, player in players:GetPlayers() do
@@ -327,6 +431,34 @@ local function ray_box_distance(origin: Vector3, direction: Vector3, cframe: CFr
 	return math.max(min_time, 0)
 end
 
+local function test_part(
+	before_part: PartSample?,
+	after_part: PartSample?,
+	alpha: number,
+	segment_origin: Vector3,
+	direction: Vector3,
+	length: number,
+	padding: number,
+	best_distance: number,
+	best_part: BasePart?
+): (number, BasePart?)
+	local part_sample = before_part or after_part
+	if not part_sample or not part_sample.part.Parent then
+		return best_distance, best_part
+	end
+	local rewound_cframe = part_sample.cframe
+	local rewound_size = part_sample.size
+	if before_part and after_part then
+		rewound_cframe = before_part.cframe:Lerp(after_part.cframe, alpha)
+		rewound_size = before_part.size:Lerp(after_part.size, alpha)
+	end
+	local distance = ray_box_distance(segment_origin, direction, rewound_cframe, rewound_size, padding)
+	if distance and distance <= length and distance < best_distance then
+		return distance, part_sample.part
+	end
+	return best_distance, best_part
+end
+
 local function test_character(
 	before_character: CharacterSample?,
 	after_character: CharacterSample?,
@@ -340,38 +472,118 @@ local function test_character(
 	best_part: BasePart?
 ): (number, BasePart?)
 	local character_sample = before_character or after_character
-	if not character_sample or character_sample.entity == shooter then
+	if not character_sample or character_sample.entity == shooter or not character_sample.character.Parent then
 		return best_distance, best_part
 	end
-
-	local tracked = tracked_humanoids[character_sample.humanoid]
-	if not tracked then
-		return best_distance, best_part
-	end
-	refresh_tracked_parts(tracked)
-	local current_root = tracked.root
-	if not current_root or not current_root.Parent then
-		return best_distance, best_part
-	end
-
 	local rewound_root_cframe = character_sample.root_cframe
+	local bounds_radius = character_sample.bounds_radius
 	if before_character and after_character then
 		rewound_root_cframe = before_character.root_cframe:Lerp(after_character.root_cframe, alpha)
+		bounds_radius = math.max(before_character.bounds_radius, after_character.bounds_radius)
 	end
-	local root_delta = rewound_root_cframe * current_root.CFrame:Inverse()
-	for index = 1, tracked.part_count do
-		local part = tracked.parts[index]
-		if part.Parent ~= tracked.character or part.Transparency >= 1 or not part.CanQuery then
-			continue
+	local center_offset = rewound_root_cframe.Position - segment_origin
+	local center_distance = math.clamp(center_offset:Dot(direction), 0, length)
+	local closest_position = segment_origin + direction * center_distance
+	if (closest_position - rewound_root_cframe.Position).Magnitude > bounds_radius + padding then
+		return best_distance, best_part
+	end
+
+	if before_character then
+		for index = 1, before_character.part_count do
+			local before_part = before_character.parts[index]
+			local after_part = after_character and after_character.part_lookup[before_part.part] or nil
+			best_distance, best_part = test_part(
+				before_part,
+				after_part,
+				alpha,
+				segment_origin,
+				direction,
+				length,
+				padding,
+				best_distance,
+				best_part
+			)
 		end
-		local rewound_cframe = root_delta * part.CFrame
-		local distance = ray_box_distance(segment_origin, direction, rewound_cframe, part.Size, padding)
-		if distance and distance <= length and distance < best_distance then
-			best_distance = distance
-			best_part = part
+	end
+	if after_character then
+		for index = 1, after_character.part_count do
+			local after_part = after_character.parts[index]
+			if before_character and before_character.part_lookup[after_part.part] then
+				continue
+			end
+			best_distance, best_part = test_part(
+				nil,
+				after_part,
+				alpha,
+				segment_origin,
+				direction,
+				length,
+				padding,
+				best_distance,
+				best_part
+			)
 		end
 	end
 	return best_distance, best_part
+end
+
+local function add_cell_candidates(slot: HistorySlot, x: number, y: number, z: number)
+	local bucket = slot.spatial_cells[get_cell_key(x, y, z)]
+	if not bucket then
+		return
+	end
+	for _, sample in bucket do
+		local character = sample.character
+		if not candidate_lookup[character] then
+			candidate_lookup[character] = true
+			candidate_characters[#candidate_characters + 1] = character
+		end
+	end
+end
+
+local function get_axis_traversal(origin_axis: number, segment_axis: number, cell_axis: number): (number, number, number)
+	if segment_axis > 0 then
+		return 1, ((cell_axis + 1) * spatial_cell_size - origin_axis) / segment_axis, spatial_cell_size / segment_axis
+	elseif segment_axis < 0 then
+		return -1, (cell_axis * spatial_cell_size - origin_axis) / segment_axis, -spatial_cell_size / segment_axis
+	end
+	return 0, math.huge, math.huge
+end
+
+local function collect_segment_candidates(slot: HistorySlot, segment_origin: Vector3, segment: Vector3)
+	local x = get_cell_coordinate(segment_origin.X)
+	local y = get_cell_coordinate(segment_origin.Y)
+	local z = get_cell_coordinate(segment_origin.Z)
+	local segment_end = segment_origin + segment
+	local end_x = get_cell_coordinate(segment_end.X)
+	local end_y = get_cell_coordinate(segment_end.Y)
+	local end_z = get_cell_coordinate(segment_end.Z)
+	local step_x, max_x, delta_x = get_axis_traversal(segment_origin.X, segment.X, x)
+	local step_y, max_y, delta_y = get_axis_traversal(segment_origin.Y, segment.Y, y)
+	local step_z, max_z, delta_z = get_axis_traversal(segment_origin.Z, segment.Z, z)
+	add_cell_candidates(slot, x, y, z)
+	for _ = 1, 512 do
+		if x == end_x and y == end_y and z == end_z then
+			break
+		end
+		local next_crossing = math.min(max_x, max_y, max_z)
+		if next_crossing > 1 then
+			break
+		end
+		if max_x <= next_crossing + 1e-9 then
+			x += step_x
+			max_x += delta_x
+		end
+		if max_y <= next_crossing + 1e-9 then
+			y += step_y
+			max_y += delta_y
+		end
+		if max_z <= next_crossing + 1e-9 then
+			z += step_z
+			max_z += delta_z
+		end
+		add_cell_candidates(slot, x, y, z)
+	end
 end
 
 local function find_segment_hit(
@@ -393,31 +605,16 @@ local function find_segment_hit(
 	local best_distance = math.huge
 	local best_part = nil
 
-	for index = 1, before.character_count do
-		local before_character = before.characters[index]
-		local after_character = after.character_lookup[before_character.character]
-		best_distance, best_part = test_character(
-			before_character,
-			after_character,
-			snapshot.alpha,
-			shooter,
-			segment_origin,
-			direction,
-			length,
-			padding,
-			best_distance,
-			best_part
-		)
+	table.clear(candidate_characters)
+	table.clear(candidate_lookup)
+	collect_segment_candidates(before, segment_origin, segment)
+	if after ~= before then
+		collect_segment_candidates(after, segment_origin, segment)
 	end
-
-	for index = 1, after.character_count do
-		local after_character = after.characters[index]
-		if before.character_lookup[after_character.character] then
-			continue
-		end
+	for _, character in candidate_characters do
 		best_distance, best_part = test_character(
-			nil,
-			after_character,
+			before.character_lookup[character],
+			after.character_lookup[character],
 			snapshot.alpha,
 			shooter,
 			segment_origin,

@@ -26,12 +26,20 @@ export type WeaponConfig = {
 	max_distance: number,
 	step_time: number?,
 	projectile_radius: number?,
+	pellets_per_fire: number?,
+	spread_hip: number?,
+	spread_aim: number?,
+	spread_per_shot: number?,
+	spread_max: number?,
+	spread_recovery: number?,
 }
 
 export type WeaponRuntimeState = {
 	magazine: number,
 	reserve: number,
 	last_fire_time: number,
+	spread_heat: number,
+	last_spread_update: number,
 	reloading: boolean,
 	reload_started: number?,
 }

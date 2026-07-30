@@ -88,6 +88,15 @@ function weapon_runtime_store.cancel_reload(weapon_state: WeaponRuntimeState, re
 	end
 end
 
+function weapon_runtime_store.get_next_spread_heat(weapon_state: WeaponRuntimeState, config: WeaponConfig, now: number): number
+	local spread_heat = weapon_state.spread_heat or 0
+	local last_update = weapon_state.last_spread_update or 0
+	local recovered_heat = last_update > 0
+		and math.max(0, spread_heat - (config.spread_recovery or 0) * math.max(now - last_update, 0))
+		or 0
+	return math.min(config.spread_max or math.huge, recovered_heat + (config.spread_per_shot or 0))
+end
+
 function weapon_runtime_store.can_consume_fire(weapon_state: WeaponRuntimeState, config: WeaponConfig, now: number, grace_multiplier: number): (boolean, string?)
 	if weapon_state.reloading then
 		return false, "reloading"
@@ -101,8 +110,10 @@ function weapon_runtime_store.can_consume_fire(weapon_state: WeaponRuntimeState,
 	return true, nil
 end
 
-function weapon_runtime_store.consume_fire(weapon_state: WeaponRuntimeState, now: number)
+function weapon_runtime_store.consume_fire(weapon_state: WeaponRuntimeState, now: number, spread_heat: number)
 	weapon_state.last_fire_time = now
+	weapon_state.spread_heat = spread_heat
+	weapon_state.last_spread_update = now
 	weapon_state.magazine -= 1
 end
 

@@ -10,6 +10,7 @@ local npc_aim_controller = require(script.Parent.NpcAimController)
 local npc_animation_controller = require(script.Parent.NpcAnimationController)
 local npc_interaction_controller = require(script.Parent.NpcInteractionController)
 local npc_line_of_sight = require(script.Parent.NpcLineOfSight)
+local npc_navigation_controller = require(script.Parent.NpcNavigationController)
 local npc_values = require(script.Parent.NpcValues)
 local npc_weapon_controller = require(script.Parent.NpcWeaponController)
 
@@ -130,7 +131,8 @@ end
 
 local function set_next_wander(agent, now)
 	agent.next_wander_at = now + random:NextNumber(wander_repath_min, wander_repath_max)
-	agent.humanoid:MoveTo(random_wander_point(agent))
+	agent.wander_position = random_wander_point(agent)
+	npc_navigation_controller.move_to(agent, agent.wander_position, now, false)
 end
 
 local function get_alive_target(ctx, agent)
@@ -235,7 +237,7 @@ local function move_like_player(agent, target_root, distance, now)
 
 	if distance > chase_distance then
 		agent.humanoid.WalkSpeed = get_sprint_speed(agent.npc_type)
-		agent.humanoid:MoveTo(target_root.Position)
+		npc_navigation_controller.move_to(agent, target_root.Position, now, true)
 		return
 	end
 
@@ -251,7 +253,7 @@ local function move_like_player(agent, target_root, distance, now)
 		move_position = target_root.Position + right * strafe_distance * strafe_side
 	end
 
-	agent.humanoid:MoveTo(move_position)
+	npc_navigation_controller.move_to(agent, move_position, now, true)
 end
 
 local function update_visual_state(ctx, agent, state_name)
@@ -286,9 +288,8 @@ local function update_movement(ctx, agent, now)
 		if not agent.was_stopped then
 			agent.was_stopped = true
 			agent.humanoid.WalkSpeed = 0
+			npc_navigation_controller.stop(agent)
 		end
-
-		agent.humanoid:MoveTo(agent.root.Position)
 		return
 	end
 
@@ -318,15 +319,17 @@ local function update_movement(ctx, agent, now)
 		local objective_distance = (objective_position - agent.root.Position).Magnitude
 		if objective_distance > 6 then
 			agent.humanoid.WalkSpeed = get_sprint_speed(agent.npc_type)
-			agent.humanoid:MoveTo(objective_position)
+			npc_navigation_controller.move_to(agent, objective_position, now, false)
 		else
 			agent.humanoid.WalkSpeed = get_walk_speed(agent.npc_type)
-			agent.humanoid:MoveTo(agent.root.Position)
+			npc_navigation_controller.stop(agent)
 		end
 		return
 	end
 	if now >= agent.next_wander_at then
 		set_next_wander(agent, now)
+	elseif agent.wander_position then
+		npc_navigation_controller.move_to(agent, agent.wander_position, now, false)
 	end
 end
 
@@ -450,6 +453,7 @@ function npc_agent_service.setup(ctx)
 		for npc, agent in agents do
 			if not npc.Parent or agent.humanoid.Health <= 0 then
 				npc_animation_controller.stop(agent)
+				npc_navigation_controller.cleanup(agent)
 				npc_weapon_controller.cleanup(agent)
 				perception_scheduler:forget(agent)
 				ctx.runtime:get("CombatPipeline"):cancel_actor(npc, "actor_removed")

@@ -139,7 +139,14 @@ function gun_fire_controller.fire(manager): boolean
 	manager.spread_heat = math.min(manager.config.spread_max, manager.spread_heat + manager.config.spread_per_shot)
 	local muzzle_cframe, muzzle_attachment = gun_fire_controller.get_muzzle_cframe(manager.gun_model)
 	local origin = muzzle_cframe.Position
-	local fire_directions = gun_fire_controller.get_fire_directions(manager, muzzle_cframe)
+	local base_direction = gun_fire_controller.get_preview_direction(manager, muzzle_cframe)
+	local fire_directions = ShotPattern.build_weapon_directions(
+		base_direction,
+		manager.config,
+		manager.aiming,
+		manager.spread_heat,
+		manager.random
+	)
 	local fire_animation_speed = manager.config.fire_animation_speed or 1
 	local fire_track = manager:play_animation("Fire", manager.config.fire_fade_time or 0, fire_animation_speed, false)
 	if fire_track then
@@ -171,8 +178,7 @@ function gun_fire_controller.fire(manager): boolean
 		end
 		projectile_handler.fire(origin, direction, local_player, manager.config)
 	end
-	local direction_payload = #fire_directions == 1 and fire_directions[1] or fire_directions
-	remotes.WeaponFire:FireServer(manager.gun_name, origin, direction_payload, workspace:GetServerTimeNow())
+	remotes.WeaponFire:FireServer(manager.gun_name, origin, base_direction, workspace:GetServerTimeNow())
 	manager:add_recoil()
 	return true
 end

@@ -114,13 +114,13 @@ local function report_confirmed_hits(ctx, player, applications)
 	end)
 end
 
-local function on_fire(ctx, player, gun_name, origin, direction_payload, fire_time)
-	local validation = weapon_fire_validator.validate(player, gun_name, origin, direction_payload, fire_time)
+local function on_fire(ctx, player, gun_name, origin, base_direction, fire_time)
+	local validation = weapon_fire_validator.validate(player, gun_name, origin, base_direction, fire_time)
 	if not validation.ok then
 		queue_weapon_state(ctx, player, gun_name, false, validation.code)
 		return
 	end
-	weapon_runtime_store.consume_fire(validation.weapon_state, os.clock())
+	weapon_runtime_store.consume_fire(validation.weapon_state, os.clock(), validation.spread_heat)
 	queue_weapon_state(ctx, player, validation.gun_name, true, nil)
 	local result = ctx.runtime:get("CombatPipeline"):activate(player, "Hitscan", {
 		item_id = validation.gun_name,
@@ -170,11 +170,11 @@ function weapon_service.setup(ctx)
 			queue_weapon_state(ctx, player, gun_name, false, result.code)
 		end
 	end)
-	ctx.remotes.WeaponFire.OnServerEvent:Connect(function(player, gun_name, origin, directions, fire_time)
+	ctx.remotes.WeaponFire.OnServerEvent:Connect(function(player, gun_name, origin, base_direction, fire_time)
 		if not RemoteRateLimiter.allow(fire_remote_limiter, player) then
 			return
 		end
-		on_fire(ctx, player, gun_name, origin, directions, fire_time)
+		on_fire(ctx, player, gun_name, origin, base_direction, fire_time)
 	end)
 	ctx.Players.PlayerRemoving:Connect(function(player)
 		sync_sequences[player] = nil

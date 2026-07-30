@@ -3,12 +3,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ShotPattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
 local constants = require(script.Parent.ServerConstants)
 local weapon_runtime_store = require(script.Parent.WeaponRuntimeStore)
+local player_movement_service = require(script.Parent.PlayerMovementService)
 local CombatTypes = require(script.Parent.CombatTypes)
 
 type WeaponConfig = CombatTypes.WeaponConfig
 type WeaponRuntimeState = CombatTypes.WeaponRuntimeState
 
 local weapon_fire_validator = {}
+local server_random = Random.new()
 
 export type FireValidationResult = {
 	ok: boolean,
@@ -20,6 +22,7 @@ export type FireValidationResult = {
 	origin_part: BasePart?,
 	config: WeaponConfig?,
 	weapon_state: WeaponRuntimeState?,
+	spread_heat: number?,
 	fire_time: number?,
 }
 
@@ -64,34 +67,6 @@ local function normalize_direction(direction: any): Vector3?
 	return direction.Unit
 end
 
-local function normalize_directions(payload: any, config: WeaponConfig): { Vector3 }?
-	local max_pellets = ShotPattern.get_pellet_count(config)
-	local directions = {}
-	if typeof(payload) == "Vector3" then
-		local direction = normalize_direction(payload)
-		if not direction then
-			return nil
-		end
-		return { direction }
-	end
-	if type(payload) ~= "table" then
-		return nil
-	end
-	for _, value in payload do
-		local direction = normalize_direction(value)
-		if not direction then
-			return nil
-		end
-		table.insert(directions, direction)
-		if #directions > max_pellets then
-			return nil
-		end
-	end
-	if #directions <= 0 then
-		return nil
-	end
-	return directions
-end
 
 local function validate_fire_time(fire_time: any): number?
 	local now = workspace:GetServerTimeNow()
@@ -107,7 +82,7 @@ local function validate_fire_time(fire_time: any): number?
 	return fire_time
 end
 
-function weapon_fire_validator.validate(player: Player, gun_name: any, origin: any, direction_payload: any, fire_time: any): FireValidationResult
+function weapon_fire_validator.validate(player: Player, gun_name: any, origin: any, base_direction_payload: any, fire_time: any): FireValidationResult
 	if player:GetAttribute("ragdolled") == true then
 		return reject("ragdolled")
 	end
@@ -122,8 +97,8 @@ function weapon_fire_validator.validate(player: Player, gun_name: any, origin: a
 	if not bundle then
 		return reject("weapon_unavailable")
 	end
-	local directions = normalize_directions(direction_payload, bundle.config)
-	if not directions then
+	local base_direction = normalize_direction(base_direction_payload)
+	if not base_direction then
 		return reject("bad_direction")
 	end
 	local character, origin_part = get_character_origin(player)
@@ -141,6 +116,15 @@ function weapon_fire_validator.validate(player: Player, gun_name: any, origin: a
 	if not can_fire then
 		return reject(reason or "fire_rejected")
 	end
+	local spread_heat = weapon_runtime_store.get_next_spread_heat(bundle.weapon_state, bundle.config, now)
+	local aiming = player_movement_service.is_aiming(player, constants.WEAPON_AIM_STALE_SECONDS)
+	local directions = ShotPattern.build_weapon_directions(
+		base_direction,
+		bundle.config,
+		aiming,
+		spread_heat,
+		server_random
+	)
 	return {
 		ok = true,
 		gun_name = gun_name,
@@ -150,6 +134,7 @@ function weapon_fire_validator.validate(player: Player, gun_name: any, origin: a
 		origin_part = origin_part,
 		config = bundle.config,
 		weapon_state = bundle.weapon_state,
+		spread_heat = spread_heat,
 		fire_time = validated_fire_time,
 	}
 end

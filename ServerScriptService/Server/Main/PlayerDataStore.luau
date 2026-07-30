@@ -70,7 +70,34 @@ function player_data_store.open(player: Player, session_id: string): (boolean, a
 	return true, result
 end
 
-function player_data_store.save(player: Player, session_id: string, data: PlayerData): boolean
+function player_data_store.renew(player: Player, session_id: string): (boolean, string?)
+	local key = get_player_key(player)
+	local renewed = false
+	local now = os.time()
+	local ok, result = run_with_retries(function()
+		return store:UpdateAsync(key, function(previous_data)
+			renewed = false
+			if type(previous_data) ~= "table" or previous_data.active_session ~= session_id then
+				return nil
+			end
+			local next_data = table.clone(previous_data)
+			next_data.session_lease_expires_at = now + SESSION_LEASE_SECONDS
+			renewed = true
+			return next_data
+		end)
+	end)
+	if not ok then
+		warn("Data session renewal failed for", player.UserId, result)
+		return false, "request_failed"
+	end
+	if not renewed then
+		warn("Data session lease lost for", player.UserId)
+		return false, "lease_lost"
+	end
+	return true, nil
+end
+
+function player_data_store.save(player: Player, session_id: string, data: PlayerData): (boolean, string?)
 	local key = get_player_key(player)
 	local accepted = false
 	local now = os.time()
@@ -78,12 +105,7 @@ function player_data_store.save(player: Player, session_id: string, data: Player
 		return store:UpdateAsync(key, function(previous_data)
 			accepted = false
 			local previous = type(previous_data) == "table" and previous_data or {}
-			local active_session = previous.active_session
-			local lease_expires_at = tonumber(previous.session_lease_expires_at) or 0
-			if type(active_session) == "string"
-				and active_session ~= session_id
-				and lease_expires_at > now
-			then
+			if previous.active_session ~= session_id then
 				return nil
 			end
 			local next_data = table.clone(data)
@@ -94,11 +116,15 @@ function player_data_store.save(player: Player, session_id: string, data: Player
 			return next_data
 		end)
 	end)
-	if not ok or not accepted then
-		warn("Data save rejected for", player.UserId, result)
-		return false
+	if not ok then
+		warn("Data save failed for", player.UserId, result)
+		return false, "request_failed"
 	end
-	return true
+	if not accepted then
+		warn("Data save rejected for", player.UserId)
+		return false, "lease_lost"
+	end
+	return true, nil
 end
 
 function player_data_store.release(player: Player, session_id: string): boolean

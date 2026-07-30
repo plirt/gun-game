@@ -27,6 +27,9 @@ type WinnerList = { Winner }
 local DAMAGE_CREDIT_SECONDS = 8
 local DEFAULT_UPDATE_INTERVAL = 5
 local OBJECTIVE_UPDATE_INTERVAL = 1
+local damage_enabled_phases = {
+	round = true,
+}
 
 local function get_update_interval(match)
 	return match and match.objective ~= nil and OBJECTIVE_UPDATE_INTERVAL or DEFAULT_UPDATE_INTERVAL
@@ -445,8 +448,8 @@ function match_service.can_damage(ctx, attacker, victim): boolean
 		return false
 	end
 	local match = state.current_match
-	if state.phase ~= "round" or not match then
-		return true
+	if damage_enabled_phases[state.phase] ~= true or not match then
+		return false
 	end
 	local mode = match_mode_registry.get_module(match.id)
 	if not mode.can_damage then

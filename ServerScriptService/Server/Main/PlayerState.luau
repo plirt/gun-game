@@ -30,8 +30,13 @@ local dirty_players: { [Player]: boolean } = {}
 local save_session_ids: { [Player]: string } = {}
 local read_only_players: { [Player]: boolean } = {}
 local loading_players: { [Player]: BindableEvent } = {}
+local heartbeat_due_at: { [Player]: number } = {}
+local heartbeat_in_flight: { [Player]: boolean } = {}
+local closing_players: { [Player]: BindableEvent } = {}
 local config_cache: { [string]: WeaponConfig } = {}
 local SAVE_FLUSH_INTERVAL = 20
+local SESSION_HEARTBEAT_INTERVAL = 40
+local SESSION_HEARTBEAT_RETRY_INTERVAL = 10
 
 local function get_context(): ServerContext
 	assert(context, "player_state.setup must be called before using player_state")
@@ -188,6 +193,11 @@ function player_state.ensure_player_state(player: Player): PlayerState
 	state = apply_saved_data(create_default_state(), migrated_data or inventory_array_to_map(saved_data))
 
 	read_only_players[player] = not ok or nil
+	if ok then
+		heartbeat_due_at[player] = os.clock() + SESSION_HEARTBEAT_INTERVAL
+	else
+		player:SetAttribute("data_read_only", true)
+	end
 	states[player] = state
 	player_state.sync_cash_leaderstat(player, state)
 	loading_players[player] = nil
@@ -204,13 +214,26 @@ function player_state.mark_dirty(player: Player)
 	player_save_queue.enqueue(player)
 end
 
+local function lose_session(player: Player)
+	read_only_players[player] = true
+	heartbeat_due_at[player] = nil
+	dirty_players[player] = nil
+	player_save_queue.clear(player)
+	player:SetAttribute("data_read_only", true)
+	task.defer(function()
+		if player.Parent then
+			player:Kick("Your data session is active on another server. Please rejoin.")
+		end
+	end)
+end
+
 function player_state.save_player(player: Player): boolean
 	local state = states[player]
 	local session_id = save_session_ids[player]
 	if not state or not session_id or read_only_players[player] then
 		return false
 	end
-	local saved = player_data_store.save(
+	local saved, code = player_data_store.save(
 		player,
 		session_id,
 		player_data_schema.serialize(player, session_id, state)
@@ -218,8 +241,52 @@ function player_state.save_player(player: Player): boolean
 	if saved then
 		dirty_players[player] = nil
 		player_save_queue.clear(player)
+		heartbeat_due_at[player] = os.clock() + SESSION_HEARTBEAT_INTERVAL
+	elseif code == "lease_lost" then
+		lose_session(player)
 	end
 	return saved
+end
+
+local function renew_player_session(player: Player)
+	local session_id = save_session_ids[player]
+	if not session_id or read_only_players[player] or not states[player] or closing_players[player] then
+		heartbeat_in_flight[player] = nil
+		heartbeat_due_at[player] = nil
+		return
+	end
+	local renewed, code = player_data_store.renew(player, session_id)
+	heartbeat_in_flight[player] = nil
+	if save_session_ids[player] ~= session_id or not states[player] or closing_players[player] then
+		heartbeat_due_at[player] = nil
+		return
+	end
+	if renewed then
+		heartbeat_due_at[player] = os.clock() + SESSION_HEARTBEAT_INTERVAL
+	elseif code == "lease_lost" then
+		lose_session(player)
+	else
+		heartbeat_due_at[player] = os.clock() + SESSION_HEARTBEAT_RETRY_INTERVAL
+	end
+end
+
+local function close_player_session(player: Player)
+	local active_close = closing_players[player]
+	if active_close then
+		active_close.Event:Wait()
+		return
+	end
+	local close_complete = Instance.new("BindableEvent")
+	closing_players[player] = close_complete
+	heartbeat_due_at[player] = nil
+	player_state.save_player(player)
+	local session_id = save_session_ids[player]
+	if session_id and not read_only_players[player] then
+		player_data_store.release(player, session_id)
+	end
+	closing_players[player] = nil
+	close_complete:Fire()
+	close_complete:Destroy()
 end
 
 function player_state.is_read_only(player: Player): boolean
@@ -273,6 +340,8 @@ function player_state.get_weapon_state(player: Player, gun_name: string, config:
 			magazine = config.magazine_size,
 			reserve = config.reserve_ammo,
 			last_fire_time = 0,
+			spread_heat = 0,
+			last_spread_update = 0,
 			reloading = false,
 		}
 	end
@@ -304,26 +373,33 @@ function player_state.setup(ctx: ServerContext)
 		if active_load then
 			active_load.Event:Wait()
 		end
-		player_state.save_player(player)
-		local session_id = save_session_ids[player]
-		if session_id and not read_only_players[player] then
-			player_data_store.release(player, session_id)
-		end
+		close_player_session(player)
 		states[player] = nil
 		dirty_players[player] = nil
 		player_save_queue.remove(player)
 		save_session_ids[player] = nil
 		read_only_players[player] = nil
+		heartbeat_due_at[player] = nil
+		heartbeat_in_flight[player] = nil
 	end)
 
 	game:BindToClose(function()
+		local pending_count = 0
+		local all_complete = Instance.new("BindableEvent")
 		for player in states do
-			player_state.save_player(player)
-			local session_id = save_session_ids[player]
-			if session_id and not read_only_players[player] then
-				player_data_store.release(player, session_id)
-			end
+			pending_count += 1
+			task.spawn(function(closing_player)
+				close_player_session(closing_player)
+				pending_count -= 1
+				if pending_count == 0 then
+					all_complete:Fire()
+				end
+			end, player)
 		end
+		if pending_count > 0 then
+			all_complete.Event:Wait()
+		end
+		all_complete:Destroy()
 	end)
 
 	task.spawn(function()
@@ -332,6 +408,20 @@ function player_state.setup(ctx: ServerContext)
 			player_save_queue.flush(function(player)
 				return player_state.save_if_dirty(player)
 			end)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = os.clock()
+			for player, due_at in heartbeat_due_at do
+				if due_at <= now and not heartbeat_in_flight[player] then
+					heartbeat_in_flight[player] = true
+					heartbeat_due_at[player] = now + SESSION_HEARTBEAT_RETRY_INTERVAL
+					task.spawn(renew_player_session, player)
+				end
+			end
 		end
 	end)
 
