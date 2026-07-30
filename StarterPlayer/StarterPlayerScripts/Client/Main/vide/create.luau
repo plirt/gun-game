@@ -1,9 +1,9 @@
 local typeof = game and typeof or require "../test/mock".typeof :: never
 local Instance = game and Instance or require "../test/mock".Instance :: never
 
-local defaults = require(script.Parent.defaults)
-local apply = require(script.Parent.apply)
-local flags = require(script.Parent.flags)
+local defaults = require(script.Parent.Defaults)
+local apply = require(script.Parent.Apply)
+local flags = require(script.Parent.Flags)
 
 local function create_constructor_for_class(class: string): ({ [unknown]: unknown }) -> Instance
     local function constructor(properties: { [unknown]: unknown }): Instance

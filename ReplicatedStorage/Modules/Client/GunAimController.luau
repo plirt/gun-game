@@ -15,7 +15,11 @@ function gun_aim_controller.report(manager, force: boolean?)
 	end
 	manager.next_aim_report_time = now + 0.12
 	manager.last_aim_reported = manager.aiming
-	remotes.WeaponAim:FireServer(manager.gun_name, manager.aiming, manager.camera.CFrame.Position, manager.camera.CFrame.LookVector)
+	if manager.aiming then
+		remotes.WeaponAim:FireServer(manager.gun_name, true, manager.camera.CFrame.Position, manager.camera.CFrame.LookVector)
+	else
+		remotes.WeaponAim:FireServer(manager.gun_name, false)
+	end
 end
 
 function gun_aim_controller.command_targeted_npc(manager): boolean

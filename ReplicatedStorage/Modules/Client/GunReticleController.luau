@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AttachmentModifier = require(ReplicatedStorage.Modules.Client.AttachmentModifier)
+local AttachmentModifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
 local ReticleData = require(ReplicatedStorage.Data.ReticleData)
 
 local gun_reticle_controller = {}

@@ -1,8 +1,8 @@
-local source = require(script.Parent.source)
-local derive = require(script.Parent.derive)
-local effect = require(script.Parent.effect)
-local untrack = require(script.Parent.untrack)
-local switch = require(script.Parent.switch)
+local source = require(script.Parent:WaitForChild("Source"))
+local derive = require(script.Parent.Derive)
+local effect = require(script.Parent.Effect)
+local untrack = require(script.Parent.Untrack)
+local switch = require(script.Parent.Switch)
 
 type Array<T> = { T }
 type Source<T> = () -> T

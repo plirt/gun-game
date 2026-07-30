@@ -1,6 +1,6 @@
 local MatchReplication = {}
 
-local match_mode_registry = require(script.Parent.match_mode_registry)
+local match_mode_registry = require(script.Parent.MatchModeRegistry)
 
 type TeamWinner = {
 	type: string,
@@ -103,6 +103,20 @@ local function serialize_winners(winners: WinnerList)
 	return serialized
 end
 
+local function serialize_bounty(bounty)
+	local target = bounty and bounty.target
+	if not target or not target:IsA("Player") or not target.Parent then
+		return nil
+	end
+	return {
+		target_user_id = target.UserId,
+		target_name = target.Name,
+		target_display_name = target.DisplayName,
+		reward = bounty.reward,
+		expires_at = bounty.expires_at,
+	}
+end
+
 local function get_payload(state, mode_rotation, winners: WinnerList?)
 	local match = state.current_match
 	local default_mode = match_mode_registry.get_default_mode()
@@ -124,6 +138,7 @@ local function get_payload(state, mode_rotation, winners: WinnerList?)
 		team_scores = serialize_team_scores(state.team_scores),
 		winners = winners and serialize_winners(winners) or {},
 		vote_options = state.phase == "intermission" and serialize_vote_options(mode_rotation, state.votes) or {},
+		bounty = serialize_bounty(state.bounty),
 	}
 end
 

@@ -1,6 +1,6 @@
 local Teams = game:GetService("Teams")
 
-local npc_values = require(script.Parent.Npc.npc_values)
+local npc_values = require(script.Parent.Npc.NpcValues)
 
 local MatchTeams = {}
 

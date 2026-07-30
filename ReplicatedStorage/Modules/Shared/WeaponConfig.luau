@@ -166,3 +166,4 @@ function WeaponConfig.normalize(config)
 	return normalized
 end
 return WeaponConfig
+

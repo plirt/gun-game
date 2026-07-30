@@ -1,5 +1,5 @@
-local action = require(script.Parent.action)()
-local cleanup = require(script.Parent.cleanup)
+local action = require(script.Parent.Action)()
+local cleanup = require(script.Parent.Cleanup)
 
 local function changed<T>(property: string, callback: (T) -> ())
     return action(function(instance)

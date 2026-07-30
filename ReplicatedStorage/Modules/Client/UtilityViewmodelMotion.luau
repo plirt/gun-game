@@ -3,7 +3,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local BodyCameraMotion = require(ReplicatedStorage.Modules.Client.BodyCameraMotion)
 local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
-local gun_motion_math = require(ReplicatedStorage.Modules.Client.gun_motion_math)
+local gun_motion_math = require(ReplicatedStorage.Modules.Client.GunMotionMath)
 local gun_viewmodel_motion = require(ReplicatedStorage.Modules.Client.GunViewmodelMotion)
 
 local utility_viewmodel_motion = {}
@@ -86,7 +86,9 @@ function utility_viewmodel_motion.update(state, movement_state, camera, delta_ti
 		body_camera_config,
 		camera_cframe
 	)
-	return viewmodel_camera_cframe * CFrame.new(utility_config.body_camera_viewmodel_offset), sway * procedural
+	local viewmodel_lean_cframe = BodyCameraMotion.get_viewmodel_lean_cframe(state)
+	return viewmodel_camera_cframe * CFrame.new(utility_config.body_camera_viewmodel_offset) * viewmodel_lean_cframe,
+		sway * procedural
 end
 
 return utility_viewmodel_motion

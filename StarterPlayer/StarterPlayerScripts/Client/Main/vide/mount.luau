@@ -1,5 +1,5 @@
-local root = require(script.Parent.root)
-local apply = require(script.Parent.apply)
+local root = require(script.Parent.Root)
+local apply = require(script.Parent.Apply)
 
 local function mount<T>(component: () -> T, target: Instance?): () -> ()
     return root(function()

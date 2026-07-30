@@ -1,4 +1,4 @@
-local graph = require(script.Parent.graph)
+local graph = require(script.Parent.Graph)
 type Node<T> = graph.Node<T>
 local create_source_node = graph.create_source_node
 local push_scope_as_child_of = graph.push_scope_as_child_of

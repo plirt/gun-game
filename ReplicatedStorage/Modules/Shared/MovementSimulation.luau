@@ -1,3 +1,10 @@
+-- Shared deterministic movement kernel used by prediction, server authority, and replay.
+-- Callers provide the same command/state pair, so reconciliation can roll back and replay
+-- without duplicating movement rules on each side of the network boundary.
+--
+-- World collision queries are intentionally sampled from the caller's current DataModel;
+-- moving platforms are therefore reconciled by authoritative snapshots, not predicted history.
+
 local MovementConfig = require(script.Parent.MovementConfig)
 
 local movement_simulation = {}

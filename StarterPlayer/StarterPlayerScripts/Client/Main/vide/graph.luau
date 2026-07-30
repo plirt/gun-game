@@ -1,4 +1,4 @@
-local flags = require(script.Parent.flags)
+local flags = require(script.Parent.Flags)
 
 export type SourceNode<T> = {
     cache: T,

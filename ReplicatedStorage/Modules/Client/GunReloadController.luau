@@ -99,16 +99,23 @@ local function begin_magazine_reload(manager, reload_token: number, reload_plan:
 		animation_track = manager:get_animation_track(animation_name)
 	end
 	reload_plan.magazine_animation = animation_name
-	local animation_length = GunAnimationController.get_duration(animation_track, 1.5, reload_plan.animation_speed)
-	local reload_time = math.max(reload_plan.total_time, animation_length)
+	local animation_duration = GunAnimationController.get_duration(animation_track, 1.5, reload_plan.animation_speed)
+	local reload_time = math.max(reload_plan.total_time, animation_duration)
 	if animation_name then
 		local active_reload_track = manager:play_animation(animation_name, nil, reload_plan.animation_speed)
 		if active_reload_track then
-			active_reload_track.Stopped:Once(function()
-				if is_reload_active(manager, reload_token) then
-					manager:resume_idle(manager.config.idle_resume_fade_time or manager.config.idle_fade_time or 0.15)
-				end
-			end)
+			if animation_name == "Reload" and manager.aiming then
+				local blend_lead_time = math.min(
+					manager.config.empty_reload_ads_idle_blend_lead_time or 0.28,
+					animation_duration
+				)
+				task.delay(math.max(animation_duration - blend_lead_time, 0), function()
+					if is_reload_active(manager, reload_token) and manager.aiming then
+						manager:stop_animation(animation_name, blend_lead_time)
+						manager:resume_idle(blend_lead_time)
+					end
+				end)
+			end
 		end
 	end
 	task.delay(reload_time, function()
@@ -142,7 +149,7 @@ function gun_reload_controller.reload(manager): boolean
 			return
 		end
 		manager:stop_animation("Equip", manager.config.equip_fade_time or 0.05)
-		manager:stop_animation("Idle", manager.config.idle_fade_time or 0.12)
+		manager:resume_idle(0)
 		remotes.WeaponReload:FireServer(manager.gun_name)
 		if reload_plan.style == "per_round" then
 			begin_per_round_reload(manager, reload_token, reload_plan)

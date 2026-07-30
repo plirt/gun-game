@@ -1,5 +1,5 @@
-local flags = require(script.Parent.flags)
-local graph = require(script.Parent.graph)
+local flags = require(script.Parent.Flags)
+local graph = require(script.Parent.Graph)
 
 local function batch(setter: () -> ())
     local already_batching = flags.batch

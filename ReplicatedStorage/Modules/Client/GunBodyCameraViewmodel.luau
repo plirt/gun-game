@@ -2,7 +2,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GunFireController = require(ReplicatedStorage.Modules.Client.GunFireController)
-local GunMotionMath = require(ReplicatedStorage.Modules.Client.gun_motion_math)
+local GunMotionMath = require(ReplicatedStorage.Modules.Client.GunMotionMath)
 local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
 
 local GunBodyCameraViewmodel = {}

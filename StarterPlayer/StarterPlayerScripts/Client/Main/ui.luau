@@ -1,9 +1,9 @@
-local ui_attachments = require(script.Parent.ui_attachments)
+local ui_attachments = require(script.Parent.UiAttachments)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local loadout_slots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
-local ui_elements = require(script.Parent.ui_elements)
-local ui_shop_inventory = require(script.Parent.ui_shop_inventory)
+local ui_elements = require(script.Parent.UiElements)
+local ui_shop_inventory = require(script.Parent.UiShopInventory)
 
 local h = ui_elements.h
 local mount = ui_elements.mount
@@ -163,13 +163,40 @@ local function death_fade_overlay(ctx)
 end
 
 local function format_match_time(seconds)
-	local clamped = math.max(0, math.floor((seconds or 0) + 0.5))
+	local clamped = math.max(0, math.ceil(seconds or 0))
 	return string.format("%d:%02d", math.floor(clamped / 60), clamped % 60)
+end
+
+local function get_estimated_server_time(payload)
+	local elapsed_since_snapshot = math.max(0, os.clock() - (payload.received_at or os.clock()))
+	return (payload.server_time or 0) + elapsed_since_snapshot
 end
 
 local function get_match_time_left(payload)
 	local target_time = payload.phase == "intermission" and payload.starts_at or payload.ends_at
-	return math.max(0, (target_time or 0) - (payload.server_time or 0))
+	return math.max(0, (target_time or 0) - get_estimated_server_time(payload))
+end
+
+local function get_bounty_text(ctx, payload)
+	local bounty = payload.bounty
+	if payload.phase ~= "round" or type(bounty) ~= "table" then
+		return nil
+	end
+	local target_name = string.upper(bounty.target_display_name or bounty.target_name or "UNKNOWN")
+	local remaining = math.max(0, (bounty.expires_at or 0) - get_estimated_server_time(payload))
+	if bounty.target_user_id == ctx.player.UserId then
+		return string.format(
+			"YOU ARE HVT  //  SURVIVE %s  //  CASH OUT $%d",
+			format_match_time(remaining),
+			bounty.reward or 0
+		)
+	end
+	return string.format(
+		"HVT %s  //  CLAIM $%d  //  %s",
+		target_name,
+		bounty.reward or 0,
+		format_match_time(remaining)
+	)
 end
 
 local function get_match_leader(payload)
@@ -245,7 +272,12 @@ local function match_vote_list(ctx, payload)
 end
 
 local function match_hud(ctx)
-	if ctx.menu_open or ctx.shop_open or ctx.attachments_open then
+	if ctx.menu_open
+		or ctx.shop_open
+		or ctx.attachments_open
+		or ctx.replay_capture_pending
+		or ctx.replay_active
+	then
 		return nil
 	end
 	local payload = ctx.match_payload
@@ -258,19 +290,26 @@ local function match_hud(ctx)
 	local team_score_text = get_team_score_text(payload)
 	local objective_state = payload.objective_state
 	local objective_text = type(objective_state) == "table" and objective_state.status or nil
+	local bounty_text = get_bounty_text(ctx, payload)
+	local bounty_color = type(payload.bounty) == "table"
+		and payload.bounty.target_user_id == ctx.player.UserId
+		and Color3.fromRGB(255, 80, 45)
+		or Color3.fromRGB(235, 190, 70)
 	local score_text = team_score_text or "FIRST TO " .. tostring(payload.kill_limit or 0)
 	if winner_text and payload.phase == "intermission" then
 		score_text = winner_text
 	elseif leader and not team_score_text then
 		score_text = string.upper(leader.display_name or leader.name) .. "  " .. tostring(leader.kills or 0) .. "/" .. tostring(payload.kill_limit or 0)
 	end
-	local panel_height = payload.phase == "intermission" and 184 or objective_text and 96 or 74
+	local detail_count = (objective_text and 1 or 0) + (bounty_text and 1 or 0)
+	local panel_height = payload.phase == "intermission" and 184 or 74 + detail_count * 22
 	return panel({ Name = "MatchHud", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.new(0, 380, 0, panel_height), BackgroundTransparency = 0.08, BorderColor3 = Color3.fromRGB(235, 235, 235), ZIndex = 40 }, {
 		h("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
 		h("TextLabel", { Name = "Mode", BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = string.upper(payload.mode_name ~= "" and payload.mode_name or "MATCH"), TextColor3 = Color3.fromRGB(245, 245, 245), TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -92, 0, 24), ZIndex = 41 }),
 		h("TextLabel", { Name = "Timer", BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = phase .. "  " .. format_match_time(get_match_time_left(payload)), TextColor3 = Color3.fromRGB(235, 235, 235), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -96, 0, 2), Size = UDim2.new(0, 96, 0, 20), ZIndex = 41 }),
 		h("TextLabel", { Name = "Score", BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = score_text, TextColor3 = Color3.fromRGB(170, 170, 170), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12, 0, 40), Size = UDim2.new(1, -24, 0, 18), ZIndex = 41 }),
-		objective_text and h("TextLabel", { Name = "Objective", BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = objective_text, TextColor3 = Color3.fromRGB(235, 235, 235), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12, 0, 61), Size = UDim2.new(1, -24, 0, 18), ZIndex = 41 }) or nil,
+		bounty_text and h("TextLabel", { Name = "Bounty", BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = bounty_text, TextColor3 = bounty_color, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12, 0, 61), Size = UDim2.new(1, -24, 0, 18), ZIndex = 41 }) or nil,
+		objective_text and h("TextLabel", { Name = "Objective", BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = objective_text, TextColor3 = Color3.fromRGB(235, 235, 235), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12, 0, bounty_text and 83 or 61), Size = UDim2.new(1, -24, 0, 18), ZIndex = 41 }) or nil,
 		match_vote_list(ctx, payload),
 	})
 end

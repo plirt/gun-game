@@ -1,19 +1,18 @@
 local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AttachmentEffects = require(ReplicatedStorage.Modules.Shared.AttachmentEffects)
-local AttachmentModifier = require(ReplicatedStorage.Modules.Client.AttachmentModifier)
+local AttachmentModifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
 local GunAimController = require(ReplicatedStorage.Modules.Client.GunAimController)
 local GunAnimationController = require(ReplicatedStorage.Modules.Client.GunAnimationController)
 local GunEquipController = require(ReplicatedStorage.Modules.Client.GunEquipController)
 local GunFireController = require(ReplicatedStorage.Modules.Client.GunFireController)
-local GunFrameController = require(ReplicatedStorage.Modules.Client.gun_frame_controller)
+local GunFrameController = require(ReplicatedStorage.Modules.Client.GunFrameController)
 local GunMotionState = require(ReplicatedStorage.Modules.Client.GunMotionState)
 local GunRecoilController = require(ReplicatedStorage.Modules.Client.GunRecoilController)
 local GunReloadController = require(ReplicatedStorage.Modules.Client.GunReloadController)
 local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
-local GunViewmodelBuilder = require(ReplicatedStorage.Modules.Client.gun_viewmodel_builder)
+local GunViewmodelBuilder = require(ReplicatedStorage.Modules.Client.GunViewmodelBuilder)
 local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 local WeaponMath = require(ReplicatedStorage.Modules.Shared.WeaponMath)
 
@@ -69,8 +68,9 @@ function gun_manager.new(gun_name, attachments, options)
 	self.config = config
 	self.attachments = table.clone(supported_attachments)
 	self.movement_state = options.movement_state
+	self.record_replay_shot = options.record_replay_shot
 	self.random = Random.new()
-	self.animation_tracks = {}
+	self.animation_controller = nil
 	self.idle_track = nil
 	self.ads_track = nil
 
@@ -102,6 +102,7 @@ function gun_manager.new(gun_name, attachments, options)
 	self.render_bound = false
 	self.equip_token = 0
 	self.reload_token = 0
+	self.fire_animation_token = 0
 	self.next_aim_report_time = 0
 	self.last_aim_reported = false
 
@@ -159,56 +160,40 @@ function gun_manager:get_status()
 end
 
 function gun_manager:get_animation_track(animation_name)
-	if self.animation_tracks[animation_name] then
-		return self.animation_tracks[animation_name]
-	end
-
-	local animation = GunAnimationController.find(self.viewmodel, animation_name)
-	local track = GunAnimationController.load(self.viewmodel, animation)
-	if track then
-		self.animation_tracks[animation_name] = track
-	end
-	return track
+	return self.animation_controller and self.animation_controller:get_track(animation_name) or nil
 end
 
 function gun_manager:play_animation(animation_name, fade_time, speed, looped)
-	local track = self:get_animation_track(animation_name)
-	if not track then
+	if not self.animation_controller then
 		return nil
 	end
-
-	track.Looped = looped == true
-	if track.IsPlaying then
-		track:Stop(0)
-	end
-	track.TimePosition = 0
-	track:Play(fade_time or self.config.animation_fade_time or 0.12, 1, speed or 1)
-	return track
+	return self.animation_controller:play(animation_name, fade_time, speed, looped)
 end
 
 function gun_manager:stop_animation(animation_name, fade_time)
-	local track = self.animation_tracks[animation_name]
-	if track and track.IsPlaying then
-		track:Stop(fade_time or self.config.animation_fade_time or 0.12)
+	if self.animation_controller then
+		self.animation_controller:stop(
+			animation_name,
+			fade_time or self.config.animation_fade_time or 0.12
+		)
 	end
 end
 
+function gun_manager:stop_all_animations(fade_time)
+	if self.animation_controller then
+		self.animation_controller:stop_all(fade_time)
+	end
+	self.idle_track = nil
+end
+
 function gun_manager:resume_idle(fade_time)
-	if not self.equipped or self.unequipping then
+	if (not self.equipped and not self.unequipping) or not self.animation_controller then
 		return nil
 	end
-
-	self.idle_track = self:get_animation_track("Idle")
-	if not self.idle_track then
-		return nil
-	end
-
-	self.idle_track.Looped = true
-	if not self.idle_track.IsPlaying then
-		self.idle_track:Play(fade_time or self.config.idle_resume_fade_time or self.config.idle_fade_time or 0.15, 1, self.config.idle_speed or 1)
-	else
-		self.idle_track:AdjustWeight(1, fade_time or self.config.idle_resume_fade_time or 0.15)
-	end
+	self.idle_track = self.animation_controller:play_idle(
+		fade_time or self.config.idle_resume_fade_time or self.config.idle_fade_time or 0.15,
+		self.config.idle_speed or 1
+	)
 	return self.idle_track
 end
 
@@ -229,26 +214,7 @@ function gun_manager:preload_animations()
 		self.viewmodel.Parent = temporary_parent
 	end
 
-	GunAnimationController.preload_assets(self.viewmodel)
-
-	for _, animation in GunAnimationController.collect(self.viewmodel) do
-		if not self.animation_tracks[animation.Name] then
-			local track = GunAnimationController.load(self.viewmodel, animation)
-			if track then
-				self.animation_tracks[animation.Name] = track
-			end
-		end
-	end
-
-	local equip_track = self.animation_tracks.Equip
-	if equip_track then
-		equip_track.Looped = false
-		equip_track:Play(0, 1, self.config.equip_speed or 1)
-		equip_track:AdjustWeight(1, 0)
-		RunService.Heartbeat:Wait()
-		equip_track:Stop(0)
-		equip_track.TimePosition = 0
-	end
+	self.animation_controller = GunAnimationController.new(self.viewmodel, self.gun_model)
 
 	if hidden_parts then
 		for part, local_transparency in hidden_parts do

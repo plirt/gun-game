@@ -13,6 +13,7 @@ Projectile.__index = Projectile
 
 local available_projectiles = {}
 local allocated_projectiles = 0
+local update_connection
 
 local function get_owner_exclusions(owner)
 	local exclusions = { workspace.CurrentCamera }
@@ -98,6 +99,13 @@ function Projectile:update(delta_time)
 	end
 end
 
+local function ensure_updating()
+	if update_connection then
+		return
+	end
+	update_connection = RunService.Heartbeat:Connect(projectile_handler.update)
+end
+
 function projectile_handler.fire(origin, direction, owner, config, callback)
 	if #projectile_handler.ActiveProjectiles >= projectile_handler.MaxProjectiles then
 		return nil
@@ -108,6 +116,7 @@ function projectile_handler.fire(origin, direction, owner, config, callback)
 		return nil
 	end
 	table.insert(projectile_handler.ActiveProjectiles, projectile)
+	ensure_updating()
 	return projectile
 end
 
@@ -128,7 +137,10 @@ function projectile_handler.update(delta_time)
 			release_projectile(projectile)
 		end
 	end
+	if #projectile_handler.ActiveProjectiles == 0 and update_connection then
+		update_connection:Disconnect()
+		update_connection = nil
+	end
 end
 
-RunService.Heartbeat:Connect(projectile_handler.update)
 return projectile_handler

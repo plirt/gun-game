@@ -1,9 +1,9 @@
 local typeof = game and typeof or require "../test/mock".typeof :: never
 
-local flags = require(script.Parent.flags)
-local implicit_effect = require(script.Parent.implicit_effect)
-local _, is_action = require(script.Parent.action)()
-local graph = require(script.Parent.graph)
+local flags = require(script.Parent.Flags)
+local implicit_effect = require(script.Parent.ImplicitEffect)
+local _, is_action = require(script.Parent.Action)()
+local graph = require(script.Parent.Graph)
 type Node<T> = graph.Node<T>
 
 type Array<V> = { V }

@@ -103,7 +103,7 @@ local function clone_to_pool<T>(pool: object_pool_record<T>): T?
 end
 
 function object_pool.create<T>(params: create_pool_params<T>): object_pool_record<T>
-	assert(params ~= nil, "object_pool.create requires params")
+	assert(params ~= nil, "object_pool.Create requires params")
 	assert(type(params.count) == "number" and params.count > 0, "object_pool count must be greater than 0")
 	assert(params.template ~= nil, "object_pool requires a template")
 

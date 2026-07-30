@@ -140,14 +140,39 @@ function gun_fire_controller.fire(manager): boolean
 	local muzzle_cframe, muzzle_attachment = gun_fire_controller.get_muzzle_cframe(manager.gun_model)
 	local origin = muzzle_cframe.Position
 	local fire_directions = gun_fire_controller.get_fire_directions(manager, muzzle_cframe)
-	manager:play_animation("Fire", manager.config.fire_fade_time or 0, manager.config.fire_animation_speed or 1, false)
+	local fire_animation_speed = manager.config.fire_animation_speed or 1
+	local fire_track = manager:play_animation("Fire", manager.config.fire_fade_time or 0, fire_animation_speed, false)
+	if fire_track then
+		manager.fire_animation_token = (manager.fire_animation_token or 0) + 1
+		local fire_animation_token = manager.fire_animation_token
+		local fallback_duration = manager.config.fire_animation_fallback_time
+			or math.clamp(manager.config.seconds_per_shot * 0.8, 0.08, 0.35)
+		local fire_duration = fire_track.Length > 0
+			and fire_track.Length / math.max(fire_animation_speed, 0.01)
+			or fallback_duration
+		task.delay(fire_duration, function()
+			if manager.destroyed or manager.fire_animation_token ~= fire_animation_token then
+				return
+			end
+			if fire_track.IsPlaying then
+				fire_track:Stop(manager.config.fire_fade_time or 0.03)
+			end
+			if manager.equipped and not manager.unequipping and not manager.reloading then
+				manager:resume_idle(manager.config.idle_resume_fade_time or manager.config.idle_fade_time or 0.15)
+			end
+		end)
+	end
 	visualizer:ShowMuzzleFlash(muzzle_attachment, manager.config, muzzle_cframe)
 	play_shoot_sound(manager.gun_model)
 	HitFeedbackController.pulse_fire(manager)
 	for _, direction in fire_directions do
+		if manager.record_replay_shot then
+			manager.record_replay_shot(local_player, manager.gun_name, origin, direction.Unit, manager.config)
+		end
 		projectile_handler.fire(origin, direction, local_player, manager.config)
 	end
-	remotes.WeaponFire:FireServer(manager.gun_name, origin, fire_directions, workspace:GetServerTimeNow())
+	local direction_payload = #fire_directions == 1 and fire_directions[1] or fire_directions
+	remotes.WeaponFire:FireServer(manager.gun_name, origin, direction_payload, workspace:GetServerTimeNow())
 	manager:add_recoil()
 	return true
 end

@@ -93,15 +93,9 @@ function gun_equip_controller.equip(manager, deps): boolean?
 	manager.active_camera_owner = manager.render_step_name
 	local hidden_parts = deps.set_viewmodel_hidden(manager.viewmodel, true)
 	manager.viewmodel.Parent = manager.camera
-	manager.idle_track = manager:play_animation("Idle", 0, manager.config.idle_speed or 1, true)
-	if manager.idle_track then
-		manager.idle_track:AdjustWeight(0.15, 0)
-	end
+	manager.idle_track = manager:resume_idle(0)
 	local equip_speed = manager.config.equip_speed or 1
 	local equip_track = manager:play_animation("Equip", 0, equip_speed, false)
-	if equip_track then
-		equip_track:AdjustWeight(1, 0)
-	end
 	manager:update(1 / 60)
 	manager:sync_attachments()
 	manager:update(1 / 60)
@@ -121,24 +115,24 @@ function gun_equip_controller.equip(manager, deps): boolean?
 		end
 		local equip_duration = equip_length / math.max(equip_speed, 0.01)
 		local fire_ready_delay = math.clamp(manager.config.equip_fire_ready_time or equip_duration * (manager.config.equip_fire_ready_alpha or 0.82), 0, equip_duration)
-		local idle_delay = math.max(equip_duration - (manager.config.idle_fade_time or 0.15), 0)
 		task.delay(fire_ready_delay, function()
 			if manager.equipped and manager.equipping and manager.equip_token == equip_token then
 				manager.equipping = false
 				GunStateMachine.set(manager, "idle")
 			end
 		end)
-		task.delay(idle_delay, function()
-			if manager.equipped and not manager.reloading and manager.idle_track and manager.equip_token == equip_token then
-				manager.idle_track:AdjustWeight(1, manager.config.idle_fade_time or 0.15)
+		task.delay(equip_duration, function()
+			if not manager.destroyed and manager.equipped and manager.equip_token == equip_token then
+				manager:stop_animation("Equip", manager.config.equip_fade_time or 0.05)
+				if not manager.reloading and not manager.unequipping then
+					manager:resume_idle(manager.config.idle_resume_fade_time or manager.config.idle_fade_time or 0.15)
+				end
 			end
 		end)
 	else
 		manager.equipping = false
 		GunStateMachine.set(manager, "idle")
-		if manager.idle_track then
-			manager.idle_track:AdjustWeight(1, manager.config.idle_fade_time or 0.15)
-		end
+		manager:resume_idle(manager.config.idle_fade_time or 0.15)
 	end
 	if not manager.render_bound then
 		manager.render_bound = true
@@ -186,9 +180,7 @@ function gun_equip_controller.finish_unequip(manager, deps)
 	manager:report_aim_state(true)
 	manager.reloading = false
 	manager.trigger_held = false
-	manager:stop_animation("Equip", manager.config.equip_fade_time or 0.05)
-	manager:stop_animation("Idle", manager.config.idle_fade_time or 0.12)
-	manager:stop_animation("Reload", manager.config.animation_fade_time or 0.12)
+	manager:stop_all_animations(0)
 	if manager.camera then
 		manager.camera.FieldOfView = manager.config.default_fov
 	end
@@ -214,14 +206,7 @@ function gun_equip_controller.unequip(manager, deps): boolean
 	local token = manager.unequip_token
 	local unequip_time = math.max(manager.config.unequip_time or 0.38, 0.05)
 	manager:stop_animation("Equip", manager.config.equip_fade_time or 0.05)
-	manager.idle_track = manager:get_animation_track("Idle")
-	if manager.idle_track then
-		if not manager.idle_track.IsPlaying then
-			manager.idle_track.Looped = true
-			manager.idle_track:Play(0.05, 1, manager.config.idle_speed or 1)
-		end
-		manager.idle_track:AdjustWeight(1, 0.05)
-	end
+	manager:resume_idle(0.05)
 	task.delay(unequip_time, function()
 		if manager.unequipping and manager.unequip_token == token then
 			manager:finish_unequip()

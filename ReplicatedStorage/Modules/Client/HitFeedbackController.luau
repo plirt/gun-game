@@ -10,18 +10,18 @@ local marker_strokes = {}
 local active_manager = nil
 local fire_pulse = 0
 local hit_pulse = 0
-local last_hit_time = 0
+local render_connection
 
-local marker_size = 28
-local marker_thickness = 2
-local fire_decay = 10
-local hit_decay = 7
+local MARKER_SIZE = 28
+local MARKER_THICKNESS = 2
+local FIRE_DECAY = 10
+local HIT_DECAY = 7
 
 local function create_stroke(parent, rotation)
 	local stroke = Instance.new("Frame")
 	stroke.AnchorPoint = Vector2.new(0.5, 0.5)
 	stroke.Position = UDim2.fromScale(0.5, 0.5)
-	stroke.Size = UDim2.fromOffset(marker_size, marker_thickness)
+	stroke.Size = UDim2.fromOffset(MARKER_SIZE, MARKER_THICKNESS)
 	stroke.Rotation = rotation
 	stroke.BackgroundColor3 = Color3.new(1, 1, 1)
 	stroke.BorderSizePixel = 0
@@ -47,7 +47,7 @@ local function build_gui()
 	marker.Name = "Marker"
 	marker.AnchorPoint = Vector2.new(0.5, 0.5)
 	marker.Position = UDim2.fromScale(0.5, 0.5)
-	marker.Size = UDim2.fromOffset(marker_size, marker_size)
+	marker.Size = UDim2.fromOffset(MARKER_SIZE, MARKER_SIZE)
 	marker.BackgroundTransparency = 1
 	marker.Parent = gui
 	create_stroke(marker, 45)
@@ -66,11 +66,30 @@ local function set_marker(alpha, scale)
 		return
 	end
 	marker.Position = get_marker_position()
-	marker.Size = UDim2.fromOffset(marker_size * scale, marker_size * scale)
+	marker.Size = UDim2.fromOffset(MARKER_SIZE * scale, MARKER_SIZE * scale)
 	for _, stroke in marker_strokes do
 		stroke.BackgroundTransparency = 1 - alpha
-		stroke.Size = UDim2.fromOffset(marker_size * scale, marker_thickness)
+		stroke.Size = UDim2.fromOffset(MARKER_SIZE * scale, MARKER_THICKNESS)
 	end
+end
+
+local function update_feedback(delta_time)
+	fire_pulse = math.max(fire_pulse - delta_time * FIRE_DECAY, 0)
+	hit_pulse = math.max(hit_pulse - delta_time * HIT_DECAY, 0)
+	local alpha = math.max(hit_pulse, fire_pulse * 0.3)
+	local scale = 1 + fire_pulse * 0.35 + hit_pulse * 0.7
+	set_marker(alpha, scale)
+	if fire_pulse == 0 and hit_pulse == 0 and render_connection then
+		render_connection:Disconnect()
+		render_connection = nil
+	end
+end
+
+local function ensure_rendering()
+	if render_connection then
+		return
+	end
+	render_connection = RunService.RenderStepped:Connect(update_feedback)
 end
 
 function hit_feedback_controller.set_manager(manager)
@@ -80,11 +99,12 @@ end
 function hit_feedback_controller.pulse_fire(manager)
 	active_manager = manager or active_manager
 	fire_pulse = 1
+	ensure_rendering()
 end
 
 function hit_feedback_controller.pulse_hit()
 	hit_pulse = 1
-	last_hit_time = os.clock()
+	ensure_rendering()
 end
 
 function hit_feedback_controller.setup(remotes)
@@ -92,13 +112,6 @@ function hit_feedback_controller.setup(remotes)
 	local hit_remote = remotes:WaitForChild("WeaponHitConfirm")
 	hit_remote.OnClientEvent:Connect(function()
 		hit_feedback_controller.pulse_hit()
-	end)
-	RunService.RenderStepped:Connect(function(delta_time)
-		fire_pulse = math.max(fire_pulse - delta_time * fire_decay, 0)
-		hit_pulse = math.max(hit_pulse - delta_time * hit_decay, 0)
-		local alpha = math.max(hit_pulse, fire_pulse * 0.3)
-		local scale = 1 + fire_pulse * 0.35 + hit_pulse * 0.7
-		set_marker(alpha, scale)
 	end)
 end
 

@@ -1,6 +1,6 @@
 local typeof = game and typeof or require "../test/mock".typeof :: never
 
-local graph = require(script.Parent.graph)
+local graph = require(script.Parent.Graph)
 local get_scope = graph.get_scope
 local push_cleanup = graph.push_cleanup
 

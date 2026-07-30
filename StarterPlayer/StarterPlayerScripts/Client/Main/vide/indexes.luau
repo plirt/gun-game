@@ -1,8 +1,8 @@
-local flags = require(script.Parent.flags)
-local branch = require(script.Parent.branch)
-local source = require(script.Parent.source)
-local effect = require(script.Parent.effect)
-local timeout = require(script.Parent.timeout)()
+local flags = require(script.Parent.Flags)
+local branch = require(script.Parent.Branch)
+local source = require(script.Parent:WaitForChild("Source"))
+local effect = require(script.Parent.Effect)
+local timeout = require(script.Parent.Timeout)()
 
 type Array<T> = { T }
 type Map<K, V> = { [K]: V }
