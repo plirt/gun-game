@@ -1,11 +1,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local network_protocol = require(ReplicatedStorage.Modules.Shared.Framework.NetworkProtocol)
+local NetworkProtocol = require(ReplicatedStorage.Modules.Shared.Framework.NetworkProtocol)
 
 local function policy(name: string)
-	return assert(network_protocol.get_spec(name), string.format("missing network policy for %s", name))
+	return assert(NetworkProtocol.get_spec(name), string.format("missing network policy for %s", name))
 end
 
-local constants = {
+local ServerConstants = {
 	BACKPACK_COLUMNS = 7,
 	BACKPACK_ROWS = 7,
 	DEFAULT_MAP_ID = "Default",
@@ -52,4 +52,4 @@ local constants = {
 	BOUNTY_TIME_PER_KILL = 8,
 	BOUNTY_MAX_REMAINING_SECONDS = 60,
 }
-return constants
+return ServerConstants

@@ -1,6 +1,6 @@
 local RunService = game:GetService("RunService")
 
-local suppression_controller = {}
+local SuppressionController = {}
 
 local SUPPRESSION_DECAY_SECONDS = 2.2
 local SUPPRESSION_EVENT_INTERVAL = 0.06
@@ -45,7 +45,7 @@ local function create_indicator(player_gui: PlayerGui)
 	return gui, label, bar
 end
 
-function suppression_controller.setup(ctx)
+function SuppressionController.setup(ctx)
 	local _, label, bar = create_indicator(ctx.player:WaitForChild("PlayerGui"))
 	local intensity = 0
 	local last_event_time = 0
@@ -99,4 +99,4 @@ function suppression_controller.setup(ctx)
 
 end
 
-return suppression_controller
+return SuppressionController

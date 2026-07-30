@@ -1,10 +1,10 @@
 local MatchService = {}
 
-local match_mode_registry = require(script.Parent.MatchModeRegistry)
-local constants = require(script.Parent.ServerConstants)
-local player_state = require(script.Parent.PlayerState)
-local match_replication = require(script.Parent.MatchReplication)
-local match_teams = require(script.Parent.MatchTeams)
+local MatchModeRegistry = require(script.Parent.MatchModeRegistry)
+local ServerConstants = require(script.Parent.ServerConstants)
+local PlayerState = require(script.Parent.PlayerState)
+local MatchReplication = require(script.Parent.MatchReplication)
+local MatchTeams = require(script.Parent.MatchTeams)
 local BountyTracker = require(script.Components.BountyTracker)
 local RewardPolicy = require(script.Components.RewardPolicy)
 
@@ -39,7 +39,7 @@ local function get_npc_fill_service(ctx)
 	return ctx.runtime:get("NpcFillService")
 end
 
-local mode_rotation = match_mode_registry.get_modes()
+local mode_rotation = MatchModeRegistry.get_modes()
 
 local state = {
 	phase = "intermission",
@@ -152,7 +152,7 @@ local function reset_scores(ctx)
 end
 
 local function broadcast(ctx, winners: WinnerList?)
-	match_replication.broadcast(ctx.remotes, state, mode_rotation, winners)
+	MatchReplication.broadcast(ctx.remotes, state, mode_rotation, winners)
 end
 
 local function clear_bounty()
@@ -176,7 +176,7 @@ local function queue_vote_broadcast(ctx)
 		return
 	end
 	state.vote_broadcast_queued = true
-	task.delay(constants.MATCH_VOTE_UPDATE_INTERVAL, function()
+	task.delay(ServerConstants.MATCH_VOTE_UPDATE_INTERVAL, function()
 		state.vote_broadcast_queued = false
 		if state.phase == "intermission" then
 			broadcast(ctx)
@@ -185,7 +185,7 @@ local function queue_vote_broadcast(ctx)
 end
 
 local function broadcast_to_player(ctx, player: Player, winners: WinnerList?)
-	match_replication.broadcast_to_player(ctx.remotes, state, mode_rotation, player, winners)
+	MatchReplication.broadcast_to_player(ctx.remotes, state, mode_rotation, player, winners)
 end
 
 local function next_mode()
@@ -241,7 +241,7 @@ end
 local function start_intermission(ctx, winners: WinnerList?)
 	local previous_match = state.current_match
 	if state.phase == "round" and previous_match then
-		local previous_mode = match_mode_registry.get_module(previous_match.id)
+		local previous_mode = MatchModeRegistry.get_module(previous_match.id)
 		if previous_mode.stop then
 			previous_mode.stop(ctx, previous_match)
 		end
@@ -288,19 +288,19 @@ local function start_round(ctx)
 		starts_at = os.clock(),
 		ends_at = os.clock() + mode.round_seconds,
 	}
-	match_teams.assign_round_teams(ctx.Players, state, mode, match_mode_registry)
+	MatchTeams.assign_round_teams(ctx.Players, state, mode, MatchModeRegistry)
 	local npcs = workspace:FindFirstChild("Npcs")
 	if npcs then
 		for _, npc in npcs:GetChildren() do
 			if npc:IsA("Model") then
-				match_teams.assign_npc_to_round(state, mode_rotation, npc)
+				MatchTeams.assign_npc_to_round(state, mode_rotation, npc)
 			end
 		end
 	end
 	reset_scores(ctx)
 
 	get_npc_fill_service(ctx).start_round(ctx, "Default")
-	local active_mode = match_mode_registry.get_module(mode.id)
+	local active_mode = MatchModeRegistry.get_module(mode.id)
 	if active_mode.start then
 		active_mode.start(ctx, state.current_match)
 	end
@@ -313,7 +313,7 @@ local function on_vote(ctx, player: Player, mode_id: any)
 	end
 	local now = os.clock()
 	local last_vote = state.last_vote[player] or 0
-	if now - last_vote < constants.MATCH_VOTE_UPDATE_INTERVAL then
+	if now - last_vote < ServerConstants.MATCH_VOTE_UPDATE_INTERVAL then
 		return
 	end
 	for _, mode in mode_rotation do
@@ -334,7 +334,7 @@ local function finish_round(ctx)
 		start_intermission(ctx)
 		return
 	end
-	local mode = match_mode_registry.get_module(match.id)
+	local mode = MatchModeRegistry.get_module(match.id)
 	local winners = mode.get_winners(state.scores, state.team_scores)
 	start_intermission(ctx, winners)
 end
@@ -365,7 +365,7 @@ local function on_entity_died(ctx, victim, humanoid: Humanoid)
 	resolved_deaths[humanoid] = true
 	local killer = consume_recent_damage(humanoid)
 	local match = state.current_match
-	local mode = match and match_mode_registry.get_module(match.id) or match_mode_registry.get_module(match_mode_registry.get_default_mode().id)
+	local mode = match and MatchModeRegistry.get_module(match.id) or MatchModeRegistry.get_module(MatchModeRegistry.get_default_mode().id)
 	if is_player(victim) then
 		ensure_score(victim)
 		mode.score_death(state.scores, victim)
@@ -414,7 +414,7 @@ local function bind_npc(ctx, npc)
 		return
 	end
 	bound_humanoids[humanoid] = true
-	match_teams.assign_npc_to_round(state, mode_rotation, npc)
+	MatchTeams.assign_npc_to_round(state, mode_rotation, npc)
 	humanoid.Died:Connect(function()
 		on_entity_died(ctx, npc, humanoid)
 	end)
@@ -451,7 +451,7 @@ function MatchService.can_damage(ctx, attacker, victim): boolean
 	if DAMAGE_ENABLED_PHASES[state.phase] ~= true or not match then
 		return false
 	end
-	local mode = match_mode_registry.get_module(match.id)
+	local mode = MatchModeRegistry.get_module(match.id)
 	if not mode.can_damage then
 		return true
 	end
@@ -476,11 +476,11 @@ function MatchService.setup(ctx)
 	rewards = RewardPolicy.new({
 		is_player = is_player,
 		is_npc = is_npc,
-		player_state = player_state,
-		constants = constants,
+		player_state = PlayerState,
+		constants = ServerConstants,
 		remotes = ctx.remotes,
 	})
-	bounty_tracker = BountyTracker.new(state, constants, is_player, function(player, amount, reason)
+	bounty_tracker = BountyTracker.new(state, ServerConstants, is_player, function(player, amount, reason)
 		RewardPolicy.award_cash(rewards, player, amount, reason)
 	end)
 	ctx.combat_authority:bind({
@@ -498,8 +498,8 @@ function MatchService.setup(ctx)
 		end,
 		get_objective_position = MatchService.get_objective_position,
 	})
-	match_replication.get_remote(ctx.remotes, "MatchState")
-	match_replication.get_remote(ctx.remotes, "MatchVote").OnServerEvent:Connect(function(player, mode_id)
+	MatchReplication.get_remote(ctx.remotes, "MatchState")
+	MatchReplication.get_remote(ctx.remotes, "MatchVote").OnServerEvent:Connect(function(player, mode_id)
 		on_vote(ctx, player, mode_id)
 	end)
 	for _, player in ctx.Players:GetPlayers() do
@@ -518,7 +518,7 @@ function MatchService.setup(ctx)
 		end)
 	end
 	ctx.Players.PlayerAdded:Connect(function(player)
-		match_teams.assign_joining_player(state, mode_rotation, player)
+		MatchTeams.assign_joining_player(state, mode_rotation, player)
 		ensure_score(player)
 		player.CharacterAdded:Connect(function(character)
 			bind_character(ctx, player, character)
@@ -548,7 +548,7 @@ function MatchService.setup(ctx)
 			elseif state.phase == "intermission" and match and now - state.last_broadcast >= get_update_interval(match) then
 				broadcast(ctx)
 			elseif state.phase == "round" and match then
-				local mode = match_mode_registry.get_module(match.id)
+				local mode = MatchModeRegistry.get_module(match.id)
 				local delta_time = math.min(math.max(now - state.last_mode_update, 0), 0.5)
 				state.last_mode_update = now
 				if mode.update then

@@ -1,7 +1,7 @@
-local king_of_the_hill = {}
+local KingOfTheHill = {}
 
-king_of_the_hill.id = "king_of_the_hill"
-king_of_the_hill.name = "King of the Hill"
+KingOfTheHill.id = "king_of_the_hill"
+KingOfTheHill.name = "King of the Hill"
 
 local teams = {
 	{
@@ -104,10 +104,10 @@ local function get_team_name(team_id)
 	return ""
 end
 
-function king_of_the_hill.create(options)
+function KingOfTheHill.create(options)
 	return {
-		id = king_of_the_hill.id,
-		name = king_of_the_hill.name,
+		id = KingOfTheHill.id,
+		name = KingOfTheHill.name,
 		round_seconds = options.round_seconds,
 		intermission_seconds = options.intermission_seconds,
 		kill_limit = options.score_limit,
@@ -117,19 +117,19 @@ function king_of_the_hill.create(options)
 	}
 end
 
-function king_of_the_hill.get_teams()
+function KingOfTheHill.get_teams()
 	return teams
 end
 
-function king_of_the_hill.start()
+function KingOfTheHill.start()
 	set_hill_active(true)
 end
 
-function king_of_the_hill.stop()
+function KingOfTheHill.stop()
 	set_hill_active(false)
 end
 
-function king_of_the_hill.assign_teams(players)
+function KingOfTheHill.assign_teams(players)
 	local assignments = {}
 	local ordered_players = table.clone(players)
 	table.sort(ordered_players, function(a, b)
@@ -141,7 +141,7 @@ function king_of_the_hill.assign_teams(players)
 	return assignments
 end
 
-function king_of_the_hill.score_kill(scores, team_scores, assignments, killer, victim)
+function KingOfTheHill.score_kill(scores, team_scores, assignments, killer, victim)
 	if killer == victim then
 		return
 	end
@@ -151,20 +151,20 @@ function king_of_the_hill.score_kill(scores, team_scores, assignments, killer, v
 	end
 end
 
-function king_of_the_hill.score_death(scores, victim)
+function KingOfTheHill.score_death(scores, victim)
 	local score = scores[victim]
 	if score then
 		score.deaths += 1
 	end
 end
 
-function king_of_the_hill.can_damage(assignments, attacker, victim)
+function KingOfTheHill.can_damage(assignments, attacker, victim)
 	local attacker_team_id = assignments[attacker]
 	local victim_team_id = assignments[victim]
 	return not attacker_team_id or not victim_team_id or attacker_team_id ~= victim_team_id
 end
 
-function king_of_the_hill.update(ctx, match, scores, team_scores, assignments, delta_time)
+function KingOfTheHill.update(ctx, match, scores, team_scores, assignments, delta_time)
 	local hill = get_hill()
 	if not hill then
 		return {
@@ -201,7 +201,7 @@ function king_of_the_hill.update(ctx, match, scores, team_scores, assignments, d
 	}
 end
 
-function king_of_the_hill.should_end(match, scores, team_scores)
+function KingOfTheHill.should_end(match, scores, team_scores)
 	for _, team_score in team_scores do
 		if team_score.score >= match.score_limit then
 			return true
@@ -210,7 +210,7 @@ function king_of_the_hill.should_end(match, scores, team_scores)
 	return os.clock() >= match.ends_at
 end
 
-function king_of_the_hill.get_winners(scores, team_scores)
+function KingOfTheHill.get_winners(scores, team_scores)
 	local winners = {}
 	local best_score = -1
 	for _, team_score in team_scores do
@@ -235,4 +235,4 @@ function king_of_the_hill.get_winners(scores, team_scores)
 	return winners
 end
 
-return king_of_the_hill
+return KingOfTheHill

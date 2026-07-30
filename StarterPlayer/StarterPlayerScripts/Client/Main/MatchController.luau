@@ -1,4 +1,4 @@
-local match_controller = {}
+local MatchController = {}
 
 local function score_signature(payload)
 	local scores = payload.scores
@@ -89,7 +89,7 @@ local function payload_signature(payload)
 	}, "#")
 end
 
-function match_controller.setup(ctx)
+function MatchController.setup(ctx)
 	ctx.match_payload = nil
 	local last_signature = ""
 	local last_timer_second = nil
@@ -132,4 +132,4 @@ function match_controller.setup(ctx)
 	end)
 end
 
-return match_controller
+return MatchController

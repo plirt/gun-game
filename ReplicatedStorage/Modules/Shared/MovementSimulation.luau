@@ -1,6 +1,6 @@
-local movement_config = require(script.Parent.MovementConfig)
+local MovementConfig = require(script.Parent.MovementConfig)
 
-local movement_simulation = {}
+local MovementSimulation = {}
 
 local COLLISION_SKIN = 0.04
 local MAX_SLIDE_ITERATIONS = 2
@@ -46,7 +46,7 @@ local function try_step(
 	return with_position(advanced, position)
 end
 
-function movement_simulation.get_ground_clearance(character: Model, root: BasePart): number
+function MovementSimulation.get_ground_clearance(character: Model, root: BasePart): number
 	local lowest_local_y = -root.Size.Y * 0.5
 	for _, child in character:GetChildren() do
 		if child:IsA("BasePart") and child ~= root then
@@ -57,7 +57,7 @@ function movement_simulation.get_ground_clearance(character: Model, root: BasePa
 	return math.max(-lowest_local_y, root.Size.Y * 0.5 + COLLISION_SKIN)
 end
 
-function movement_simulation.step(
+function MovementSimulation.step(
 	start_cframe: CFrame,
 	root_size: Vector3,
 	move_direction: Vector3,
@@ -115,8 +115,8 @@ function movement_simulation.step(
 	end
 
 	vertical_velocity = math.max(
-		vertical_velocity - movement_config.GRAVITY * delta_time,
-		-movement_config.MAX_FALL_SPEED
+		vertical_velocity - MovementConfig.GRAVITY * delta_time,
+		-MovementConfig.MAX_FALL_SPEED
 	)
 	local vertical_displacement = vertical_velocity * delta_time
 	if vertical_displacement > 0 then
@@ -135,7 +135,7 @@ function movement_simulation.step(
 		local probe_distance = math.max(ground_clearance, max_ground_clearance)
 			+ STEP_HEIGHT
 			+ math.abs(vertical_displacement)
-			+ movement_config.GROUND_SNAP_DISTANCE
+			+ MovementConfig.GROUND_SNAP_DISTANCE
 		local floor = workspace:Raycast(
 			current.Position + Vector3.yAxis * COLLISION_SKIN,
 			-Vector3.yAxis * probe_distance,
@@ -144,7 +144,7 @@ function movement_simulation.step(
 		if floor and floor.Normal.Y >= 0.35 then
 			local floor_y = floor.Position.Y + ground_clearance
 			local can_snap = grounded
-				and target_y - floor_y <= movement_config.GROUND_SNAP_DISTANCE
+				and target_y - floor_y <= MovementConfig.GROUND_SNAP_DISTANCE
 			if target_y <= floor_y or can_snap then
 				target_y = floor_y
 				vertical_velocity = 0
@@ -161,4 +161,4 @@ function movement_simulation.step(
 	return with_position(start_cframe, current.Position), vertical_velocity, grounded
 end
 
-return movement_simulation
+return MovementSimulation

@@ -1,6 +1,6 @@
-local npc_map_profiles = {}
+local NpcMapProfiles = {}
 
-npc_map_profiles.Default = {
+NpcMapProfiles.Default = {
 	spawn_origin = Vector3.new(0, 4.5, -42),
 
 	agents = {
@@ -12,4 +12,4 @@ npc_map_profiles.Default = {
 	},
 }
 
-return npc_map_profiles
+return NpcMapProfiles

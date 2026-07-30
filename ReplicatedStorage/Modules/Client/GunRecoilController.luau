@@ -1,4 +1,4 @@
-local gun_recoil_controller = {}
+local GunRecoilController = {}
 
 local function clamp_vector(vector: Vector3, max_magnitude: number): Vector3
 	if vector.Magnitude <= max_magnitude then
@@ -11,7 +11,7 @@ local function get_random_sign(random_source: Random): number
 	return random_source:NextInteger(0, 1) == 0 and -1 or 1
 end
 
-function gun_recoil_controller.add_recoil(manager)
+function GunRecoilController.add_recoil(manager)
 	local config = manager.config
 	local recoil_strength = config.recoil_strength_multiplier or 1
 	local aim_multiplier = (manager.aiming and config.recoil_aim_multiplier or 1) * recoil_strength
@@ -101,4 +101,4 @@ function gun_recoil_controller.add_recoil(manager)
 	manager.arms_push_out = math.clamp(manager.arms_push_out, 0, config.recoil_arms_push_out_max or 0.18)
 end
 
-return gun_recoil_controller
+return GunRecoilController

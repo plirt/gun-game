@@ -1,14 +1,14 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GunAnimationController = require(ReplicatedStorage.Modules.Client.GunAnimationController)
-local gun_state_machine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
-local weapon_reload_plan = require(ReplicatedStorage.Modules.Shared.WeaponReloadPlan)
+local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
+local WeaponReloadPlan = require(ReplicatedStorage.Modules.Shared.WeaponReloadPlan)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
-local gun_reload_controller = {}
+local GunReloadController = {}
 
-function gun_reload_controller.get_recoil_settle_time(manager): number
+function GunReloadController.get_recoil_settle_time(manager): number
 	local max_delay = manager.config.reload_recoil_settle_time or 0.16
 	if max_delay <= 0 then
 		return 0
@@ -30,7 +30,7 @@ local function is_reload_active(manager, reload_token: number): boolean
 	return manager.equipped and manager.reloading and manager.reload_token == reload_token
 end
 
-local function finish_reload(manager, reload_token: number, reload_plan: weapon_reload_plan.ReloadPlan)
+local function finish_reload(manager, reload_token: number, reload_plan: WeaponReloadPlan.ReloadPlan)
 	if not is_reload_active(manager, reload_token) then
 		return
 	end
@@ -47,11 +47,11 @@ local function finish_reload(manager, reload_token: number, reload_plan: weapon_
 		manager:stop_animation(reload_plan.magazine_animation)
 	end
 	manager.reloading = false
-	gun_state_machine.set(manager, "idle")
+	GunStateMachine.set(manager, "idle")
 	manager:resume_idle(manager.config.idle_resume_fade_time or manager.config.idle_fade_time or 0.15)
 end
 
-local function run_per_round_reload(manager, reload_token: number, reload_plan: weapon_reload_plan.ReloadPlan, round_index: number)
+local function run_per_round_reload(manager, reload_token: number, reload_plan: WeaponReloadPlan.ReloadPlan, round_index: number)
 	if not is_reload_active(manager, reload_token) then
 		return
 	end
@@ -82,7 +82,7 @@ local function run_per_round_reload(manager, reload_token: number, reload_plan: 
 	end)
 end
 
-local function begin_per_round_reload(manager, reload_token: number, reload_plan: weapon_reload_plan.ReloadPlan)
+local function begin_per_round_reload(manager, reload_token: number, reload_plan: WeaponReloadPlan.ReloadPlan)
 	if reload_plan.start_animation then
 		manager:play_animation(reload_plan.start_animation, nil, reload_plan.animation_speed)
 	end
@@ -91,7 +91,7 @@ local function begin_per_round_reload(manager, reload_token: number, reload_plan
 	end)
 end
 
-local function begin_magazine_reload(manager, reload_token: number, reload_plan: weapon_reload_plan.ReloadPlan)
+local function begin_magazine_reload(manager, reload_token: number, reload_plan: WeaponReloadPlan.ReloadPlan)
 	local animation_name = reload_plan.magazine_animation
 	local animation_track = animation_name and manager:get_animation_track(animation_name)
 	if animation_name == "TacticalReload" and not animation_track then
@@ -129,22 +129,22 @@ local function begin_magazine_reload(manager, reload_token: number, reload_plan:
 	end)
 end
 
-function gun_reload_controller.reload(manager): boolean
+function GunReloadController.reload(manager): boolean
 	if not manager:is_action_ready() or manager.reloading then
 		return false
 	end
 	if manager.magazine >= manager.config.magazine_size or manager.reserve <= 0 then
 		return false
 	end
-	local reload_plan = weapon_reload_plan.build(manager.config, manager.magazine, manager.reserve)
-	if reload_plan.round_count <= 0 or not gun_state_machine.set(manager, "reloading") then
+	local reload_plan = WeaponReloadPlan.build(manager.config, manager.magazine, manager.reserve)
+	if reload_plan.round_count <= 0 or not GunStateMachine.set(manager, "reloading") then
 		return false
 	end
 	manager.reloading = true
 	manager.reload_token += 1
 	local reload_token = manager.reload_token
 	manager.trigger_held = false
-	task.delay(gun_reload_controller.get_recoil_settle_time(manager), function()
+	task.delay(GunReloadController.get_recoil_settle_time(manager), function()
 		if not is_reload_active(manager, reload_token) then
 			return
 		end
@@ -160,4 +160,4 @@ function gun_reload_controller.reload(manager): boolean
 	return true
 end
 
-return gun_reload_controller
+return GunReloadController

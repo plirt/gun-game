@@ -1,10 +1,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local movement_config = require(ReplicatedStorage.Modules.Shared.MovementConfig)
-local movement_simulation = require(ReplicatedStorage.Modules.Shared.MovementSimulation)
+local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
+local MovementSimulation = require(ReplicatedStorage.Modules.Shared.MovementSimulation)
 
-local movement_controller = {}
+local MovementController = {}
 
 local ACTION_CONTEXT_NAME = "MovementInputActions"
 local MAX_PENDING_COMMANDS = 120
@@ -45,9 +45,9 @@ local function apply_crouch_height(state)
 		return
 	end
 	humanoid.HipHeight = state.crouching
-		and state.base_hip_height + movement_config.CROUCH_HIP_HEIGHT_OFFSET
+		and state.base_hip_height + MovementConfig.CROUCH_HIP_HEIGHT_OFFSET
 		or state.base_hip_height
-	local crouch_offset = state.crouching and movement_config.CROUCH_CAMERA_OFFSET or Vector3.zero
+	local crouch_offset = state.crouching and MovementConfig.CROUCH_CAMERA_OFFSET or Vector3.zero
 	humanoid.CameraOffset = state.base_camera_offset + crouch_offset + (state.body_camera_offset or Vector3.zero)
 end
 
@@ -98,7 +98,7 @@ local function refresh_character(ctx, state)
 	state.root = root and root:IsA("BasePart") and root or nil
 	state.raycast_params = character and make_raycast_params(character) or nil
 	state.base_ground_clearance = character and state.root
-		and movement_simulation.get_ground_clearance(character, state.root)
+		and MovementSimulation.get_ground_clearance(character, state.root)
 		or nil
 	state.base_hip_height = humanoid and math.max(0, humanoid.HipHeight) or nil
 	state.base_camera_offset = humanoid and humanoid.CameraOffset or nil
@@ -197,12 +197,12 @@ local function apply_command(state, command)
 	if not root or not state.raycast_params then
 		return
 	end
-	local speed = movement_config.get_speed(command.crouching, command.sprinting, command.aiming)
+	local speed = MovementConfig.get_speed(command.crouching, command.sprinting, command.aiming)
 	local previous_position = root.Position
 	local base_ground_clearance = state.base_ground_clearance or root.Size.Y * 0.5
 	local ground_clearance = base_ground_clearance
-		+ (command.crouching and movement_config.CROUCH_HIP_HEIGHT_OFFSET or 0)
-	local next_cframe, vertical_velocity, grounded = movement_simulation.step(
+		+ (command.crouching and MovementConfig.CROUCH_HIP_HEIGHT_OFFSET or 0)
+	local next_cframe, vertical_velocity, grounded = MovementSimulation.step(
 		root.CFrame,
 		root.Size,
 		command.move_direction,
@@ -328,7 +328,7 @@ local function predict_and_send(ctx, state, command_remote, delta_time)
 	end
 end
 
-function movement_controller.setup(ctx)
+function MovementController.setup(ctx)
 	local state = {
 		character = nil,
 		humanoid = nil,
@@ -407,7 +407,7 @@ function movement_controller.setup(ctx)
 		humanoid:Move(humanoid.MoveDirection, false)
 
 		state.simulation_accumulator += math.min(delta_time, 0.1)
-		local step = movement_config.COMMAND_STEP
+		local step = MovementConfig.COMMAND_STEP
 		while state.simulation_accumulator >= step do
 			state.simulation_accumulator -= step
 			predict_and_send(ctx, state, command_remote, step)
@@ -421,4 +421,4 @@ function movement_controller.setup(ctx)
 	end)
 end
 
-return movement_controller
+return MovementController

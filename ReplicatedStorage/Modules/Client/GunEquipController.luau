@@ -2,10 +2,10 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local gun_state_machine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
-local movement_config = require(ReplicatedStorage.Modules.Shared.MovementConfig)
+local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
+local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
 
-local gun_equip_controller = {}
+local GunEquipController = {}
 
 local function clear_character_visibility(manager)
 	if manager.character_visibility_connection then
@@ -46,7 +46,7 @@ local function hide_local_character(manager)
 	end
 end
 
-function gun_equip_controller.equip(manager, deps): boolean?
+function GunEquipController.equip(manager, deps): boolean?
 	local current_camera = workspace.CurrentCamera
 	if manager.destroyed or not manager.viewmodel or manager.viewmodel:GetAttribute("destroyed") == true then
 		return false
@@ -64,7 +64,7 @@ function gun_equip_controller.equip(manager, deps): boolean?
 	manager.unequip_token += 1
 	manager.equip_token += 1
 	local equip_token = manager.equip_token
-	gun_state_machine.set(manager, "equipping")
+	GunStateMachine.set(manager, "equipping")
 	manager.unequipping = false
 	manager.equipping = true
 	manager.equipped = true
@@ -118,7 +118,7 @@ function gun_equip_controller.equip(manager, deps): boolean?
 		task.delay(fire_ready_delay, function()
 			if manager.equipped and manager.equipping and manager.equip_token == equip_token then
 				manager.equipping = false
-				gun_state_machine.set(manager, "idle")
+				GunStateMachine.set(manager, "idle")
 			end
 		end)
 		task.delay(equip_duration, function()
@@ -131,7 +131,7 @@ function gun_equip_controller.equip(manager, deps): boolean?
 		end)
 	else
 		manager.equipping = false
-		gun_state_machine.set(manager, "idle")
+		GunStateMachine.set(manager, "idle")
 		manager:resume_idle(manager.config.idle_fade_time or 0.15)
 	end
 	if not manager.render_bound then
@@ -146,12 +146,12 @@ function gun_equip_controller.equip(manager, deps): boolean?
 	return true
 end
 
-function gun_equip_controller.finish_unequip(manager, deps)
+function GunEquipController.finish_unequip(manager, deps)
 	local movement_state = manager.movement_state
 	local humanoid = movement_state and movement_state.humanoid
 	if humanoid and movement_state.base_camera_offset then
 		movement_state.body_camera_offset = Vector3.zero
-		local crouch_offset = movement_state.crouching and movement_config.CROUCH_CAMERA_OFFSET or Vector3.zero
+		local crouch_offset = movement_state.crouching and MovementConfig.CROUCH_CAMERA_OFFSET or Vector3.zero
 		humanoid.CameraOffset = movement_state.base_camera_offset + crouch_offset
 	end
 	if manager.camera and manager.camera:GetAttribute("ActiveGunManager") == manager.active_camera_owner then
@@ -173,7 +173,7 @@ function gun_equip_controller.finish_unequip(manager, deps)
 	clear_character_visibility(manager)
 	manager.unequipping = false
 	manager.equipping = false
-	gun_state_machine.set(manager, "idle")
+	GunStateMachine.set(manager, "idle")
 	manager.equip_token += 1
 	manager.equipped = false
 	manager.aiming = false
@@ -190,11 +190,11 @@ function gun_equip_controller.finish_unequip(manager, deps)
 	deps.reset_motion_state(manager)
 end
 
-function gun_equip_controller.unequip(manager, deps): boolean
+function GunEquipController.unequip(manager, deps): boolean
 	if not manager.equipped or manager.equipping or manager.unequipping then
 		return false
 	end
-	gun_state_machine.set(manager, "unequipping")
+	GunStateMachine.set(manager, "unequipping")
 	manager.equipped = false
 	manager.equipping = false
 	manager.unequipping = true
@@ -215,7 +215,7 @@ function gun_equip_controller.unequip(manager, deps): boolean
 	return true
 end
 
-function gun_equip_controller.destroy(manager)
+function GunEquipController.destroy(manager)
 	manager.unequip_token += 1
 	manager.destroyed = true
 	if manager.viewmodel then
@@ -227,4 +227,4 @@ function gun_equip_controller.destroy(manager)
 	end
 end
 
-return gun_equip_controller
+return GunEquipController

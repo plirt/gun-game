@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 
 local ReplayProjectilePlayer = {}
 ReplayProjectilePlayer.__index = ReplayProjectilePlayer
@@ -24,7 +24,7 @@ local function get_muzzle_velocity(gun_name)
 		return 1000
 	end
 	local ok, config = pcall(function()
-		return weapon_config.normalize(require(config_module))
+		return WeaponConfig.normalize(require(config_module))
 	end)
 	if not ok or type(config.muzzle_velocity) ~= "number" then
 		return 1000

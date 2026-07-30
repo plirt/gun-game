@@ -1,7 +1,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local hit_feedback_controller = {}
+local HitFeedbackController = {}
 
 local local_player = Players.LocalPlayer
 local gui = nil
@@ -92,27 +92,27 @@ local function ensure_rendering()
 	render_connection = RunService.RenderStepped:Connect(update_feedback)
 end
 
-function hit_feedback_controller.set_manager(manager)
+function HitFeedbackController.set_manager(manager)
 	active_manager = manager
 end
 
-function hit_feedback_controller.pulse_fire(manager)
+function HitFeedbackController.pulse_fire(manager)
 	active_manager = manager or active_manager
 	fire_pulse = 1
 	ensure_rendering()
 end
 
-function hit_feedback_controller.pulse_hit()
+function HitFeedbackController.pulse_hit()
 	hit_pulse = 1
 	ensure_rendering()
 end
 
-function hit_feedback_controller.setup(remotes)
+function HitFeedbackController.setup(remotes)
 	build_gui()
 	local hit_remote = remotes:WaitForChild("WeaponHitConfirm")
 	hit_remote.OnClientEvent:Connect(function()
-		hit_feedback_controller.pulse_hit()
+		HitFeedbackController.pulse_hit()
 	end)
 end
 
-return hit_feedback_controller
+return HitFeedbackController

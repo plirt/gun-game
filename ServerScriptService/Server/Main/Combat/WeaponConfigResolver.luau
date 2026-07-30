@@ -1,10 +1,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local attachment_effects = require(ReplicatedStorage.Modules.Shared.AttachmentEffects)
-local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
-local player_state = require(script.Parent.Parent.PlayerState)
+local AttachmentEffects = require(ReplicatedStorage.Modules.Shared.AttachmentEffects)
+local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local PlayerState = require(script.Parent.Parent.PlayerState)
 
-local weapon_config_resolver = {}
+local WeaponConfigResolver = {}
 
 local resolved_cache = {}
 
@@ -26,7 +26,7 @@ local function make_cache_key(item_id, names)
 	return item_id .. "\0" .. table.concat(names, "\0")
 end
 
-function weapon_config_resolver.resolve(item_id, base_config, attachments)
+function WeaponConfigResolver.resolve(item_id, base_config, attachments)
 	if type(item_id) ~= "string" or type(base_config) ~= "table" then
 		return nil
 	end
@@ -36,31 +36,31 @@ function weapon_config_resolver.resolve(item_id, base_config, attachments)
 	if cached then
 		return cached
 	end
-	local resolved = attachment_effects.apply(base_config, names)
-	resolved = weapon_config.normalize(resolved)
+	local resolved = AttachmentEffects.apply(base_config, names)
+	resolved = WeaponConfig.normalize(resolved)
 	resolved_cache[cache_key] = table.freeze(resolved)
 	return resolved_cache[cache_key]
 end
 
-function weapon_config_resolver.get_for_player(player, item_id)
-	local base_config = player_state.get_config(item_id)
+function WeaponConfigResolver.get_for_player(player, item_id)
+	local base_config = PlayerState.get_config(item_id)
 	if not base_config then
 		return nil
 	end
-	local state = player_state.ensure_player_state(player)
-	return weapon_config_resolver.resolve(item_id, base_config, state.attachments[item_id])
+	local state = PlayerState.ensure_player_state(player)
+	return WeaponConfigResolver.resolve(item_id, base_config, state.attachments[item_id])
 end
 
-function weapon_config_resolver.get_for_actor(actor, item_id)
-	local base_config = player_state.get_config(item_id)
+function WeaponConfigResolver.get_for_actor(actor, item_id)
+	local base_config = PlayerState.get_config(item_id)
 	if not base_config then
 		return nil
 	end
-	return weapon_config_resolver.resolve(item_id, base_config, actor:get_attachments(item_id))
+	return WeaponConfigResolver.resolve(item_id, base_config, actor:get_attachments(item_id))
 end
 
-function weapon_config_resolver.clear()
+function WeaponConfigResolver.clear()
 	table.clear(resolved_cache)
 end
 
-return weapon_config_resolver
+return WeaponConfigResolver

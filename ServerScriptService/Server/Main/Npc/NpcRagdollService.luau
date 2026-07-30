@@ -21,7 +21,7 @@ local function freeze_ragdoll(npc)
 	end
 end
 
-local function bind_npc(ctx, npc, ragdoll_handler)
+local function bind_npc(ctx, npc, RagdollHandler)
 	if not npc:IsA("Model") or bound_npcs[npc] then
 		return
 	end
@@ -47,8 +47,8 @@ local function bind_npc(ctx, npc, ragdoll_handler)
 			dropped_gun = true
 			NpcAgentService.drop_gun(npc, hit_data and hit_data.direction)
 		end
-		if not ragdoll_handler:IsRagdolled(npc) then
-			ragdoll_handler:Apply(
+		if not RagdollHandler:IsRagdolled(npc) then
+			RagdollHandler:Apply(
 				npc,
 				hit_data and hit_data.origin,
 				hit_data and hit_data.direction,
@@ -97,18 +97,18 @@ function NpcRagdollService.setup(ctx)
 		return
 	end
 
-	local ragdoll_handler = require(ragdoll_module)
+	local RagdollHandler = require(ragdoll_module)
 	local npcs = workspace:FindFirstChild("Npcs")
 	if not npcs then
 		return
 	end
 
 	for _, npc in npcs:GetChildren() do
-		bind_npc(ctx, npc, ragdoll_handler)
+		bind_npc(ctx, npc, RagdollHandler)
 	end
 
 	npcs.ChildAdded:Connect(function(npc)
-		task.defer(bind_npc, ctx, npc, ragdoll_handler)
+		task.defer(bind_npc, ctx, npc, RagdollHandler)
 	end)
 end
 return NpcRagdollService

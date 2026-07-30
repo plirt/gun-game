@@ -1,8 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local footstep_module = require(ReplicatedStorage.Modules.Client.Packages.FootstepModule)
+local FootstepModule = require(ReplicatedStorage.Modules.Client.Packages.FootstepModule)
 
-local footstep_controller = {}
+local FootstepController = {}
 
 local MIN_MOVE_SPEED = 2.5
 local WALK_INTERVAL = 0.42
@@ -100,7 +100,7 @@ end
 local function get_sound_id(material: Enum.Material): string?
 	local sounds: {string}? = FootstepModule:GetTableFromMaterial(material)
 	if not sounds or #sounds == 0 then
-		sounds = footstep_module.SoundIds.Concrete
+		sounds = FootstepModule.SoundIds.Concrete
 	end
 	if not sounds or #sounds == 0 then
 		return nil
@@ -167,7 +167,7 @@ local function refresh_character(ctx)
 	end
 end
 
-function footstep_controller.setup(ctx)
+function FootstepController.setup(ctx)
 	ctx.player.CharacterAdded:Connect(set_character)
 
 	set_character(ctx.player.Character)
@@ -203,4 +203,4 @@ function footstep_controller.setup(ctx)
 	end)
 end
 
-return footstep_controller
+return FootstepController

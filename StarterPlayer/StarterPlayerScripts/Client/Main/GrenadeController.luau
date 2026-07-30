@@ -2,7 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UtilityViewmodelMotion = require(ReplicatedStorage.Modules.Client.UtilityViewmodelMotion)
 
-local grenade_controller = {}
+local GrenadeController = {}
 
 local LOCAL_COOLDOWN = 0.35
 local REPLENISH_SECONDS = 1.5
@@ -198,7 +198,7 @@ local function update_held_model(ctx, delta_time)
 	held_model:PivotTo(viewmodel_camera_cframe * motion)
 end
 
-function grenade_controller.setup(ctx)
+function GrenadeController.setup(ctx)
 	local equip_remote = ctx.remotes:WaitForChild("GrenadeEquip")
 	local throw_remote = ctx.remotes:WaitForChild("GrenadeThrow")
 	local throw_result_remote = ctx.remotes:WaitForChild("GrenadeThrowResult")
@@ -347,4 +347,4 @@ function grenade_controller.setup(ctx)
 	end)
 end
 
-return grenade_controller
+return GrenadeController

@@ -1,4 +1,4 @@
-local hvt_controller = {}
+local HvtController = {}
 
 local UPDATE_INTERVAL = 0.2
 
@@ -19,7 +19,7 @@ local function get_estimated_server_time(payload)
 	return (payload.server_time or 0) + elapsed
 end
 
-function hvt_controller.setup(ctx)
+function HvtController.setup(ctx)
 	local active_bounty = nil
 	local target_player = nil
 	local character_connection = nil
@@ -164,4 +164,4 @@ function hvt_controller.setup(ctx)
 	end)
 end
 
-return hvt_controller
+return HvtController

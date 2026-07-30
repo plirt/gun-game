@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local attachment_modifier = {}
+local AttachmentModifier = {}
 
 local ATTACHMENTS_FOLDER = ReplicatedStorage:WaitForChild("Attachments")
 local MOUNT_FOLDER_NAME = "MountedAttachments"
@@ -167,7 +167,7 @@ local function clear_type(gun_model, attachment_type)
 	end
 end
 
-function attachment_modifier.can_attach(gun_model, attachment_name)
+function AttachmentModifier.can_attach(gun_model, attachment_name)
 	local template = find_template(attachment_name)
 	if not gun_model or not template then
 		return false
@@ -177,12 +177,12 @@ function attachment_modifier.can_attach(gun_model, attachment_name)
 	return find_mount_point(gun_model, attachment_name, attachment_type) ~= nil
 end
 
-function attachment_modifier.get_available(gun_model)
+function AttachmentModifier.get_available(gun_model)
 	local available = {}
 
 	for_each_template(function(template)
 		local attachment_type = get_attachment_type(template)
-		local can_attach = not gun_model or attachment_modifier.can_attach(gun_model, template.Name)
+		local can_attach = not gun_model or AttachmentModifier.can_attach(gun_model, template.Name)
 		if can_attach then
 			table.insert(available, {
 				name = template.Name,
@@ -201,7 +201,7 @@ function attachment_modifier.get_available(gun_model)
 	return available
 end
 
-function attachment_modifier.attach(gun_model, attachment_name)
+function AttachmentModifier.attach(gun_model, attachment_name)
 	local template = find_template(attachment_name)
 	if not template then
 		return nil, "Attachment " .. tostring(attachment_name) .. " was not found."
@@ -265,23 +265,23 @@ function attachment_modifier.attach(gun_model, attachment_name)
 	return clone
 end
 
-function attachment_modifier.remove(gun_model, attachment_type)
+function AttachmentModifier.remove(gun_model, attachment_type)
 	clear_type(gun_model, attachment_type)
 end
 
-function attachment_modifier.clear_all(gun_model)
+function AttachmentModifier.clear_all(gun_model)
 	local mounted_folder = gun_model:FindFirstChild(MOUNT_FOLDER_NAME)
 	if mounted_folder then
 		mounted_folder:Destroy()
 	end
 end
 
-function attachment_modifier.apply_loadout(gun_model, attachments)
+function AttachmentModifier.apply_loadout(gun_model, attachments)
 	local mounted = {}
 
 	for attachment_type, attachment_name in attachments or {} do
 		if attachment_name and attachment_name ~= "" then
-			local clone, err = attachment_modifier.attach(gun_model, attachment_name)
+			local clone, err = AttachmentModifier.attach(gun_model, attachment_name)
 			if clone then
 				mounted[attachment_type] = clone
 			else
@@ -292,7 +292,7 @@ function attachment_modifier.apply_loadout(gun_model, attachments)
 	return mounted
 end
 
-function attachment_modifier.find_mounted(gun_model, attachment_type)
+function AttachmentModifier.find_mounted(gun_model, attachment_type)
 	local mounted_folder = gun_model:FindFirstChild(MOUNT_FOLDER_NAME)
 	if not mounted_folder then
 		return nil
@@ -300,8 +300,8 @@ function attachment_modifier.find_mounted(gun_model, attachment_type)
 	return mounted_folder:FindFirstChild(attachment_type)
 end
 
-function attachment_modifier.find_mounted_ads_point(gun_model)
-	local sight = attachment_modifier.find_mounted(gun_model, "Sight")
+function AttachmentModifier.find_mounted_ads_point(gun_model)
+	local sight = AttachmentModifier.find_mounted(gun_model, "Sight")
 	if not sight then
 		return nil
 	end
@@ -315,4 +315,4 @@ function attachment_modifier.find_mounted_ads_point(gun_model)
 	end
 	return nil
 end
-return attachment_modifier
+return AttachmentModifier

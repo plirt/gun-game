@@ -1,8 +1,8 @@
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local player_state = require(script.Parent.PlayerState)
-local constants = require(script.Parent.ServerConstants)
+local PlayerState = require(script.Parent.PlayerState)
+local ServerConstants = require(script.Parent.ServerConstants)
 local ThrowableDriver = require(script.Parent.Combat.Drivers.ThrowableDriver)
 
 local GrenadeService = {}
@@ -30,8 +30,8 @@ local EXPLOSION_LIGHT_DURATION = 0.14
 local held_grenades = setmetatable({}, { __mode = "k" })
 local last_equip_requests = setmetatable({}, { __mode = "k" })
 local last_throw_requests = setmetatable({}, { __mode = "k" })
-local EQUIP_REQUEST_INTERVAL = constants.GRENADE_EQUIP_REQUEST_INTERVAL
-local THROW_REQUEST_INTERVAL = constants.GRENADE_THROW_REQUEST_INTERVAL
+local EQUIP_REQUEST_INTERVAL = ServerConstants.GRENADE_EQUIP_REQUEST_INTERVAL
+local THROW_REQUEST_INTERVAL = ServerConstants.GRENADE_THROW_REQUEST_INTERVAL
 
 local function consume_request_budget(bucket, player, interval)
 	local now = os.clock()
@@ -355,7 +355,7 @@ local function can_throw(ctx, player)
 	if not is_available(player) then
 		return false, "replenishing"
 	end
-	local state = player_state.ensure_player_state(player)
+	local state = PlayerState.ensure_player_state(player)
 	if not state.inventory[UTILITY_ITEM_ID] or state.loadout[UTILITY_SLOT] ~= UTILITY_ITEM_ID then
 		return false, "invalid_loadout"
 	end
@@ -413,7 +413,7 @@ function GrenadeService.setup(ctx)
 		if not consume_request_budget(last_equip_requests, player, EQUIP_REQUEST_INTERVAL) then
 			return
 		end
-		local state = player_state.ensure_player_state(player)
+		local state = PlayerState.ensure_player_state(player)
 		if is_available(player) and state.inventory[UTILITY_ITEM_ID] and state.loadout[UTILITY_SLOT] == UTILITY_ITEM_ID then
 			equip_held_grenade(player)
 		end

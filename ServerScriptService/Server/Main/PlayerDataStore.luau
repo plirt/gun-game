@@ -1,9 +1,9 @@
 local DataStoreService = game:GetService("DataStoreService")
 
-local player_data_store = {}
+local PlayerDataStore = {}
 
-local player_data_schema = require(script.Parent.PlayerDataSchema)
-type PlayerData = player_data_schema.PlayerData
+local PlayerDataSchema = require(script.Parent.PlayerDataSchema)
+type PlayerData = PlayerDataSchema.PlayerData
 
 local STORE_NAME = "PlayerInventoryV1"
 local KEY_PREFIX = "player:"
@@ -36,7 +36,7 @@ local function run_with_retries(callback): (boolean, any)
 	return false, last_error
 end
 
-function player_data_store.open(player: Player, session_id: string): (boolean, any)
+function PlayerDataStore.open(player: Player, session_id: string): (boolean, any)
 	local key = get_player_key(player)
 	local acquired = false
 	local now = os.time()
@@ -70,7 +70,7 @@ function player_data_store.open(player: Player, session_id: string): (boolean, a
 	return true, result
 end
 
-function player_data_store.renew(player: Player, session_id: string): (boolean, string?)
+function PlayerDataStore.renew(player: Player, session_id: string): (boolean, string?)
 	local key = get_player_key(player)
 	local renewed = false
 	local now = os.time()
@@ -97,7 +97,7 @@ function player_data_store.renew(player: Player, session_id: string): (boolean, 
 	return true, nil
 end
 
-function player_data_store.save(player: Player, session_id: string, data: PlayerData): (boolean, string?)
+function PlayerDataStore.save(player: Player, session_id: string, data: PlayerData): (boolean, string?)
 	local key = get_player_key(player)
 	local accepted = false
 	local now = os.time()
@@ -127,7 +127,7 @@ function player_data_store.save(player: Player, session_id: string, data: Player
 	return true, nil
 end
 
-function player_data_store.release(player: Player, session_id: string): boolean
+function PlayerDataStore.release(player: Player, session_id: string): boolean
 	local key = get_player_key(player)
 	local released = false
 	local ok, result = run_with_retries(function()
@@ -149,4 +149,4 @@ function player_data_store.release(player: Player, session_id: string): boolean
 	return ok and released
 end
 
-return player_data_store
+return PlayerDataStore

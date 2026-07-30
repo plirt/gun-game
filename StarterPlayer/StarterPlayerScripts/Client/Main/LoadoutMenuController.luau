@@ -1,4 +1,4 @@
-local loadout_menu_controller = {}
+local LoadoutMenuController = {}
 
 local function render(ctx)
 	if ctx.render then
@@ -6,7 +6,7 @@ local function render(ctx)
 	end
 end
 
-function loadout_menu_controller.setup(ctx)
+function LoadoutMenuController.setup(ctx)
 	function ctx.set_selected_attachment_gun(gun_id)
 		ctx.selected_attachment_gun_id = gun_id
 		render(ctx)
@@ -181,4 +181,4 @@ function loadout_menu_controller.setup(ctx)
 	end
 end
 
-return loadout_menu_controller
+return LoadoutMenuController

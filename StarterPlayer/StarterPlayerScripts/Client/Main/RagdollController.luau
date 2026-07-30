@@ -1,4 +1,4 @@
-local ragdoll_controller = {}
+local RagdollController = {}
 
 local function clear_held_items(ctx)
 	ctx.firing = false
@@ -43,7 +43,7 @@ local function set_ragdolled(ctx, value)
 	end
 end
 
-function ragdoll_controller.setup(ctx)
+function RagdollController.setup(ctx)
 	ctx.ragdolled = ctx.player:GetAttribute("ragdolled") == true
 	ctx.player:GetAttributeChangedSignal("ragdolled"):Connect(function()
 		set_ragdolled(ctx, ctx.player:GetAttribute("ragdolled") == true)
@@ -56,4 +56,4 @@ function ragdoll_controller.setup(ctx)
 	end)
 end
 
-return ragdoll_controller
+return RagdollController

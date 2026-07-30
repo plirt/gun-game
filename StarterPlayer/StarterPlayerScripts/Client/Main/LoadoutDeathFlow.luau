@@ -1,4 +1,4 @@
-local loadout_death_flow = {}
+local LoadoutDeathFlow = {}
 
 local CHARACTER_GUN_NAME = "EquippedCharacterGun"
 local DEATH_FADE_IN_STEPS = 8
@@ -6,7 +6,7 @@ local RESPAWN_FADE_OUT_STEPS = 14
 local DEATH_FADE_STEP_TIME = 0.03
 local RESPAWN_FADE_STEP_TIME = 0.035
 
-function loadout_death_flow.setup(ctx)
+function LoadoutDeathFlow.setup(ctx)
 	local flow = {}
 	local fade_token = 0
 	local replay_capture_token = 0
@@ -197,4 +197,4 @@ function loadout_death_flow.setup(ctx)
 	return flow
 end
 
-return loadout_death_flow
+return LoadoutDeathFlow

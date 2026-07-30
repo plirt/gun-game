@@ -1,13 +1,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local movement_config = require(ReplicatedStorage.Modules.Shared.MovementConfig)
+local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
 
-local body_camera_motion = {}
+local BodyCameraMotion = {}
 
 local local_player = Players.LocalPlayer
 
-function body_camera_motion.reset(state)
+function BodyCameraMotion.reset(state)
 	state.body_camera_cframe = nil
 	state.body_camera_yaw = nil
 	state.body_camera_pitch = nil
@@ -21,9 +21,9 @@ function body_camera_motion.reset(state)
 	state.body_camera_lean_raycast_params = nil
 end
 
-function body_camera_motion.update(state, config, movement_state, camera_cframe, mouse_delta, delta_time)
+function BodyCameraMotion.update(state, config, movement_state, camera_cframe, mouse_delta, delta_time)
 	if config.body_camera_enabled == false then
-		body_camera_motion.reset(state)
+		BodyCameraMotion.reset(state)
 		return camera_cframe
 	end
 	local character = local_player.Character
@@ -59,7 +59,7 @@ function body_camera_motion.update(state, config, movement_state, camera_cframe,
 	local viewmodel_offset = config.body_camera_viewmodel_mount_offset or offset
 	local crouch_drop = movement_state
 		and movement_state.crouching
-		and (config.body_camera_crouch_drop or movement_config.BODY_CAMERA_CROUCH_DROP)
+		and (config.body_camera_crouch_drop or MovementConfig.BODY_CAMERA_CROUCH_DROP)
 		or 0
 	local height = (config.body_camera_base_height or 1.45) - crouch_drop
 	local base_target_position = root.Position
@@ -77,7 +77,7 @@ function body_camera_motion.update(state, config, movement_state, camera_cframe,
 	end
 	lean_target = math.clamp(lean_target, -1, 1)
 	local lean_alpha = math.clamp(
-		1 - math.exp(-delta_time * (config.lean_smoothing or movement_config.LEAN_SMOOTHING)),
+		1 - math.exp(-delta_time * (config.lean_smoothing or MovementConfig.LEAN_SMOOTHING)),
 		0,
 		1
 	)
@@ -93,11 +93,11 @@ function body_camera_motion.update(state, config, movement_state, camera_cframe,
 		state.body_camera_lean_raycast_params = lean_raycast_params
 	end
 
-	local lean_distance = config.lean_camera_offset or movement_config.LEAN_CAMERA_OFFSET
+	local lean_distance = config.lean_camera_offset or MovementConfig.LEAN_CAMERA_OFFSET
 	local visual_lean_alpha = state.body_camera_lean_alpha
 	if visual_lean_alpha < 0 then
 		visual_lean_alpha *= config.lean_left_visual_multiplier
-			or movement_config.LEAN_LEFT_VISUAL_MULTIPLIER
+			or MovementConfig.LEAN_LEFT_VISUAL_MULTIPLIER
 	end
 	local requested_lean_offset = yaw_cframe.RightVector * visual_lean_alpha * lean_distance
 	local lean_offset = requested_lean_offset
@@ -105,7 +105,7 @@ function body_camera_motion.update(state, config, movement_state, camera_cframe,
 		local wall_hit = workspace:Raycast(base_target_position, requested_lean_offset, state.body_camera_lean_raycast_params)
 		if wall_hit then
 			local allowed_distance = math.max(
-				wall_hit.Distance - (config.lean_wall_padding or movement_config.LEAN_WALL_PADDING),
+				wall_hit.Distance - (config.lean_wall_padding or MovementConfig.LEAN_WALL_PADDING),
 				0
 			)
 			lean_offset = requested_lean_offset.Unit * math.min(allowed_distance, requested_lean_offset.Magnitude)
@@ -114,7 +114,7 @@ function body_camera_motion.update(state, config, movement_state, camera_cframe,
 	local effective_lean = lean_distance > 0
 		and lean_offset:Dot(yaw_cframe.RightVector) / lean_distance
 		or 0
-	state.body_camera_viewmodel_lean_roll = -math.rad(config.lean_camera_roll or movement_config.LEAN_CAMERA_ROLL)
+	state.body_camera_viewmodel_lean_roll = -math.rad(config.lean_camera_roll or MovementConfig.LEAN_CAMERA_ROLL)
 		* effective_lean
 
 	local target_position = base_target_position + lean_offset
@@ -161,7 +161,7 @@ function body_camera_motion.update(state, config, movement_state, camera_cframe,
 	return base_cframe
 end
 
-function body_camera_motion.get_viewmodel_cframe(state, config, camera_cframe)
+function BodyCameraMotion.get_viewmodel_cframe(state, config, camera_cframe)
 	if config.body_camera_enabled == false or not state.body_camera_viewmodel_position then
 		return camera_cframe
 	end
@@ -172,8 +172,8 @@ function body_camera_motion.get_viewmodel_cframe(state, config, camera_cframe)
 	)
 end
 
-function body_camera_motion.get_viewmodel_lean_cframe(state)
+function BodyCameraMotion.get_viewmodel_lean_cframe(state)
 	return CFrame.Angles(0, 0, state.body_camera_viewmodel_lean_roll or 0)
 end
 
-return body_camera_motion
+return BodyCameraMotion

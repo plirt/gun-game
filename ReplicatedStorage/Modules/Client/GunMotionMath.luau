@@ -1,36 +1,36 @@
-local gun_motion_math = {}
+local GunMotionMath = {}
 
 local MAX_SPRING_DELTA_TIME = 1 / 20
 local BASE_SPRING_STEP_RATE = 120
 local MINIMUM_SPRING_STEPS_PER_CYCLE = 16
 
-function gun_motion_math.get_camera_delta(last_camera_cframe, camera_cframe)
+function GunMotionMath.get_camera_delta(last_camera_cframe, camera_cframe)
 	local object_space = last_camera_cframe:ToObjectSpace(camera_cframe)
 	local x, y = object_space:ToOrientation()
 	return Vector2.new(x, y)
 end
 
-function gun_motion_math.smoothstep(value)
+function GunMotionMath.smoothstep(value)
 	value = math.clamp(value, 0, 1)
 	return value * value * (3 - 2 * value)
 end
 
-function gun_motion_math.smootherstep(value)
+function GunMotionMath.smootherstep(value)
 	value = math.clamp(value, 0, 1)
 	return value * value * value * (value * (value * 6 - 15) + 10)
 end
 
-function gun_motion_math.clamp_vector(vector, max_magnitude)
+function GunMotionMath.clamp_vector(vector, max_magnitude)
 	if vector.Magnitude <= max_magnitude then
 		return vector
 	end
 	return vector.Unit * max_magnitude
 end
 
-function gun_motion_math.get_unequip_motion(config, elapsed)
+function GunMotionMath.get_unequip_motion(config, elapsed)
 	local duration = math.max(config.unequip_time or 0.38, 0.05)
 	local alpha = math.clamp(elapsed / duration, 0, 1)
-	local curve = gun_motion_math.smootherstep(alpha)
+	local curve = GunMotionMath.smootherstep(alpha)
 	local lift = math.sin(alpha * math.pi) * (config.unequip_lift or 0.08)
 	local side = (config.unequip_side or 0.34) * curve
 	local drop = -(config.unequip_drop or 1.05) * curve + lift
@@ -41,7 +41,7 @@ function gun_motion_math.get_unequip_motion(config, elapsed)
 	return CFrame.new(side, drop, back) * CFrame.Angles(pitch, yaw, roll), alpha
 end
 
-function gun_motion_math.update_spring(current, velocity, target, frequency, damping, delta_time, max_magnitude)
+function GunMotionMath.update_spring(current, velocity, target, frequency, damping, delta_time, max_magnitude)
 	local remaining_time = math.min(delta_time, MAX_SPRING_DELTA_TIME)
 	local step_rate = math.max(BASE_SPRING_STEP_RATE, frequency * MINIMUM_SPRING_STEPS_PER_CYCLE)
 	local step_time = 1 / step_rate
@@ -52,15 +52,15 @@ function gun_motion_math.update_spring(current, velocity, target, frequency, dam
 		velocity += acceleration * step
 		current += velocity * step
 		if max_magnitude then
-			current = gun_motion_math.clamp_vector(current, max_magnitude)
-			velocity = gun_motion_math.clamp_vector(velocity, max_magnitude * math.max(frequency, 1) * 4)
+			current = GunMotionMath.clamp_vector(current, max_magnitude)
+			velocity = GunMotionMath.clamp_vector(velocity, max_magnitude * math.max(frequency, 1) * 4)
 		end
 		remaining_time -= step
 	end
 	return current, velocity
 end
 
-function gun_motion_math.update_number_spring(current, velocity, target, frequency, damping, delta_time, min_value, max_value)
+function GunMotionMath.update_number_spring(current, velocity, target, frequency, damping, delta_time, min_value, max_value)
 	local remaining_time = math.min(delta_time, MAX_SPRING_DELTA_TIME)
 	local step_rate = math.max(BASE_SPRING_STEP_RATE, frequency * MINIMUM_SPRING_STEPS_PER_CYCLE)
 	local step_time = 1 / step_rate
@@ -77,4 +77,4 @@ function gun_motion_math.update_number_spring(current, velocity, target, frequen
 	return current, velocity
 end
 
-return gun_motion_math
+return GunMotionMath

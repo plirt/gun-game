@@ -1,6 +1,6 @@
-local match_replication = {}
+local MatchReplication = {}
 
-local match_mode_registry = require(script.Parent.MatchModeRegistry)
+local MatchModeRegistry = require(script.Parent.MatchModeRegistry)
 
 type TeamWinner = {
 	type: string,
@@ -12,7 +12,7 @@ type TeamWinner = {
 type Winner = Player | TeamWinner
 type WinnerList = { Winner }
 
-function match_replication.get_remote(remotes: Folder, name: string): RemoteEvent
+function MatchReplication.get_remote(remotes: Folder, name: string): RemoteEvent
 	local remote = remotes:FindFirstChild(name)
 	if remote and remote:IsA("RemoteEvent") then
 		return remote
@@ -119,7 +119,7 @@ end
 
 local function get_payload(state, mode_rotation, winners: WinnerList?)
 	local match = state.current_match
-	local default_mode = match_mode_registry.get_default_mode()
+	local default_mode = MatchModeRegistry.get_default_mode()
 	return {
 		phase = state.phase,
 		match_id = state.match_id,
@@ -142,19 +142,19 @@ local function get_payload(state, mode_rotation, winners: WinnerList?)
 	}
 end
 
-function match_replication.broadcast(remotes: Folder, state, mode_rotation, winners: WinnerList?)
-	match_replication.get_remote(remotes, "MatchState"):FireAllClients(get_payload(state, mode_rotation, winners))
+function MatchReplication.broadcast(remotes: Folder, state, mode_rotation, winners: WinnerList?)
+	MatchReplication.get_remote(remotes, "MatchState"):FireAllClients(get_payload(state, mode_rotation, winners))
 	state.last_broadcast = os.clock()
 end
 
-function match_replication.broadcast_to_player(
+function MatchReplication.broadcast_to_player(
 	remotes: Folder,
 	state,
 	mode_rotation,
 	player: Player,
 	winners: WinnerList?
 )
-	match_replication.get_remote(remotes, "MatchState"):FireClient(player, get_payload(state, mode_rotation, winners))
+	MatchReplication.get_remote(remotes, "MatchState"):FireClient(player, get_payload(state, mode_rotation, winners))
 end
 
-return match_replication
+return MatchReplication

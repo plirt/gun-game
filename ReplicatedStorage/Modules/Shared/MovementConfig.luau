@@ -1,4 +1,4 @@
-local movement_config = {
+local MovementConfig = {
 	BASE_WALK_SPEED = 16,
 	SPRINT_SPEED = 24,
 	CROUCH_SPEED = 8,
@@ -31,17 +31,17 @@ local movement_config = {
 	COMMAND_TIME_GRACE = 0.2,
 }
 
-function movement_config.get_speed(crouching: boolean, sprinting: boolean, aiming: boolean): number
+function MovementConfig.get_speed(crouching: boolean, sprinting: boolean, aiming: boolean): number
 	if crouching then
-		return aiming and movement_config.ADS_CROUCH_SPEED or movement_config.CROUCH_SPEED
+		return aiming and MovementConfig.ADS_CROUCH_SPEED or MovementConfig.CROUCH_SPEED
 	end
 	if aiming then
-		return movement_config.ADS_SPEED
+		return MovementConfig.ADS_SPEED
 	end
 	if sprinting then
-		return movement_config.SPRINT_SPEED
+		return MovementConfig.SPRINT_SPEED
 	end
-	return movement_config.BASE_WALK_SPEED
+	return MovementConfig.BASE_WALK_SPEED
 end
 
-return table.freeze(movement_config)
+return table.freeze(MovementConfig)

@@ -1,4 +1,4 @@
-local config = {
+local Mutant = {
 	name = "MUTANT",
 	automatic = true,
 	fire_rate = 780,
@@ -182,5 +182,5 @@ local config = {
 	main_c0 = CFrame.identity,
 	main_c1 = CFrame.new(-0, -0.359, -0)
 }
-return config
+return Mutant
 

@@ -1,7 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RingBuffer = require(ReplicatedStorage.Modules.Shared.Framework.RingBuffer)
-local constants = require(script.Parent.ServerConstants)
+local ServerConstants = require(script.Parent.ServerConstants)
 local ReplayEventArchive = require(script.Components.ReplayEventArchive)
 
 local ReplayService = {}
@@ -9,7 +9,7 @@ local ReplayService = {}
 local PRE_DEATH_HISTORY_SECONDS = 4.5
 local POST_DEATH_SECONDS = 3
 local CAMERA_HISTORY_SECONDS = PRE_DEATH_HISTORY_SECONDS + POST_DEATH_SECONDS
-local CAMERA_SAMPLE_INTERVAL = constants.REPLAY_CAMERA_SAMPLE_INTERVAL
+local CAMERA_SAMPLE_INTERVAL = ServerConstants.REPLAY_CAMERA_SAMPLE_INTERVAL
 local MAX_CAMERA_SAMPLES = math.ceil(CAMERA_HISTORY_SECONDS / CAMERA_SAMPLE_INTERVAL) + 2
 local MAX_CAMERA_DISTANCE_FROM_CHARACTER = 20
 local MAX_VIEWMODEL_OFFSET = 12

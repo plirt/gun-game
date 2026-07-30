@@ -1,4 +1,4 @@
-local weapon_math = {}
+local WeaponMath = {}
 
 local TAU = math.pi * 2
 
@@ -10,7 +10,7 @@ local function get_basis(direction)
 	return forward, right, corrected_up
 end
 
-function weapon_math.random_spread_direction(direction, spread_degrees, random_source)
+function WeaponMath.random_spread_direction(direction, spread_degrees, random_source)
 	if spread_degrees <= 0 then
 		return direction.Unit
 	end
@@ -22,7 +22,7 @@ function weapon_math.random_spread_direction(direction, spread_degrees, random_s
 	return (forward + right * math.cos(theta) * radius + up * math.sin(theta) * radius).Unit
 end
 
-function weapon_math.damage_for_hit(config, hit_part, distance)
+function WeaponMath.damage_for_hit(config, hit_part, distance)
 	local damage = config.damage
 	local name = string.lower(hit_part.Name)
 
@@ -42,7 +42,7 @@ function weapon_math.damage_for_hit(config, hit_part, distance)
 	return math.max(1, math.floor(damage + 0.5))
 end
 
-function weapon_math.find_humanoid(hit_instance)
+function WeaponMath.find_humanoid(hit_instance)
 	local current = hit_instance
 
 	while current and current ~= workspace do
@@ -55,6 +55,6 @@ function weapon_math.find_humanoid(hit_instance)
 	end
 	return nil
 end
-return weapon_math
+return WeaponMath
 
 

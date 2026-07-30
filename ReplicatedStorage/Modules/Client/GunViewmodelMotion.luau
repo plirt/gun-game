@@ -1,9 +1,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local movement_config = require(ReplicatedStorage.Modules.Shared.MovementConfig)
+local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
 
-local gun_viewmodel_motion = {}
+local GunViewmodelMotion = {}
 
 local local_player = Players.LocalPlayer
 
@@ -61,7 +61,7 @@ local function get_sprint_alpha(state, delta_time: number, aim_alpha: number, mo
 	return state.sprint_pose_alpha
 end
 
-function gun_viewmodel_motion.get_camera_motion(config, state, delta_time: number, aim_alpha: number): CFrame
+function GunViewmodelMotion.get_camera_motion(config, state, delta_time: number, aim_alpha: number): CFrame
 	if config.camera_bob_enabled == false then
 		return CFrame.identity
 	end
@@ -123,8 +123,8 @@ function gun_viewmodel_motion.get_camera_motion(config, state, delta_time: numbe
 	local roll = math.rad(math.sin(walk_phase) * state.camera_move_alpha * (config.camera_walk_roll or 0.28) * ads_motion_weight * sprint_amount * sprint_side_amount * crouch_amount_multiplier)
 	local crouch_shake_weight = state.camera_crouch_alpha
 		* (0.25 + math.clamp(state.camera_move_alpha, 0, 1) * 0.75)
-	local crouch_shake_angle = config.camera_crouch_shake_angle or movement_config.CROUCH_CAMERA_SHAKE_ANGLE
-	local crouch_impact_angle = config.camera_crouch_impact_angle or movement_config.CROUCH_CAMERA_IMPACT_ANGLE
+	local crouch_shake_angle = config.camera_crouch_shake_angle or MovementConfig.CROUCH_CAMERA_SHAKE_ANGLE
+	local crouch_impact_angle = config.camera_crouch_impact_angle or MovementConfig.CROUCH_CAMERA_IMPACT_ANGLE
 	local crouch_impact_wave = math.sin(time * 34) * camera_crouch_impulse
 	local crouch_shake = CFrame.new(
 		math.sin(time * 21) * 0.0025 * crouch_shake_weight,
@@ -139,7 +139,7 @@ function gun_viewmodel_motion.get_camera_motion(config, state, delta_time: numbe
 	return CFrame.new(x, y, 0) * CFrame.Angles(pitch, 0, roll) * crouch_shake
 end
 
-function gun_viewmodel_motion.get_procedural_motion(config, state, delta_time: number, aim_alpha: number): CFrame
+function GunViewmodelMotion.get_procedural_motion(config, state, delta_time: number, aim_alpha: number): CFrame
 	if config.procedural_enabled == false then
 		return CFrame.identity
 	end
@@ -248,15 +248,15 @@ function gun_viewmodel_motion.get_procedural_motion(config, state, delta_time: n
 	local viewmodel_crouch_alpha = state.viewmodel_crouch_alpha
 	local crouch_pose = CFrame.new(
 		0,
-		-(config.viewmodel_crouch_drop or movement_config.CROUCH_VIEWMODEL_DROP) * viewmodel_crouch_alpha,
+		-(config.viewmodel_crouch_drop or MovementConfig.CROUCH_VIEWMODEL_DROP) * viewmodel_crouch_alpha,
 		(config.viewmodel_crouch_pullback or 0.035) * viewmodel_crouch_alpha
 	) * CFrame.Angles(math.rad((config.viewmodel_crouch_pitch or -1.5) * viewmodel_crouch_alpha), 0, 0)
 	local crouch_shake_weight = viewmodel_crouch_alpha
 		* (0.25 + math.clamp(state.procedural_move_alpha, 0, 1) * 0.75)
 	local crouch_shake_amount = config.viewmodel_crouch_shake_amount
-		or movement_config.CROUCH_VIEWMODEL_SHAKE_AMOUNT
+		or MovementConfig.CROUCH_VIEWMODEL_SHAKE_AMOUNT
 	local crouch_impact_amount = config.viewmodel_crouch_impact_amount
-		or movement_config.CROUCH_VIEWMODEL_IMPACT_AMOUNT
+		or MovementConfig.CROUCH_VIEWMODEL_IMPACT_AMOUNT
 	local crouch_impact_wave = math.sin(time * 37) * viewmodel_crouch_impulse
 	local crouch_shake = CFrame.new(
 		math.sin(time * 23) * crouch_shake_amount * crouch_shake_weight,
@@ -275,7 +275,7 @@ function gun_viewmodel_motion.get_procedural_motion(config, state, delta_time: n
 		* CFrame.identity:Lerp(sprint_pose * sprint_bob, sprint_alpha)
 end
 
-function gun_viewmodel_motion.get_ads_locked_motion(config, state, camera_delta: Vector2, aim_alpha: number): CFrame
+function GunViewmodelMotion.get_ads_locked_motion(config, state, camera_delta: Vector2, aim_alpha: number): CFrame
 	if config.procedural_enabled == false or aim_alpha <= 0 then
 		return CFrame.identity
 	end
@@ -299,4 +299,4 @@ function gun_viewmodel_motion.get_ads_locked_motion(config, state, camera_delta:
 	)
 end
 
-return gun_viewmodel_motion
+return GunViewmodelMotion

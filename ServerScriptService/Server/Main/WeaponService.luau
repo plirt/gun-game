@@ -1,22 +1,22 @@
 local WeaponService = {}
 
-local weapon_damage_resolver = require(script.Parent.WeaponDamageResolver)
-local weapon_fire_validator = require(script.Parent.WeaponFireValidator)
+local WeaponDamageResolver = require(script.Parent.WeaponDamageResolver)
+local WeaponFireValidator = require(script.Parent.WeaponFireValidator)
 local WeaponHitScanService = require(script.Parent.WeaponHitScanService)
 local WeaponReloadService = require(script.Parent.WeaponReloadService)
-local weapon_runtime_store = require(script.Parent.WeaponRuntimeStore)
+local WeaponRuntimeStore = require(script.Parent.WeaponRuntimeStore)
 local CombatReplicationService = require(script.Parent.Combat.CombatReplicationService)
 local HitscanDriver = require(script.Parent.Combat.Drivers.HitscanDriver)
-local constants = require(script.Parent.ServerConstants)
+local ServerConstants = require(script.Parent.ServerConstants)
 local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
 
 local fire_remote_limiter = RemoteRateLimiter.new(
-	constants.WEAPON_FIRE_REMOTE_RATE,
-	constants.WEAPON_FIRE_REMOTE_BURST
+	ServerConstants.WEAPON_FIRE_REMOTE_RATE,
+	ServerConstants.WEAPON_FIRE_REMOTE_BURST
 )
 local reload_remote_limiter = RemoteRateLimiter.new(
-	constants.WEAPON_RELOAD_REMOTE_RATE,
-	constants.WEAPON_RELOAD_REMOTE_BURST
+	ServerConstants.WEAPON_RELOAD_REMOTE_RATE,
+	ServerConstants.WEAPON_RELOAD_REMOTE_BURST
 )
 local sync_sequences = setmetatable({}, { __mode = "k" })
 local weapon_state_delivery = setmetatable({}, { __mode = "k" })
@@ -52,7 +52,7 @@ local function get_weapon_state_delivery(player)
 end
 
 local function send_weapon_state(ctx, player, gun_name, accepted, code)
-	local snapshot = weapon_runtime_store.get_snapshot(player, gun_name)
+	local snapshot = WeaponRuntimeStore.get_snapshot(player, gun_name)
 	if not snapshot or not ctx.weapon_state_remote then
 		return
 	end
@@ -115,12 +115,12 @@ local function report_confirmed_hits(ctx, player, applications)
 end
 
 local function on_fire(ctx, player, gun_name, origin, base_direction, fire_time)
-	local validation = weapon_fire_validator.validate(player, gun_name, origin, base_direction, fire_time)
+	local validation = WeaponFireValidator.validate(player, gun_name, origin, base_direction, fire_time)
 	if not validation.ok then
 		queue_weapon_state(ctx, player, gun_name, false, validation.code)
 		return
 	end
-	weapon_runtime_store.consume_fire(validation.weapon_state, os.clock(), validation.spread_heat)
+	WeaponRuntimeStore.consume_fire(validation.weapon_state, os.clock(), validation.spread_heat)
 	queue_weapon_state(ctx, player, validation.gun_name, true, nil)
 	local result = ctx.runtime:get("CombatPipeline"):activate(player, "Hitscan", {
 		item_id = validation.gun_name,
@@ -153,7 +153,7 @@ function WeaponService.setup(ctx)
 		npc_hit_data = ctx.npc_hit_data,
 		hit_scan_dependencies = hit_scan_dependencies,
 		hit_scan_service = WeaponHitScanService,
-		damage_resolver = weapon_damage_resolver,
+		damage_resolver = WeaponDamageResolver,
 	}))
 	combat_replication = CombatReplicationService.new(event_stream, {
 		Players = ctx.Players,

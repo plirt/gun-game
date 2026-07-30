@@ -1,8 +1,8 @@
 local Teams = game:GetService("Teams")
 
-local npc_values = require(script.Parent.Npc.NpcValues)
+local NpcValues = require(script.Parent.Npc.NpcValues)
 
-local match_teams = {}
+local MatchTeams = {}
 
 local function get_team_instance(team_info)
 	local team = Teams:FindFirstChild(team_info.name)
@@ -26,7 +26,7 @@ local function clear_round_teams(players: Players, state)
 	if npcs then
 		for _, npc in npcs:GetChildren() do
 			if npc:IsA("Model") then
-				npc_values.clear(npc, "team_id")
+				NpcValues.clear(npc, "team_id")
 			end
 		end
 	end
@@ -75,7 +75,7 @@ local function find_mode(mode_rotation, mode_id)
 	return nil
 end
 
-function match_teams.assign_round_teams(players: Players, state, mode, match_mode_registry)
+function MatchTeams.assign_round_teams(players: Players, state, mode, match_mode_registry)
 	clear_round_teams(players, state)
 	build_team_scores(state, mode)
 	local mode_module = match_mode_registry.get_module(mode.id)
@@ -96,16 +96,16 @@ function match_teams.assign_round_teams(players: Players, state, mode, match_mod
 	end
 end
 
-function match_teams.assign_npc_to_round(state, mode_rotation, npc: Model)
+function MatchTeams.assign_npc_to_round(state, mode_rotation, npc: Model)
 	local match = state.current_match
 	if state.phase ~= "round" or not match then
-		npc_values.clear(npc, "team_id")
+		NpcValues.clear(npc, "team_id")
 		return
 	end
 	local mode = find_mode(mode_rotation, match.id)
 	if not mode or not mode.teams then
 		state.team_assignments[npc] = nil
-		npc_values.clear(npc, "team_id")
+		NpcValues.clear(npc, "team_id")
 		return
 	end
 	local team_id = get_smallest_team_id(state, mode)
@@ -113,10 +113,10 @@ function match_teams.assign_npc_to_round(state, mode_rotation, npc: Model)
 		return
 	end
 	state.team_assignments[npc] = team_id
-	npc_values.write_string(npc, "team_id", team_id)
+	NpcValues.write_string(npc, "team_id", team_id)
 end
 
-function match_teams.assign_joining_player(state, mode_rotation, player: Player)
+function MatchTeams.assign_joining_player(state, mode_rotation, player: Player)
 	local match = state.current_match
 	if state.phase ~= "round" or not match then
 		player.Neutral = true
@@ -143,4 +143,4 @@ function match_teams.assign_joining_player(state, mode_rotation, player: Player)
 	player.Neutral = false
 end
 
-return match_teams
+return MatchTeams

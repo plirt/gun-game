@@ -2,7 +2,7 @@ local NpcFillService = {}
 
 local NpcAgentService = require(script.Parent.Npc.NpcAgentService)
 local NpcRagdollService = require(script.Parent.Npc.NpcRagdollService)
-local npc_spawn_controller = require(script.Parent.Npc.NpcSpawnController)
+local NpcSpawnController = require(script.Parent.Npc.NpcSpawnController)
 local NpcThreatService = require(script.Parent.Npc.NpcThreatService)
 
 local DEFAULT_MAP_ID = "Default"
@@ -37,8 +37,8 @@ function NpcFillService.refresh_round(ctx, max_spawn_count)
 	end
 	local npcs_folder = get_npcs_folder()
 	local desired_count = get_desired_npc_count(ctx)
-	npc_spawn_controller.trim(npcs_folder, desired_count)
-	npc_spawn_controller.ensure(ctx, npcs_folder, desired_count, max_spawn_count)
+	NpcSpawnController.trim(npcs_folder, desired_count)
+	NpcSpawnController.ensure(ctx, npcs_folder, desired_count, max_spawn_count)
 end
 
 function NpcFillService.start_round(ctx, map_id)
@@ -47,8 +47,8 @@ function NpcFillService.start_round(ctx, map_id)
 	ctx.active_map_id = resolved_map_id
 	round_active = true
 	pending_respawns = 0
-	npc_spawn_controller.clear(npcs_folder)
-	local active_map_id = npc_spawn_controller.start(ctx, npcs_folder, resolved_map_id, get_desired_npc_count(ctx))
+	NpcSpawnController.clear(npcs_folder)
+	local active_map_id = NpcSpawnController.start(ctx, npcs_folder, resolved_map_id, get_desired_npc_count(ctx))
 	return active_map_id
 end
 
@@ -73,7 +73,7 @@ local function start_respawn_worker(ctx)
 end
 
 function NpcFillService.queue_respawn(ctx, npc)
-	if not npc_spawn_controller.is_generated(npc) then
+	if not NpcSpawnController.is_generated(npc) then
 		return
 	end
 	task.delay(NPC_RESPAWN_SECONDS, function()
@@ -92,7 +92,7 @@ function NpcFillService.end_round(ctx)
 	round_active = false
 	pending_respawns = 0
 	local npcs_folder = get_npcs_folder()
-	npc_spawn_controller.clear(npcs_folder)
+	NpcSpawnController.clear(npcs_folder)
 end
 
 function NpcFillService.setup(ctx)

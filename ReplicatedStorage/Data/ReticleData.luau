@@ -1,4 +1,4 @@
-local reticle_data = {
+local ReticleData = {
 	["Holographic_A"] = {
 		zoom = 1.5,
 	},
@@ -6,5 +6,5 @@ local reticle_data = {
 		zoom = 3,
 	}
 }
-return reticle_data
+return ReticleData
 

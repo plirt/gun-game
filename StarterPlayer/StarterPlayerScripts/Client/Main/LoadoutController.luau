@@ -1,15 +1,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local loadout_slots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
-local gun_fire_controller = require(ReplicatedStorage.Modules.Client.GunFireController)
-local loadout_death_flow = require(script.Parent.LoadoutDeathFlow)
-local loadout_menu_controller = require(script.Parent.LoadoutMenuController)
+local LoadoutSlots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
+local GunFireController = require(ReplicatedStorage.Modules.Client.GunFireController)
+local LoadoutDeathFlow = require(script.Parent.LoadoutDeathFlow)
+local LoadoutMenuController = require(script.Parent.LoadoutMenuController)
 
-local loadout_controller = {}
+local LoadoutController = {}
 
-function loadout_controller.setup(ctx)
-	local death_flow = loadout_death_flow.setup(ctx)
-	loadout_menu_controller.setup(ctx)
+function LoadoutController.setup(ctx)
+	local death_flow = LoadoutDeathFlow.setup(ctx)
+	LoadoutMenuController.setup(ctx)
 
 	local function report_weapon_equipped(gun_id, equipped)
 		ctx.remotes.WeaponEquip:FireServer(gun_id or "", equipped == true)
@@ -121,7 +121,7 @@ function loadout_controller.setup(ctx)
 		if not ctx.shop_state then
 			return false
 		end
-		local slot_info = loadout_slots.get(slot)
+		local slot_info = LoadoutSlots.get(slot)
 		if not slot_info then
 			return false
 		end
@@ -358,10 +358,10 @@ function loadout_controller.setup(ctx)
 		end
 		ctx.fire_loop_running = true
 		while ctx.firing and ctx.equipped and ctx.active_gun and not ctx.ragdolled do
-			gun_fire_controller.fire(ctx.active_gun)
+			GunFireController.fire(ctx.active_gun)
 			task.wait()
 		end
 		ctx.fire_loop_running = false
 	end
 end
-return loadout_controller
+return LoadoutController

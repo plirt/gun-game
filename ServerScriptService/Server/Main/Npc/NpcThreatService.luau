@@ -1,18 +1,18 @@
 local NpcThreatService = {}
 
-local constants = require(script.Parent.Parent.ServerConstants)
+local ServerConstants = require(script.Parent.Parent.ServerConstants)
 local PlayerCharacterWeaponService = require(script.Parent.Parent.PlayerCharacterWeaponService)
-local player_state = require(script.Parent.Parent.PlayerState)
-local npc_line_of_sight = require(script.Parent.NpcLineOfSight)
-local npc_spawn_controller = require(script.Parent.NpcSpawnController)
-local npc_values = require(script.Parent.NpcValues)
+local PlayerState = require(script.Parent.Parent.PlayerState)
+local NpcLineOfSight = require(script.Parent.NpcLineOfSight)
+local NpcSpawnController = require(script.Parent.NpcSpawnController)
+local NpcValues = require(script.Parent.NpcValues)
 
 local AIM_RANGE = 180
 local AIM_STALE_TIME = 0.7
 local DEFAULT_FAKE_FRIGHT_MIN = 1.25
 local DEFAULT_FAKE_FRIGHT_MAX = 3.5
 local COMMAND_RANGE = 180
-local NPC_COMMAND_INTERVAL = constants.NPC_COMMAND_INTERVAL
+local NPC_COMMAND_INTERVAL = ServerConstants.NPC_COMMAND_INTERVAL
 
 local COMPLIANCE_LOCKED_STATES = {
 	hands_up = true,
@@ -73,7 +73,7 @@ function NpcThreatService.is_stunned(npc: Model): boolean
 	if state_name == "stunned" or state_name == "ragdolled" then
 		return true
 	end
-	if npc_values.read_bool(npc, "stunned", false) then
+	if NpcValues.read_bool(npc, "stunned", false) then
 		return true
 	end
 	local humanoid = npc:FindFirstChildWhichIsA("Humanoid")
@@ -110,7 +110,7 @@ function NpcThreatService.set_state(npc: Model, state_name: string, player: Play
 end
 
 local function is_terrorist(npc)
-	local npc_type = string.lower(npc_values.read_string(npc, "npc_type", ""))
+	local npc_type = string.lower(NpcValues.read_string(npc, "npc_type", ""))
 
 	return npc_type == "terrorist" or npc_type == "default"
 end
@@ -122,8 +122,8 @@ local function schedule_fake_fright_turn(npc)
 
 	local version = state.version
 
-	local min_delay = npc_values.read_number(npc, "fake_fright_min_time", DEFAULT_FAKE_FRIGHT_MIN)
-	local max_delay = npc_values.read_number(npc, "fake_fright_max_time", DEFAULT_FAKE_FRIGHT_MAX)
+	local min_delay = NpcValues.read_number(npc, "fake_fright_min_time", DEFAULT_FAKE_FRIGHT_MIN)
+	local max_delay = NpcValues.read_number(npc, "fake_fright_max_time", DEFAULT_FAKE_FRIGHT_MAX)
 
 	if max_delay < min_delay then
 		max_delay = min_delay
@@ -185,16 +185,16 @@ local function validate_weapon_command(ctx, player, gun_name, origin, direction)
 		return nil, nil, nil
 	end
 
-	local state = player_state.ensure_player_state(player)
+	local state = PlayerState.ensure_player_state(player)
 
-	if not state.inventory[gun_name] or not player_state.is_in_loadout(state, gun_name) then
+	if not state.inventory[gun_name] or not PlayerState.is_in_loadout(state, gun_name) then
 		return nil, nil, nil
 	end
 	if not PlayerCharacterWeaponService.is_equipped(player, gun_name) then
 		return nil, nil, nil
 	end
 
-	if direction.Magnitude < constants.VALID_DIRECTION_MIN_MAGNITUDE or direction.Magnitude > constants.VALID_DIRECTION_MAX_MAGNITUDE then
+	if direction.Magnitude < ServerConstants.VALID_DIRECTION_MIN_MAGNITUDE or direction.Magnitude > ServerConstants.VALID_DIRECTION_MAX_MAGNITUDE then
 		return nil, nil, nil
 	end
 
@@ -204,7 +204,7 @@ local function validate_weapon_command(ctx, player, gun_name, origin, direction)
 		return nil, nil, nil
 	end
 
-	if (origin - origin_part.Position).Magnitude > constants.MAX_REMOTE_ORIGIN_DISTANCE then
+	if (origin - origin_part.Position).Magnitude > ServerConstants.MAX_REMOTE_ORIGIN_DISTANCE then
 		origin = origin_part.Position
 	end
 	return character, origin, direction.Unit
@@ -213,7 +213,7 @@ end
 local function can_update_aim(player)
 	local now = os.clock()
 	local last_update = last_aim_updates[player] or 0
-	if now - last_update < constants.WEAPON_AIM_UPDATE_INTERVAL then
+	if now - last_update < ServerConstants.WEAPON_AIM_UPDATE_INTERVAL then
 		return false
 	end
 	last_aim_updates[player] = now
@@ -221,7 +221,7 @@ local function can_update_aim(player)
 end
 
 local function raycast_npc(ctx, character, origin, direction, range)
-	return npc_line_of_sight.first_npc_in_direction(ctx, origin, direction, range, { character })
+	return NpcLineOfSight.first_npc_in_direction(ctx, origin, direction, range, { character })
 end
 
 local function on_weapon_aim(ctx, player, gun_name, aiming, origin, direction)

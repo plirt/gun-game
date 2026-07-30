@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local object_pool = require(ReplicatedStorage.Modules.Shared.ObjectPool)
+local ObjectPool = require(ReplicatedStorage.Modules.Shared.ObjectPool)
 
 local vfx_folder = ReplicatedStorage:FindFirstChild("VFX")
 local client_effects_folder = workspace:WaitForChild("ClientEffects")
@@ -8,48 +8,48 @@ local tracer_folder = client_effects_folder:WaitForChild("ProjectileTracers")
 local impact_folder = client_effects_folder:WaitForChild("ProjectileImpacts")
 local muzzle_flash_folder = client_effects_folder:WaitForChild("MuzzleFlashes")
 
-local projectile_visualizer = {}
+local Visualizer = {}
 
-projectile_visualizer.PROJECTILE_COLOR = Color3.fromRGB(247, 213, 130)
-projectile_visualizer.HIT_COLOR = Color3.fromRGB(255, 92, 64)
-projectile_visualizer.MARKER_SIZE = Vector3.new(0.18, 0.18, 0.18)
-projectile_visualizer.TRACER_THICKNESS = 0.055
-projectile_visualizer.TRACER_LIFETIME = 0.045
-projectile_visualizer.MARKER_LIFETIME = 0.18
-projectile_visualizer.MUZZLE_FLASH_TIME = 0.1
-projectile_visualizer.MUZZLE_FLASH_PARTICLE_LIFETIME = 0.5
-projectile_visualizer.MUZZLE_FLASH_CLEANUP_PADDING = 0.04
+Visualizer.PROJECTILE_COLOR = Color3.fromRGB(247, 213, 130)
+Visualizer.HIT_COLOR = Color3.fromRGB(255, 92, 64)
+Visualizer.MARKER_SIZE = Vector3.new(0.18, 0.18, 0.18)
+Visualizer.TRACER_THICKNESS = 0.055
+Visualizer.TRACER_LIFETIME = 0.045
+Visualizer.MARKER_LIFETIME = 0.18
+Visualizer.MUZZLE_FLASH_TIME = 0.1
+Visualizer.MUZZLE_FLASH_PARTICLE_LIFETIME = 0.5
+Visualizer.MUZZLE_FLASH_CLEANUP_PADDING = 0.04
 
 local marker_template = Instance.new("Part")
 marker_template.Name = "ImpactMarker"
-marker_template.Size = projectile_visualizer.MARKER_SIZE
+marker_template.Size = Visualizer.MARKER_SIZE
 marker_template.Anchored = true
 marker_template.CanCollide = false
 marker_template.CanTouch = false
 marker_template.CanQuery = false
 marker_template.Material = Enum.Material.Neon
-marker_template.Color = projectile_visualizer.HIT_COLOR
+marker_template.Color = Visualizer.HIT_COLOR
 marker_template.Transparency = 1
 
 local tracer_template = Instance.new("Part")
 tracer_template.Name = "BulletTracer"
-tracer_template.Size = Vector3.new(projectile_visualizer.TRACER_THICKNESS, projectile_visualizer.TRACER_THICKNESS, 1)
+tracer_template.Size = Vector3.new(Visualizer.TRACER_THICKNESS, Visualizer.TRACER_THICKNESS, 1)
 tracer_template.Anchored = true
 tracer_template.CanCollide = false
 tracer_template.CanTouch = false
 tracer_template.CanQuery = false
 tracer_template.Material = Enum.Material.Neon
-tracer_template.Color = projectile_visualizer.PROJECTILE_COLOR
+tracer_template.Color = Visualizer.PROJECTILE_COLOR
 tracer_template.Transparency = 1
 
-local marker_pool = object_pool.create({
+local marker_pool = ObjectPool.create({
 	title = "ProjectileMarkers",
 	count = 120,
 	template = marker_template,
 	parent = impact_folder,
 })
 
-local tracer_pool = object_pool.create({
+local tracer_pool = ObjectPool.create({
 	title = "ProjectileTracers",
 	count = 240,
 	template = tracer_template,
@@ -58,12 +58,12 @@ local tracer_pool = object_pool.create({
 
 local function release_later(pool, object, lifetime)
 	task.delay(lifetime, function()
-		object_pool.release(pool, object)
+		ObjectPool.release(pool, object)
 	end)
 end
 
-function projectile_visualizer:show_impact(position, normal, config)
-	local marker = object_pool.acquire(marker_pool)
+function Visualizer:show_impact(position, normal, config)
+	local marker = ObjectPool.acquire(marker_pool)
 	if not marker then
 		return
 	end
@@ -76,14 +76,14 @@ function projectile_visualizer:show_impact(position, normal, config)
 	release_later(marker_pool, marker, (config and config.impact_lifetime) or self.MARKER_LIFETIME)
 end
 
-function projectile_visualizer:show_tracer(start_position, end_position, config)
+function Visualizer:show_tracer(start_position, end_position, config)
 	local delta = end_position - start_position
 	local distance = delta.Magnitude
 	if distance <= 0 then
 		return
 	end
 
-	local tracer = object_pool.acquire(tracer_pool)
+	local tracer = ObjectPool.acquire(tracer_pool)
 	if not tracer then
 		return
 	end
@@ -116,11 +116,11 @@ local function get_muzzle_flash_template(config)
 end
 
 local function get_muzzle_flash_time(config)
-	return (config and config.muzzle_flash_time) or projectile_visualizer.MUZZLE_FLASH_TIME
+	return (config and config.muzzle_flash_time) or Visualizer.MUZZLE_FLASH_TIME
 end
 
 local function get_muzzle_particle_lifetime(config)
-	return (config and config.muzzle_flash_particle_lifetime) or projectile_visualizer.MUZZLE_FLASH_PARTICLE_LIFETIME
+	return (config and config.muzzle_flash_particle_lifetime) or Visualizer.MUZZLE_FLASH_PARTICLE_LIFETIME
 end
 
 local function clamp_emitter_lifetime(emitter, max_lifetime)
@@ -200,7 +200,7 @@ local function get_muzzle_flash_pool(template)
 	local flash_attachment = template:Clone()
 	flash_attachment.CFrame = CFrame.identity
 	flash_attachment.Parent = holder_template
-	pool = object_pool.create({
+	pool = ObjectPool.create({
 		title = "MuzzleFlash",
 		count = 24,
 		template = holder_template,
@@ -214,14 +214,14 @@ local function get_muzzle_flash_pool(template)
 	return pool
 end
 
-function projectile_visualizer:show_muzzle_flash(attachment, config, world_cframe)
+function Visualizer:show_muzzle_flash(attachment, config, world_cframe)
 	local muzzle_cframe = world_cframe or (attachment and attachment.WorldCFrame)
 	if not muzzle_cframe then
 		return
 	end
 	local template = get_muzzle_flash_template(config)
 	local pool = get_muzzle_flash_pool(template)
-	local holder = object_pool.acquire(pool, muzzle_flash_folder)
+	local holder = ObjectPool.acquire(pool, muzzle_flash_folder)
 	if not holder then
 		return
 	end
@@ -229,7 +229,7 @@ function projectile_visualizer:show_muzzle_flash(attachment, config, world_cfram
 	local cleanup_time = get_muzzle_flash_time(config)
 	for _, descendant in holder:GetDescendants() do
 		if descendant:IsA("ParticleEmitter") then
-			cleanup_time = math.max(cleanup_time, emit_particle(descendant, config) + projectile_visualizer.MUZZLE_FLASH_CLEANUP_PADDING)
+			cleanup_time = math.max(cleanup_time, emit_particle(descendant, config) + Visualizer.MUZZLE_FLASH_CLEANUP_PADDING)
 		elseif descendant:IsA("Light") then
 			descendant.Enabled = true
 			task.delay(get_muzzle_flash_time(config), function()
@@ -241,4 +241,4 @@ function projectile_visualizer:show_muzzle_flash(attachment, config, world_cfram
 	end
 	release_later(pool, holder, cleanup_time)
 end
-return projectile_visualizer
+return Visualizer

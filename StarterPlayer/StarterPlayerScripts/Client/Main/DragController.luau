@@ -1,6 +1,6 @@
-local drag_controller = {}
+local DragController = {}
 
-function drag_controller.setup(ctx)
+function DragController.setup(ctx)
 	local drag_render_connection
 
 	local function get_drag_layer()
@@ -168,4 +168,4 @@ function drag_controller.setup(ctx)
 	end
 
 end
-return drag_controller
+return DragController

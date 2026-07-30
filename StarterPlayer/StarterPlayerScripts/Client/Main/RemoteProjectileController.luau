@@ -1,11 +1,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local projectile_handler = require(ReplicatedStorage.Modules.Client.ProjectileHandler)
-local visualizer = require(ReplicatedStorage.Modules.Client.ProjectileHandler:WaitForChild("Visualizer"))
-local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local ProjectileHandler = require(ReplicatedStorage.Modules.Client.ProjectileHandler)
+local Visualizer = require(ReplicatedStorage.Modules.Client.ProjectileHandler:WaitForChild("Visualizer"))
+local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 
-local remote_projectile_controller = {}
+local RemoteProjectileController = {}
 local config_cache = {}
 
 local MAX_NETWORK_BATCH_SIZE = 10
@@ -41,7 +41,7 @@ local function get_config(gun_name: string)
 	end
 
 	local ok, config = pcall(function()
-		return weapon_config.normalize(require(config_module))
+		return WeaponConfig.normalize(require(config_module))
 	end)
 
 	if not ok then
@@ -221,16 +221,16 @@ local function process_shot(ctx: Context, shot)
 		end
 		apply_near_miss_suppression(ctx, shooter, origin, direction, config)
 	end
-	visualizer:show_muzzle_flash(muzzle_attachment, config, muzzle_cframe or CFrame.new(origin))
+	Visualizer:show_muzzle_flash(muzzle_attachment, config, muzzle_cframe or CFrame.new(origin))
 	if play_sound ~= false then
 		play_shoot_sound(character_gun)
 	end
 	for _, direction in directions do
-		projectile_handler.fire(origin, direction.Unit, shooter, config)
+		ProjectileHandler.fire(origin, direction.Unit, shooter, config)
 	end
 end
 
-function remote_projectile_controller.setup(ctx: Context)
+function RemoteProjectileController.setup(ctx: Context)
 	local pending_shots = {}
 	local next_shot_index = 1
 	local processing_scheduled = false
@@ -293,4 +293,4 @@ function remote_projectile_controller.setup(ctx: Context)
 		enqueue_shot({ payload_or_shooter, gun_name, origin, direction_payload, play_sound })
 	end)
 end
-return remote_projectile_controller
+return RemoteProjectileController

@@ -1,26 +1,26 @@
-local player_save_queue = {}
+local PlayerSaveQueue = {}
 
 local queued_players: { [Player]: boolean } = {}
 local saving_players: { [Player]: boolean } = {}
 
-function player_save_queue.is_queued(player: Player): boolean
+function PlayerSaveQueue.is_queued(player: Player): boolean
 	return queued_players[player] == true
 end
 
-function player_save_queue.enqueue(player: Player)
+function PlayerSaveQueue.enqueue(player: Player)
 	queued_players[player] = true
 end
 
-function player_save_queue.clear(player: Player)
+function PlayerSaveQueue.clear(player: Player)
 	queued_players[player] = nil
 end
 
-function player_save_queue.remove(player: Player)
+function PlayerSaveQueue.remove(player: Player)
 	queued_players[player] = nil
 	saving_players[player] = nil
 end
 
-function player_save_queue.flush(save_callback: (Player) -> boolean)
+function PlayerSaveQueue.flush(save_callback: (Player) -> boolean)
 	for player in queued_players do
 		if not saving_players[player] then
 			saving_players[player] = true
@@ -33,4 +33,4 @@ function player_save_queue.flush(save_callback: (Player) -> boolean)
 	end
 end
 
-return player_save_queue
+return PlayerSaveQueue

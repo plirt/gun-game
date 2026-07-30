@@ -1,6 +1,6 @@
-local npc_animation_controller = {}
+local NpcAnimationController = {}
 
-local npc_values = require(script.Parent.NpcValues)
+local NpcValues = require(script.Parent.NpcValues)
 
 local COMPLIANCE_ANIMATIONS = {
 	hands_up = "HandsUp",
@@ -49,8 +49,8 @@ local function get_animation(ctx, state_name)
 	return nil
 end
 
-function npc_animation_controller.preload_agent(ctx, agent)
-	local animator = agent.animator or npc_values.get_or_create_animator(agent.humanoid)
+function NpcAnimationController.preload_agent(ctx, agent)
+	local animator = agent.animator or NpcValues.get_or_create_animator(agent.humanoid)
 
 	agent.animator = animator
 	agent.compliance_tracks = agent.compliance_tracks or {}
@@ -77,7 +77,7 @@ function npc_animation_controller.preload_agent(ctx, agent)
 	end
 end
 
-function npc_animation_controller.stop(agent)
+function NpcAnimationController.stop(agent)
 	if agent.compliance_track then
 		agent.compliance_track:Stop(0.15)
 		agent.compliance_track = nil
@@ -87,16 +87,16 @@ function npc_animation_controller.stop(agent)
 	set_external_idle_weight(agent, 1)
 end
 
-function npc_animation_controller.update(ctx, agent, state_name)
+function NpcAnimationController.update(ctx, agent, state_name)
 	if not COMPLIANCE_ANIMATIONS[state_name] then
-		npc_animation_controller.stop(agent)
+		NpcAnimationController.stop(agent)
 		return
 	end
 
 	agent.compliance_tracks = agent.compliance_tracks or {}
 
 	if not agent.compliance_tracks[state_name] then
-		npc_animation_controller.preload_agent(ctx, agent)
+		NpcAnimationController.preload_agent(ctx, agent)
 	end
 
 	if agent.compliance_animation_state == state_name and agent.compliance_track then
@@ -104,7 +104,7 @@ function npc_animation_controller.update(ctx, agent, state_name)
 		return
 	end
 
-	npc_animation_controller.stop(agent)
+	NpcAnimationController.stop(agent)
 
 	local track = agent.compliance_tracks[state_name]
 
@@ -119,8 +119,8 @@ function npc_animation_controller.update(ctx, agent, state_name)
 	agent.compliance_animation_state = state_name
 end
 
-function npc_animation_controller.destroy_agent(agent)
-	npc_animation_controller.stop(agent)
+function NpcAnimationController.destroy_agent(agent)
+	NpcAnimationController.stop(agent)
 
 	if agent.compliance_tracks then
 		for _, track in agent.compliance_tracks do
@@ -130,6 +130,6 @@ function npc_animation_controller.destroy_agent(agent)
 		agent.compliance_tracks = nil
 	end
 end
-return npc_animation_controller
+return NpcAnimationController
 
 

@@ -1,7 +1,7 @@
-local ui_elements = require(script.Parent.UiElements)
-local h = ui_elements.h
+local UiElements = require(script.Parent.UiElements)
+local h = UiElements.h
 
-local ui_previews = {}
+local UiPreviews = {}
 
 local function anchor_preview_model(model)
 	for _, descendant in model:GetDescendants() do
@@ -14,7 +14,7 @@ local function anchor_preview_model(model)
 	end
 end
 
-function ui_previews.gun_preview(ctx, gun_id, preview_attachments, options)
+function UiPreviews.gun_preview(ctx, gun_id, preview_attachments, options)
 	options = options or {}
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "GunPreview"
@@ -76,4 +76,4 @@ function ui_previews.gun_preview(ctx, gun_id, preview_attachments, options)
 	return viewport
 end
 
-return ui_previews
+return UiPreviews

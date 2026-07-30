@@ -1,6 +1,6 @@
 local RunService = game:GetService("RunService")
 
-local constants = require(script.Parent.ServerConstants)
+local ServerConstants = require(script.Parent.ServerConstants)
 
 local LagCompensationService = {}
 
@@ -54,7 +54,7 @@ export type Snapshot = {
 
 local HISTORY_CAPACITY = math.max(
 	4,
-	math.ceil(constants.LAG_COMPENSATION_HISTORY_SECONDS / constants.LAG_COMPENSATION_SAMPLE_INTERVAL) + 3
+	math.ceil(ServerConstants.LAG_COMPENSATION_HISTORY_SECONDS / ServerConstants.LAG_COMPENSATION_SAMPLE_INTERVAL) + 3
 )
 local history: { HistorySlot } = table.create(HISTORY_CAPACITY)
 local history_count = 0
@@ -63,7 +63,7 @@ local tracked_humanoids: { [Humanoid]: TrackedCharacter } = {}
 local sampled_characters: { [Model]: boolean } = {}
 local candidate_characters: { Model } = {}
 local candidate_lookup: { [Model]: boolean } = {}
-local spatial_cell_size = constants.LAG_COMPENSATION_SPATIAL_CELL_SIZE
+local spatial_cell_size = ServerConstants.LAG_COMPENSATION_SPATIAL_CELL_SIZE
 local accumulator = 0
 
 local function refresh_tracked_parts(tracked: TrackedCharacter)
@@ -320,10 +320,10 @@ local function clamp_target_time(target_time)
 	if type(target_time) ~= "number" then
 		return now
 	end
-	if target_time > now + constants.LAG_COMPENSATION_FUTURE_GRACE then
+	if target_time > now + ServerConstants.LAG_COMPENSATION_FUTURE_GRACE then
 		return now
 	end
-	return math.clamp(target_time, now - constants.LAG_COMPENSATION_HISTORY_SECONDS, now)
+	return math.clamp(target_time, now - ServerConstants.LAG_COMPENSATION_HISTORY_SECONDS, now)
 end
 
 local function get_history_slot(logical_index: number): HistorySlot
@@ -601,7 +601,7 @@ local function find_segment_hit(
 	local before = snapshot.before
 	local after = snapshot.after
 	local direction = segment.Unit
-	local padding = math.max(hitbox_padding or constants.LAG_COMPENSATION_HITBOX_PADDING, 0)
+	local padding = math.max(hitbox_padding or ServerConstants.LAG_COMPENSATION_HITBOX_PADDING, 0)
 	local best_distance = math.huge
 	local best_part = nil
 
@@ -665,8 +665,8 @@ function LagCompensationService.get_shooter_view_delay(player): number
 	if ok and type(result) == "number" then
 		ping = result
 	end
-	local view_delay = ping + constants.LAG_COMPENSATION_VIEW_INTERPOLATION_SECONDS
-	return math.clamp(view_delay, 0, constants.LAG_COMPENSATION_MAX_VIEW_DELAY_SECONDS)
+	local view_delay = ping + ServerConstants.LAG_COMPENSATION_VIEW_INTERPOLATION_SECONDS
+	return math.clamp(view_delay, 0, ServerConstants.LAG_COMPENSATION_MAX_VIEW_DELAY_SECONDS)
 end
 
 function LagCompensationService.get_projectile_snapshot(fire_time, projectile_elapsed, view_delay)
@@ -675,10 +675,10 @@ function LagCompensationService.get_projectile_snapshot(fire_time, projectile_el
 	end
 	local target_time = fire_time + math.max(projectile_elapsed or 0, 0) - math.max(view_delay or 0, 0)
 	local now = workspace:GetServerTimeNow()
-	if target_time > now + constants.LAG_COMPENSATION_FUTURE_GRACE then
+	if target_time > now + ServerConstants.LAG_COMPENSATION_FUTURE_GRACE then
 		return nil
 	end
-	if target_time < now - constants.LAG_COMPENSATION_HISTORY_SECONDS then
+	if target_time < now - ServerConstants.LAG_COMPENSATION_HISTORY_SECONDS then
 		return nil
 	end
 	local snapshot = LagCompensationService.get_snapshot(target_time)
@@ -714,10 +714,10 @@ function LagCompensationService.setup(ctx)
 	end)
 	RunService.Heartbeat:Connect(function(delta_time)
 		accumulator += delta_time
-		if accumulator < constants.LAG_COMPENSATION_SAMPLE_INTERVAL then
+		if accumulator < ServerConstants.LAG_COMPENSATION_SAMPLE_INTERVAL then
 			return
 		end
-		accumulator %= constants.LAG_COMPENSATION_SAMPLE_INTERVAL
+		accumulator %= ServerConstants.LAG_COMPENSATION_SAMPLE_INTERVAL
 		take_sample(players)
 	end)
 	take_sample(players)

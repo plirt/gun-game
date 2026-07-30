@@ -1,19 +1,19 @@
-local npc_spawn_controller = {}
+local NpcSpawnController = {}
 
-local map_profiles = require(script.Parent.NpcMapProfiles)
-local npc_values = require(script.Parent.NpcValues)
+local NpcMapProfiles = require(script.Parent.NpcMapProfiles)
+local NpcValues = require(script.Parent.NpcValues)
 
 local DEFAULT_MAP_ID = "Default"
 local spawn_random = Random.new()
 
 local function resolve_map_profile(map_id)
-	local profile = map_profiles[map_id]
+	local profile = NpcMapProfiles[map_id]
 
 	if profile then
 		return map_id, profile
 	end
 
-	return DEFAULT_MAP_ID, map_profiles[DEFAULT_MAP_ID]
+	return DEFAULT_MAP_ID, NpcMapProfiles[DEFAULT_MAP_ID]
 end
 
 local function refresh_humanoid(npc)
@@ -123,21 +123,21 @@ local function clone_template(template, map_id, definition, spawn_cframe)
 
 	npc.Name = "AI_" .. map_id .. "_" .. definition.id
 
-	npc_values.write_bool(npc, "managed_npc", true)
-	npc_values.write_string(npc, "npc_id", definition.id)
-	npc_values.write_string(npc, "npc_type", definition.npc_type or "Default")
-	npc_values.write_string(npc, "map_id", map_id)
+	NpcValues.write_bool(npc, "managed_npc", true)
+	NpcValues.write_string(npc, "npc_id", definition.id)
+	NpcValues.write_string(npc, "npc_type", definition.npc_type or "Default")
+	NpcValues.write_string(npc, "map_id", map_id)
 
 	if definition.gun_id then
-		npc_values.write_string(npc, "gun_id", definition.gun_id)
+		NpcValues.write_string(npc, "gun_id", definition.gun_id)
 	end
 
 	if definition.fake_fright_min_time then
-		npc_values.write_number(npc, "fake_fright_min_time", definition.fake_fright_min_time)
+		NpcValues.write_number(npc, "fake_fright_min_time", definition.fake_fright_min_time)
 	end
 
 	if definition.fake_fright_max_time then
-		npc_values.write_number(npc, "fake_fright_max_time", definition.fake_fright_max_time)
+		NpcValues.write_number(npc, "fake_fright_max_time", definition.fake_fright_max_time)
 	end
 
 	npc:PivotTo(spawn_cframe)
@@ -146,20 +146,20 @@ local function clone_template(template, map_id, definition, spawn_cframe)
 	return npc
 end
 
-function npc_spawn_controller.clear(npcs_folder, map_id)
+function NpcSpawnController.clear(npcs_folder, map_id)
 	for _, npc in npcs_folder:GetChildren() do
-		if npc:IsA("Model") and npc_spawn_controller.is_generated(npc) then
-			local npc_map_id = npc_values.read_string(npc, "map_id", "")
+		if npc:IsA("Model") and NpcSpawnController.is_generated(npc) then
+			local npc_map_id = NpcValues.read_string(npc, "map_id", "")
 
 			if not map_id or npc_map_id == map_id then
-				npc_values.clear_metadata(npc)
+				NpcValues.clear_metadata(npc)
 				npc:Destroy()
 			end
 		end
 	end
 end
 
-function npc_spawn_controller.ensure(ctx, npcs_folder, max_agents, max_spawn_count)
+function NpcSpawnController.ensure(ctx, npcs_folder, max_agents, max_spawn_count)
 	local map_id, profile = resolve_map_profile(ctx.active_map_id or DEFAULT_MAP_ID)
 
 	if not profile then
@@ -179,11 +179,11 @@ function npc_spawn_controller.ensure(ctx, npcs_folder, max_agents, max_spawn_cou
 	local existing_ids = {}
 	local existing_count = 0
 	for _, npc in npcs_folder:GetChildren() do
-		if npc:IsA("Model") and npc_spawn_controller.is_generated(npc) then
+		if npc:IsA("Model") and NpcSpawnController.is_generated(npc) then
 			local humanoid = npc:FindFirstChildWhichIsA("Humanoid")
 			if humanoid and humanoid.Health > 0 then
 				existing_count += 1
-				existing_ids[npc_values.read_string(npc, "npc_id", npc.Name)] = true
+				existing_ids[NpcValues.read_string(npc, "npc_id", npc.Name)] = true
 			end
 		end
 	end
@@ -212,10 +212,10 @@ function npc_spawn_controller.ensure(ctx, npcs_folder, max_agents, max_spawn_cou
 	return map_id
 end
 
-function npc_spawn_controller.trim(npcs_folder, max_agents)
+function NpcSpawnController.trim(npcs_folder, max_agents)
 	local generated = {}
 	for _, npc in npcs_folder:GetChildren() do
-		if npc:IsA("Model") and npc_spawn_controller.is_generated(npc) then
+		if npc:IsA("Model") and NpcSpawnController.is_generated(npc) then
 			local humanoid = npc:FindFirstChildWhichIsA("Humanoid")
 			if humanoid and humanoid.Health > 0 then
 				table.insert(generated, npc)
@@ -226,21 +226,21 @@ function npc_spawn_controller.trim(npcs_folder, max_agents)
 		return a.Name < b.Name
 	end)
 	for index = max_agents + 1, #generated do
-		npc_values.clear_metadata(generated[index])
+		NpcValues.clear_metadata(generated[index])
 		generated[index]:Destroy()
 	end
 end
 
-function npc_spawn_controller.start(ctx, npcs_folder, map_id, max_agents)
+function NpcSpawnController.start(ctx, npcs_folder, map_id, max_agents)
 	ctx.active_map_id = map_id or DEFAULT_MAP_ID
 
-	npc_spawn_controller.clear(npcs_folder)
+	NpcSpawnController.clear(npcs_folder)
 
-	return npc_spawn_controller.ensure(ctx, npcs_folder, max_agents)
+	return NpcSpawnController.ensure(ctx, npcs_folder, max_agents)
 end
 
-function npc_spawn_controller.is_generated(npc)
-	return npc_values.read_bool(npc, "managed_npc", false) == true
+function NpcSpawnController.is_generated(npc)
+	return NpcValues.read_bool(npc, "managed_npc", false) == true
 end
 
-return npc_spawn_controller
+return NpcSpawnController

@@ -1,17 +1,17 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local projectile_handler = require(ReplicatedStorage.Modules.Client.ProjectileHandler)
-local visualizer = require(ReplicatedStorage.Modules.Client.ProjectileHandler:WaitForChild("Visualizer"))
-local gun_reload_controller = require(ReplicatedStorage.Modules.Client.GunReloadController)
-local gun_state_machine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
-local hit_feedback_controller = require(ReplicatedStorage.Modules.Client.HitFeedbackController)
-local shot_pattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
+local ProjectileHandler = require(ReplicatedStorage.Modules.Client.ProjectileHandler)
+local Visualizer = require(ReplicatedStorage.Modules.Client.ProjectileHandler:WaitForChild("Visualizer"))
+local GunReloadController = require(ReplicatedStorage.Modules.Client.GunReloadController)
+local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
+local HitFeedbackController = require(ReplicatedStorage.Modules.Client.HitFeedbackController)
+local ShotPattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local local_player = Players.LocalPlayer
 
-local gun_fire_controller = {}
+local GunFireController = {}
 
 local function get_fire_point_cframe(gun_model: Model): (CFrame?, Attachment?)
 	local fire_point = gun_model:FindFirstChild("FirePoint", true)
@@ -24,7 +24,7 @@ local function get_fire_point_cframe(gun_model: Model): (CFrame?, Attachment?)
 	return gun_model:GetPivot() * fire_point.CFrame, fire_point
 end
 
-function gun_fire_controller.get_muzzle_cframe(gun_model: Model): (CFrame, Attachment?)
+function GunFireController.get_muzzle_cframe(gun_model: Model): (CFrame, Attachment?)
 	local fire_point_cframe, fire_point = get_fire_point_cframe(gun_model)
 	if fire_point_cframe then
 		return fire_point_cframe, fire_point
@@ -59,8 +59,8 @@ local function play_shoot_sound(gun_model: Model)
 	end)
 end
 
-function gun_fire_controller.can_fire(manager): boolean
-	if not gun_state_machine.can_fire(manager) then
+function GunFireController.can_fire(manager): boolean
+	if not GunStateMachine.can_fire(manager) then
 		return false
 	end
 	if manager.magazine <= 0 then
@@ -118,29 +118,29 @@ local function get_ads_direction(manager, muzzle_cframe)
 	return direction.Unit
 end
 
-function gun_fire_controller.get_preview_direction(manager, muzzle_cframe: CFrame): Vector3
+function GunFireController.get_preview_direction(manager, muzzle_cframe: CFrame): Vector3
 	return manager.aiming and get_ads_direction(manager, muzzle_cframe) or muzzle_cframe.LookVector
 end
 
-function gun_fire_controller.get_fire_directions(manager, muzzle_cframe: CFrame): { Vector3 }
-	local base_direction = gun_fire_controller.get_preview_direction(manager, muzzle_cframe)
-	return shot_pattern.build_weapon_directions(base_direction, manager.config, manager.aiming, manager.spread_heat, manager.random)
+function GunFireController.get_fire_directions(manager, muzzle_cframe: CFrame): { Vector3 }
+	local base_direction = GunFireController.get_preview_direction(manager, muzzle_cframe)
+	return ShotPattern.build_weapon_directions(base_direction, manager.config, manager.aiming, manager.spread_heat, manager.random)
 end
 
-function gun_fire_controller.fire(manager): boolean
-	if not gun_fire_controller.can_fire(manager) then
+function GunFireController.fire(manager): boolean
+	if not GunFireController.can_fire(manager) then
 		if manager.equipped and manager.magazine <= 0 then
-			gun_reload_controller.reload(manager)
+			GunReloadController.reload(manager)
 		end
 		return false
 	end
 	manager.last_fire_time = os.clock()
 	manager.magazine -= 1
 	manager.spread_heat = math.min(manager.config.spread_max, manager.spread_heat + manager.config.spread_per_shot)
-	local muzzle_cframe, muzzle_attachment = gun_fire_controller.get_muzzle_cframe(manager.gun_model)
+	local muzzle_cframe, muzzle_attachment = GunFireController.get_muzzle_cframe(manager.gun_model)
 	local origin = muzzle_cframe.Position
-	local base_direction = gun_fire_controller.get_preview_direction(manager, muzzle_cframe)
-	local fire_directions = shot_pattern.build_weapon_directions(
+	local base_direction = GunFireController.get_preview_direction(manager, muzzle_cframe)
+	local fire_directions = ShotPattern.build_weapon_directions(
 		base_direction,
 		manager.config,
 		manager.aiming,
@@ -169,18 +169,18 @@ function gun_fire_controller.fire(manager): boolean
 			end
 		end)
 	end
-	visualizer:show_muzzle_flash(muzzle_attachment, manager.config, muzzle_cframe)
+	Visualizer:show_muzzle_flash(muzzle_attachment, manager.config, muzzle_cframe)
 	play_shoot_sound(manager.gun_model)
-	hit_feedback_controller.pulse_fire(manager)
+	HitFeedbackController.pulse_fire(manager)
 	for _, direction in fire_directions do
 		if manager.record_replay_shot then
 			manager.record_replay_shot(local_player, manager.gun_name, origin, direction.Unit, manager.config)
 		end
-		projectile_handler.fire(origin, direction, local_player, manager.config)
+		ProjectileHandler.fire(origin, direction, local_player, manager.config)
 	end
 	remotes.WeaponFire:FireServer(manager.gun_name, origin, base_direction, workspace:GetServerTimeNow())
 	manager:add_recoil()
 	return true
 end
 
-return gun_fire_controller
+return GunFireController

@@ -3,15 +3,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local framework = ReplicatedStorage.Modules.Shared.Framework
-local network_protocol = require(framework.NetworkProtocol)
-local RuntimeGraph = require(framework.RuntimeGraph)
-local StateStore = require(framework.StateStore)
+local Framework = ReplicatedStorage.Modules.Shared.Framework
+local NetworkProtocol = require(Framework.NetworkProtocol)
+local RuntimeGraph = require(Framework.RuntimeGraph)
+local StateStore = require(Framework.StateStore)
 
 local GunManager = require(ReplicatedStorage.Modules.Client.GunManager)
-local attachment_modifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
+local AttachmentModifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
 
-local main = {}
+local Main = {}
 
 local function enable_ignore_gui_inset(instance)
 	if instance:IsA("ScreenGui") then
@@ -19,7 +19,7 @@ local function enable_ignore_gui_inset(instance)
 	end
 end
 
-function main.start()
+function Main.start()
 	local player = Players.LocalPlayer
 	local player_gui = player:WaitForChild("PlayerGui")
 	for _, child in player_gui:GetChildren() do
@@ -27,25 +27,25 @@ function main.start()
 	end
 	player_gui.ChildAdded:Connect(enable_ignore_gui_inset)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local remote_map = network_protocol.wait_for_client(remotes)
+	local remote_map = NetworkProtocol.wait_for_client(remotes)
 
-	local state_controller = require(script.StateController)
-	local mouse_controller = require(script.MouseController)
-	local loadout_controller = require(script.LoadoutController)
-	local death_replay_controller = require(script.DeathReplayController)
-	local drag_controller = require(script.DragController)
-	local grenade_controller = require(script.GrenadeController)
-	local ui = require(script.Ui)
-	local ui_state_machine = require(script.UiStateMachine)
-	local input_controller = require(script.InputController)
-	local movement_controller = require(script.MovementController)
-	local footstep_controller = require(script.FootstepController)
-	local match_controller = require(script.MatchController)
-	local hvt_controller = require(script.HvtController)
-	local suppression_controller = require(script.SuppressionController)
-	local remote_projectile_controller = require(script.RemoteProjectileController)
-	local ragdoll_controller = require(script.RagdollController)
-	local hit_feedback_controller = require(ReplicatedStorage.Modules.Client.HitFeedbackController)
+	local StateController = require(script.StateController)
+	local MouseController = require(script.MouseController)
+	local LoadoutController = require(script.LoadoutController)
+	local DeathReplayController = require(script.DeathReplayController)
+	local DragController = require(script.DragController)
+	local GrenadeController = require(script.GrenadeController)
+	local Ui = require(script.Ui)
+	local UiStateMachine = require(script.UiStateMachine)
+	local InputController = require(script.InputController)
+	local MovementController = require(script.MovementController)
+	local FootstepController = require(script.FootstepController)
+	local MatchController = require(script.MatchController)
+	local HvtController = require(script.HvtController)
+	local SuppressionController = require(script.SuppressionController)
+	local RemoteProjectileController = require(script.RemoteProjectileController)
+	local RagdollController = require(script.RagdollController)
+	local HitFeedbackController = require(ReplicatedStorage.Modules.Client.HitFeedbackController)
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "GunShopGui"
@@ -67,10 +67,10 @@ function main.start()
 		RunService = RunService,
 		UserInputService = UserInputService,
 		gun_manager = GunManager,
-		attachment_modifier = attachment_modifier,
+		attachment_modifier = AttachmentModifier,
 		remotes = remotes,
 		remote_map = remote_map,
-		network_protocol = network_protocol,
+		network_protocol = NetworkProtocol,
 		player = player,
 		gui = gui,
 		default_mouse_icon_enabled = UserInputService.MouseIconEnabled,
@@ -83,7 +83,7 @@ function main.start()
 		menu_open = true,
 		menu_unlocked_by_death = true,
 		ui_flow_state = "first_join",
-		ui_state_machine = ui_state_machine,
+		ui_state_machine = UiStateMachine,
 		death_fade_alpha = 0,
 		respawn_menu_pending = false,
 		has_spawned_once = false,
@@ -144,29 +144,29 @@ function main.start()
 		end)
 	end
 
-	register("HitFeedbackController", {}, hit_feedback_controller, remotes)
-	register("SuppressionController", {}, suppression_controller)
-	register("DeathReplayController", {}, death_replay_controller)
-	register("RemoteProjectileController", { "SuppressionController", "DeathReplayController" }, remote_projectile_controller)
-	register("GrenadeController", {}, grenade_controller)
-	register("RagdollController", { "GrenadeController" }, ragdoll_controller)
-	register("StateController", {}, state_controller)
-	register("MouseController", {}, mouse_controller)
-	register("LoadoutController", { "StateController", "DeathReplayController", "GrenadeController", "RagdollController" }, loadout_controller)
-	register("DragController", { "StateController" }, drag_controller)
-	register("Ui", { "StateController", "LoadoutController", "DragController" }, ui)
-	register("InputController", { "Ui", "LoadoutController" }, input_controller)
-	register("MovementController", { "InputController", "RagdollController" }, movement_controller)
-	register("FootstepController", { "MovementController" }, footstep_controller)
-	register("HvtController", {}, hvt_controller)
-	register("MatchController", { "HvtController", "Ui" }, match_controller)
+	register("HitFeedbackController", {}, HitFeedbackController, remotes)
+	register("SuppressionController", {}, SuppressionController)
+	register("DeathReplayController", {}, DeathReplayController)
+	register("RemoteProjectileController", { "SuppressionController", "DeathReplayController" }, RemoteProjectileController)
+	register("GrenadeController", {}, GrenadeController)
+	register("RagdollController", { "GrenadeController" }, RagdollController)
+	register("StateController", {}, StateController)
+	register("MouseController", {}, MouseController)
+	register("LoadoutController", { "StateController", "DeathReplayController", "GrenadeController", "RagdollController" }, LoadoutController)
+	register("DragController", { "StateController" }, DragController)
+	register("Ui", { "StateController", "LoadoutController", "DragController" }, Ui)
+	register("InputController", { "Ui", "LoadoutController" }, InputController)
+	register("MovementController", { "InputController", "RagdollController" }, MovementController)
+	register("FootstepController", { "MovementController" }, FootstepController)
+	register("HvtController", {}, HvtController)
+	register("MatchController", { "HvtController", "Ui" }, MatchController)
 	runtime:start_all()
 
 	ctx.render = function()
-		ui.render(ctx)
+		Ui.render(ctx)
 	end
 
-	state_controller.start(ctx)
+	StateController.start(ctx)
 end
 
-return main
+return Main

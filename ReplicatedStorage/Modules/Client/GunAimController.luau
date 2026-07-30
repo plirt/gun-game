@@ -2,9 +2,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
-local gun_aim_controller = {}
+local GunAimController = {}
 
-function gun_aim_controller.report(manager, force: boolean?)
+function GunAimController.report(manager, force: boolean?)
 	if not manager.camera then
 		manager.camera = workspace.CurrentCamera
 	end
@@ -22,7 +22,7 @@ function gun_aim_controller.report(manager, force: boolean?)
 	end
 end
 
-function gun_aim_controller.command_targeted_npc(manager): boolean
+function GunAimController.command_targeted_npc(manager): boolean
 	if not manager:is_action_ready() or not manager.aiming then
 		return false
 	end
@@ -36,9 +36,9 @@ function gun_aim_controller.command_targeted_npc(manager): boolean
 	return true
 end
 
-function gun_aim_controller.set_aiming(manager, value: boolean)
+function GunAimController.set_aiming(manager, value: boolean)
 	manager.aiming = value and manager:is_action_ready() and not manager.reloading
-	gun_aim_controller.report(manager, true)
+	GunAimController.report(manager, true)
 end
 
-return gun_aim_controller
+return GunAimController

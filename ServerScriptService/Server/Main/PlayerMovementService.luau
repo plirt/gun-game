@@ -1,15 +1,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local movement_config = require(ReplicatedStorage.Modules.Shared.MovementConfig)
-local movement_simulation = require(ReplicatedStorage.Modules.Shared.MovementSimulation)
-local constants = require(script.Parent.ServerConstants)
+local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
+local MovementSimulation = require(ReplicatedStorage.Modules.Shared.MovementSimulation)
+local ServerConstants = require(script.Parent.ServerConstants)
 local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
 
 local PlayerMovementService = {}
 
 local movement_remote_limiter = RemoteRateLimiter.new(
-	constants.MOVEMENT_REMOTE_RATE,
-	constants.MOVEMENT_REMOTE_BURST
+	ServerConstants.MOVEMENT_REMOTE_RATE,
+	ServerConstants.MOVEMENT_REMOTE_BURST
 )
 local movement_states = setmetatable({}, { __mode = "k" })
 local movement_generations = setmetatable({}, { __mode = "k" })
@@ -58,7 +58,7 @@ local function get_state(player: Player)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local base_hip_height = humanoid and math.max(0, humanoid.HipHeight) or nil
 	local base_ground_clearance = character and root and root:IsA("BasePart")
-		and movement_simulation.get_ground_clearance(character, root)
+		and MovementSimulation.get_ground_clearance(character, root)
 		or nil
 	state = new_state(next_generation(player), base_hip_height, base_ground_clearance, root and root:IsA("BasePart") and root.CFrame or nil)
 	movement_states[player] = state
@@ -105,7 +105,7 @@ local function apply_crouch_height(state, character: Model, humanoid: Humanoid)
 	end
 	state.applied_crouching = state.crouching
 	humanoid.HipHeight = state.crouching
-		and state.base_hip_height + movement_config.CROUCH_HIP_HEIGHT_OFFSET
+		and state.base_hip_height + MovementConfig.CROUCH_HIP_HEIGHT_OFFSET
 		or state.base_hip_height
 	character:SetAttribute("Crouching", state.crouching)
 end
@@ -128,14 +128,14 @@ end
 
 local function get_lean_motor_offset(motor: Motor6D, lean_alpha: number): CFrame
 	local visual_lean_alpha = lean_alpha < 0
-		and lean_alpha * movement_config.LEAN_LEFT_VISUAL_MULTIPLIER
+		and lean_alpha * MovementConfig.LEAN_LEFT_VISUAL_MULTIPLIER
 		or lean_alpha
 	if motor.Name == "RootJoint" or motor.Name == "Root" then
-		return CFrame.new(movement_config.LEAN_CHARACTER_OFFSET * visual_lean_alpha, 0, 0)
-			* CFrame.Angles(0, 0, -math.rad(movement_config.LEAN_CHARACTER_ROLL) * visual_lean_alpha)
+		return CFrame.new(MovementConfig.LEAN_CHARACTER_OFFSET * visual_lean_alpha, 0, 0)
+			* CFrame.Angles(0, 0, -math.rad(MovementConfig.LEAN_CHARACTER_ROLL) * visual_lean_alpha)
 	end
 	if motor.Name == "CharacterGunMotor" then
-		return CFrame.Angles(0, 0, -math.rad(movement_config.LEAN_CHARACTER_ROLL) * visual_lean_alpha)
+		return CFrame.Angles(0, 0, -math.rad(MovementConfig.LEAN_CHARACTER_ROLL) * visual_lean_alpha)
 	end
 	return CFrame.identity
 end
@@ -152,7 +152,7 @@ local function apply_character_pose(state, character: Model, delta_time: number)
 	local crouch_target = state.crouching and 1 or 0
 	state.crouch_pose_alpha += (crouch_target - state.crouch_pose_alpha) * math.clamp(delta_time * 12, 0, 1)
 	state.lean_pose_alpha += (state.lean_direction - state.lean_pose_alpha)
-		* math.clamp(delta_time * movement_config.LEAN_SMOOTHING, 0, 1)
+		* math.clamp(delta_time * MovementConfig.LEAN_SMOOTHING, 0, 1)
 	if math.abs(crouch_target - state.crouch_pose_alpha) < 0.001 then
 		state.crouch_pose_alpha = crouch_target
 	end
@@ -223,7 +223,7 @@ function PlayerMovementService.resync_player(player: Player): boolean
 	local base_hip_height = previous_state and previous_state.base_hip_height
 		or math.max(0, humanoid.HipHeight)
 	local base_ground_clearance = previous_state and previous_state.base_ground_clearance
-		or movement_simulation.get_ground_clearance(character, root)
+		or MovementSimulation.get_ground_clearance(character, root)
 	humanoid.HipHeight = base_hip_height
 	character:SetAttribute("Crouching", false)
 	character:SetAttribute("LeanDirection", 0)
@@ -245,7 +245,7 @@ function PlayerMovementService.recover_player(player: Player): boolean
 	end
 	local previous_state = movement_states[player]
 	local ground_clearance = previous_state and previous_state.base_ground_clearance
-		or movement_simulation.get_ground_clearance(character, root)
+		or MovementSimulation.get_ground_clearance(character, root)
 	local look_direction = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 	if look_direction.Magnitude <= 0.01 then
 		look_direction = Vector3.zAxis
@@ -288,13 +288,13 @@ local function sanitize_command(state, sequence, delta_time, move_direction, cro
 	if not is_finite_number(sequence)
 		or sequence % 1 ~= 0
 		or sequence <= state.last_sequence
-		or sequence - state.last_sequence > movement_config.MAX_SEQUENCE_GAP
+		or sequence - state.last_sequence > MovementConfig.MAX_SEQUENCE_GAP
 	then
 		return nil
 	end
 	if not is_finite_number(delta_time)
-		or delta_time < movement_config.MIN_COMMAND_DT
-		or delta_time > movement_config.MAX_COMMAND_DT
+		or delta_time < MovementConfig.MIN_COMMAND_DT
+		or delta_time > MovementConfig.MAX_COMMAND_DT
 	then
 		return nil
 	end
@@ -317,7 +317,7 @@ local function sanitize_command(state, sequence, delta_time, move_direction, cro
 	end
 	local next_simulated_time = state.simulated_time + delta_time
 	local elapsed = os.clock() - state.started_at
-	if next_simulated_time > elapsed + movement_config.COMMAND_TIME_GRACE then
+	if next_simulated_time > elapsed + MovementConfig.COMMAND_TIME_GRACE then
 		return nil
 	end
 	return {
@@ -352,7 +352,7 @@ local function process_command(snapshot_remote, player, sequence, delta_time, mo
 	local command = sanitize_command(state, sequence, delta_time, move_direction, crouching, sprinting, aiming, lean_direction)
 	local character, humanoid, root = get_character_parts(player)
 	if not command or not character then
-		if root and os.clock() - state.last_snapshot_at >= movement_config.SERVER_ENFORCEMENT_INTERVAL then
+		if root and os.clock() - state.last_snapshot_at >= MovementConfig.SERVER_ENFORCEMENT_INTERVAL then
 			send_snapshot(snapshot_remote, player, state, root)
 		end
 		return
@@ -378,13 +378,13 @@ local function process_command(snapshot_remote, player, sequence, delta_time, mo
 		state.last_humanoid_move_direction = command.move_direction
 		humanoid:Move(command.move_direction, false)
 	end
-	local speed = movement_config.get_speed(state.crouching, state.sprinting, state.aiming)
+	local speed = MovementConfig.get_speed(state.crouching, state.sprinting, state.aiming)
 	state.base_ground_clearance = state.base_ground_clearance
-		or movement_simulation.get_ground_clearance(character, root)
+		or MovementSimulation.get_ground_clearance(character, root)
 	local ground_clearance = state.base_ground_clearance
-		+ (state.crouching and movement_config.CROUCH_HIP_HEIGHT_OFFSET or 0)
+		+ (state.crouching and MovementConfig.CROUCH_HIP_HEIGHT_OFFSET or 0)
 	local authoritative_cframe = state.authoritative_cframe or root.CFrame
-	local next_cframe, vertical_velocity, grounded = movement_simulation.step(
+	local next_cframe, vertical_velocity, grounded = MovementSimulation.step(
 		authoritative_cframe,
 		root.Size,
 		command.move_direction,
@@ -399,12 +399,12 @@ local function process_command(snapshot_remote, player, sequence, delta_time, mo
 	state.authoritative_cframe = next_cframe
 	state.horizontal_velocity = command.move_direction * speed
 	state.vertical_velocity = vertical_velocity
-	if (root.Position - next_cframe.Position).Magnitude > movement_config.SERVER_HARD_CORRECTION_DISTANCE then
+	if (root.Position - next_cframe.Position).Magnitude > MovementConfig.SERVER_HARD_CORRECTION_DISTANCE then
 		root.CFrame = next_cframe
 		root.AssemblyLinearVelocity = state.horizontal_velocity + Vector3.new(0, vertical_velocity, 0)
 	end
 	state.grounded = grounded
-	if os.clock() - state.last_snapshot_at >= movement_config.SERVER_ENFORCEMENT_INTERVAL then
+	if os.clock() - state.last_snapshot_at >= MovementConfig.SERVER_ENFORCEMENT_INTERVAL then
 		send_snapshot(snapshot_remote, player, state, root)
 	end
 end

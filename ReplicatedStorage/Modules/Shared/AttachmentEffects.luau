@@ -1,4 +1,4 @@
-local attachment_effects = {}
+local AttachmentEffects = {}
 
 local EFFECTS = {
 	ACOG = {
@@ -43,11 +43,11 @@ local function apply_modifier(config, key, value)
 	end
 end
 
-function attachment_effects.get(attachment_name)
+function AttachmentEffects.get(attachment_name)
 	return EFFECTS[attachment_name]
 end
 
-function attachment_effects.apply(config, attachments)
+function AttachmentEffects.apply(config, attachments)
 	local result = table.clone(config)
 	for _, attachment_name in attachments or {} do
 		local effect = EFFECTS[attachment_name]
@@ -61,7 +61,7 @@ function attachment_effects.apply(config, attachments)
 	return result
 end
 
-function attachment_effects.describe(attachment_name)
+function AttachmentEffects.describe(attachment_name)
 	local effect = EFFECTS[attachment_name]
 	if not effect then
 		return nil
@@ -74,4 +74,4 @@ function attachment_effects.describe(attachment_name)
 	}
 end
 
-return attachment_effects
+return AttachmentEffects

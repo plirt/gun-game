@@ -1,14 +1,14 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local loadout_slots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
+local LoadoutSlots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
 local CombatTypes = require(script.Parent.CombatTypes)
 
-local player_state = {}
+local PlayerState = {}
 
-local player_data_schema = require(script.Parent.PlayerDataSchema)
-local player_data_store = require(script.Parent.PlayerDataStore)
-local player_save_queue = require(script.Parent.PlayerSaveQueue)
+local PlayerDataSchema = require(script.Parent.PlayerDataSchema)
+local PlayerDataStore = require(script.Parent.PlayerDataStore)
+local PlayerSaveQueue = require(script.Parent.PlayerSaveQueue)
 
 export type WeaponRuntimeState = CombatTypes.WeaponRuntimeState
 export type PlayerState = CombatTypes.PlayerState
@@ -120,7 +120,7 @@ local function apply_saved_data(default_state: PlayerState, data): PlayerState
 	end
 	default_state.inventory.GRENADE = true
 	if type(data.loadout) == "table" then
-		for _, slot in loadout_slots.get_all() do
+		for _, slot in LoadoutSlots.get_all() do
 			if type(data.loadout[slot.id]) == "string" then
 				default_state.loadout[slot.id] = data.loadout[slot.id]
 			end
@@ -156,7 +156,7 @@ local function inventory_array_to_map(data)
 	return data
 end
 
-function player_state.sync_cash_leaderstat(player: Player, state: PlayerState)
+function PlayerState.sync_cash_leaderstat(player: Player, state: PlayerState)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if not leaderstats then
 		leaderstats = Instance.new("Folder")
@@ -173,7 +173,7 @@ function player_state.sync_cash_leaderstat(player: Player, state: PlayerState)
 	cash.Value = state.cash
 end
 
-function player_state.ensure_player_state(player: Player): PlayerState
+function PlayerState.ensure_player_state(player: Player): PlayerState
 	local state = states[player]
 	if state then
 		return state
@@ -188,8 +188,8 @@ function player_state.ensure_player_state(player: Player): PlayerState
 
 	local session_id = HttpService:GenerateGUID(false)
 	save_session_ids[player] = session_id
-	local ok, saved_data = player_data_store.open(player, session_id)
-	local migrated_data = ok and player_data_schema.migrate(saved_data, player) or nil
+	local ok, saved_data = PlayerDataStore.open(player, session_id)
+	local migrated_data = ok and PlayerDataSchema.migrate(saved_data, player) or nil
 	state = apply_saved_data(create_default_state(), migrated_data or inventory_array_to_map(saved_data))
 
 	read_only_players[player] = not ok or nil
@@ -199,26 +199,26 @@ function player_state.ensure_player_state(player: Player): PlayerState
 		player:SetAttribute("data_read_only", true)
 	end
 	states[player] = state
-	player_state.sync_cash_leaderstat(player, state)
+	PlayerState.sync_cash_leaderstat(player, state)
 	loading_players[player] = nil
 	load_complete:Fire()
 	load_complete:Destroy()
 	return state
 end
 
-function player_state.mark_dirty(player: Player)
+function PlayerState.mark_dirty(player: Player)
 	if read_only_players[player] then
 		return
 	end
 	dirty_players[player] = true
-	player_save_queue.enqueue(player)
+	PlayerSaveQueue.enqueue(player)
 end
 
 local function lose_session(player: Player)
 	read_only_players[player] = true
 	heartbeat_due_at[player] = nil
 	dirty_players[player] = nil
-	player_save_queue.clear(player)
+	PlayerSaveQueue.clear(player)
 	player:SetAttribute("data_read_only", true)
 	task.defer(function()
 		if player.Parent then
@@ -227,20 +227,20 @@ local function lose_session(player: Player)
 	end)
 end
 
-function player_state.save_player(player: Player): boolean
+function PlayerState.save_player(player: Player): boolean
 	local state = states[player]
 	local session_id = save_session_ids[player]
 	if not state or not session_id or read_only_players[player] then
 		return false
 	end
-	local saved, code = player_data_store.save(
+	local saved, code = PlayerDataStore.save(
 		player,
 		session_id,
-		player_data_schema.serialize(player, session_id, state)
+		PlayerDataSchema.serialize(player, session_id, state)
 	)
 	if saved then
 		dirty_players[player] = nil
-		player_save_queue.clear(player)
+		PlayerSaveQueue.clear(player)
 		heartbeat_due_at[player] = os.clock() + SESSION_HEARTBEAT_INTERVAL
 	elseif code == "lease_lost" then
 		lose_session(player)
@@ -255,7 +255,7 @@ local function renew_player_session(player: Player)
 		heartbeat_due_at[player] = nil
 		return
 	end
-	local renewed, code = player_data_store.renew(player, session_id)
+	local renewed, code = PlayerDataStore.renew(player, session_id)
 	heartbeat_in_flight[player] = nil
 	if save_session_ids[player] ~= session_id or not states[player] or closing_players[player] then
 		heartbeat_due_at[player] = nil
@@ -279,32 +279,32 @@ local function close_player_session(player: Player)
 	local close_complete = Instance.new("BindableEvent")
 	closing_players[player] = close_complete
 	heartbeat_due_at[player] = nil
-	player_state.save_player(player)
+	PlayerState.save_player(player)
 	local session_id = save_session_ids[player]
 	if session_id and not read_only_players[player] then
-		player_data_store.release(player, session_id)
+		PlayerDataStore.release(player, session_id)
 	end
 	closing_players[player] = nil
 	close_complete:Fire()
 	close_complete:Destroy()
 end
 
-function player_state.is_read_only(player: Player): boolean
+function PlayerState.is_read_only(player: Player): boolean
 	return read_only_players[player] == true
 end
 
-function player_state.save_if_dirty(player: Player): boolean
+function PlayerState.save_if_dirty(player: Player): boolean
 	if read_only_players[player] then
 		return true
 	end
 	if not dirty_players[player] then
 		return true
 	end
-	return player_state.save_player(player)
+	return PlayerState.save_player(player)
 end
 
-function player_state.set_attachment(player: Player, gun_id: string, attachment_type: string, attachment_name: string?)
-	local state = player_state.ensure_player_state(player)
+function PlayerState.set_attachment(player: Player, gun_id: string, attachment_type: string, attachment_name: string?)
+	local state = PlayerState.ensure_player_state(player)
 	state.attachments[gun_id] = state.attachments[gun_id] or {}
 	if attachment_name and attachment_name ~= "" then
 		state.attachments[gun_id][attachment_type] = attachment_name
@@ -314,10 +314,10 @@ function player_state.set_attachment(player: Player, gun_id: string, attachment_
 			state.attachments[gun_id] = nil
 		end
 	end
-	player_state.mark_dirty(player)
+	PlayerState.mark_dirty(player)
 end
 
-function player_state.get_config(gun_name: string): WeaponConfig?
+function PlayerState.get_config(gun_name: string): WeaponConfig?
 	local cached_config = config_cache[gun_name]
 	if cached_config then
 		return cached_config
@@ -332,8 +332,8 @@ function player_state.get_config(gun_name: string): WeaponConfig?
 	return config_cache[gun_name]
 end
 
-function player_state.get_weapon_state(player: Player, gun_name: string, config: WeaponConfig): WeaponRuntimeState
-	local state = player_state.ensure_player_state(player)
+function PlayerState.get_weapon_state(player: Player, gun_name: string, config: WeaponConfig): WeaponRuntimeState
+	local state = PlayerState.ensure_player_state(player)
 	local weapons = state.weapon_states
 	if not weapons[gun_name] then
 		weapons[gun_name] = {
@@ -348,8 +348,8 @@ function player_state.get_weapon_state(player: Player, gun_name: string, config:
 	return weapons[gun_name]
 end
 
-function player_state.is_in_loadout(state: PlayerState, gun_name: string): boolean
-	for _, slot in loadout_slots.get_all() do
+function PlayerState.is_in_loadout(state: PlayerState, gun_name: string): boolean
+	for _, slot in LoadoutSlots.get_all() do
 		if state.loadout[slot.id] == gun_name then
 			return true
 		end
@@ -357,15 +357,15 @@ function player_state.is_in_loadout(state: PlayerState, gun_name: string): boole
 	return false
 end
 
-function player_state.is_in_backpack(state: PlayerState, gun_name: string): boolean
+function PlayerState.is_in_backpack(state: PlayerState, gun_name: string): boolean
 	return state.backpack[gun_name] ~= nil
 end
 
-function player_state.setup(ctx: ServerContext)
+function PlayerState.setup(ctx: ServerContext)
 	context = ctx
 
 	ctx.Players.PlayerAdded:Connect(function(player)
-		player_state.ensure_player_state(player)
+		PlayerState.ensure_player_state(player)
 	end)
 
 	ctx.Players.PlayerRemoving:Connect(function(player)
@@ -376,7 +376,7 @@ function player_state.setup(ctx: ServerContext)
 		close_player_session(player)
 		states[player] = nil
 		dirty_players[player] = nil
-		player_save_queue.remove(player)
+		PlayerSaveQueue.remove(player)
 		save_session_ids[player] = nil
 		read_only_players[player] = nil
 		heartbeat_due_at[player] = nil
@@ -405,8 +405,8 @@ function player_state.setup(ctx: ServerContext)
 	task.spawn(function()
 		while true do
 			task.wait(SAVE_FLUSH_INTERVAL)
-			player_save_queue.flush(function(player)
-				return player_state.save_if_dirty(player)
+			PlayerSaveQueue.flush(function(player)
+				return PlayerState.save_if_dirty(player)
 			end)
 		end
 	end)
@@ -426,8 +426,8 @@ function player_state.setup(ctx: ServerContext)
 	end)
 
 	for _, player in ctx.Players:GetPlayers() do
-		player_state.ensure_player_state(player)
+		PlayerState.ensure_player_state(player)
 	end
 end
-return player_state
+return PlayerState
 

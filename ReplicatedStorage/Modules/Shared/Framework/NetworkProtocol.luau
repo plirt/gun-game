@@ -1,4 +1,4 @@
-local network_protocol = {}
+local NetworkProtocol = {}
 
 export type RemoteSpec = {
 	class_name: "RemoteEvent" | "UnreliableRemoteEvent" | "RemoteFunction",
@@ -39,15 +39,15 @@ for _, spec in SPECS do
 end
 table.freeze(SPECS)
 
-function network_protocol.get_spec(name: string): RemoteSpec?
+function NetworkProtocol.get_spec(name: string): RemoteSpec?
 	return SPECS[name]
 end
 
-function network_protocol.get_specs(): { [string]: RemoteSpec }
+function NetworkProtocol.get_specs(): { [string]: RemoteSpec }
 	return SPECS
 end
 
-function network_protocol.ensure_server(remotes: Folder): { [string]: Instance }
+function NetworkProtocol.ensure_server(remotes: Folder): { [string]: Instance }
 	local resolved = {}
 	for name, spec in SPECS do
 		local remote = remotes:FindFirstChild(name)
@@ -65,7 +65,7 @@ function network_protocol.ensure_server(remotes: Folder): { [string]: Instance }
 	return resolved
 end
 
-function network_protocol.wait_for_client(remotes: Folder, timeout: number?): { [string]: Instance }
+function NetworkProtocol.wait_for_client(remotes: Folder, timeout: number?): { [string]: Instance }
 	local resolved = {}
 	for name, spec in SPECS do
 		local remote = remotes:WaitForChild(name, timeout)
@@ -76,7 +76,7 @@ function network_protocol.wait_for_client(remotes: Folder, timeout: number?): { 
 	return resolved
 end
 
-function network_protocol.audit(remotes: Folder): { string }
+function NetworkProtocol.audit(remotes: Folder): { string }
 	local issues = {}
 	for name, spec in SPECS do
 		local remote = remotes:FindFirstChild(name)
@@ -95,4 +95,4 @@ function network_protocol.audit(remotes: Folder): { string }
 	return issues
 end
 
-return network_protocol
+return NetworkProtocol

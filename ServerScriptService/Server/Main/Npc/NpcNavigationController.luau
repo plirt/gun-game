@@ -1,6 +1,6 @@
 local PathfindingService = game:GetService("PathfindingService")
 
-local npc_navigation_controller = {}
+local NpcNavigationController = {}
 
 local DESTINATION_CHANGE_DISTANCE = 7
 local WAYPOINT_REACH_DISTANCE = 3
@@ -128,7 +128,7 @@ local function follow_route(agent, destination)
 	agent.humanoid:MoveTo(waypoint.Position)
 end
 
-function npc_navigation_controller.move_to(agent, destination: Vector3, now: number, combat_movement: boolean?)
+function NpcNavigationController.move_to(agent, destination: Vector3, now: number, combat_movement: boolean?)
 	if typeof(destination) ~= "Vector3" then
 		return
 	end
@@ -145,7 +145,7 @@ function npc_navigation_controller.move_to(agent, destination: Vector3, now: num
 	follow_route(agent, destination)
 end
 
-function npc_navigation_controller.stop(agent)
+function NpcNavigationController.stop(agent)
 	agent.navigation_version = (agent.navigation_version or 0) + 1
 	agent.navigation_pending = false
 	agent.navigation_destination = nil
@@ -156,8 +156,8 @@ function npc_navigation_controller.stop(agent)
 	agent.humanoid:MoveTo(agent.root.Position)
 end
 
-function npc_navigation_controller.cleanup(agent)
-	npc_navigation_controller.stop(agent)
+function NpcNavigationController.cleanup(agent)
+	NpcNavigationController.stop(agent)
 end
 
-return npc_navigation_controller
+return NpcNavigationController

@@ -1,6 +1,6 @@
-local npc_weapon_controller = require(script.Parent.NpcWeaponController)
+local NpcWeaponController = require(script.Parent.NpcWeaponController)
 
-local npc_aim_controller = {}
+local NpcAimController = {}
 
 local TARGET_HEIGHT = Vector3.new(0, 1.35, 0)
 local BASE_AIM_SPREAD_DEGREES = 7.5
@@ -50,8 +50,8 @@ local function get_spread(distance: number, target_velocity: Vector3): number
 	return spread
 end
 
-function npc_aim_controller.get_direction(ctx, agent: Agent, target_root: BasePart, config: WeaponConfig?): Vector3
-	local origin = npc_weapon_controller.get_fire_origin(agent)
+function NpcAimController.get_direction(ctx, agent: Agent, target_root: BasePart, config: WeaponConfig?): Vector3
+	local origin = NpcWeaponController.get_fire_origin(agent)
 	local target_position, distance, target_velocity = get_predicted_target_position(target_root, origin, config)
 	local delta = target_position - origin
 
@@ -63,5 +63,5 @@ function npc_aim_controller.get_direction(ctx, agent: Agent, target_root: BasePa
 	local spread = get_spread(distance, target_velocity)
 	return ctx.weapon_math.random_spread_direction(base_direction, spread, agent.random)
 end
-return npc_aim_controller
+return NpcAimController
 

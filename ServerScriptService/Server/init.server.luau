@@ -1,3 +1,3 @@
-local main = require(script:WaitForChild("Main"))
+local Main = require(script:WaitForChild("Main"))
 
-main.start()
+Main.start()

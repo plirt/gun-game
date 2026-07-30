@@ -1,13 +1,13 @@
-local ui_elements = require(script.Parent.UiElements)
-local ui_previews = require(script.Parent.UiPreviews)
+local UiElements = require(script.Parent.UiElements)
+local UiPreviews = require(script.Parent.UiPreviews)
 
-local h = ui_elements.h
-local label = ui_elements.label
-local button = ui_elements.button
-local panel = ui_elements.panel
-local gun_preview = ui_previews.gun_preview
+local h = UiElements.h
+local label = UiElements.label
+local button = UiElements.button
+local panel = UiElements.panel
+local gun_preview = UiPreviews.gun_preview
 
-local ui_shop_inventory = {}
+local UiShopInventory = {}
 
 local function shop_card(ctx, gun_id, order)
 	local weapon = ctx.weapon_data(gun_id)
@@ -113,7 +113,7 @@ local function backpack_grid(ctx)
 	return h("Frame", { Name = "BackpackGrid", BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderColor3 = Color3.fromRGB(245, 245, 245), BorderSizePixel = 1, Size = UDim2.fromOffset(ctx.grid_pixel_size(ctx.GRID_COLUMNS), ctx.grid_pixel_size(ctx.GRID_ROWS)), ClipsDescendants = true, LayoutOrder = 20 }, children)
 end
 
-function ui_shop_inventory.shop_view(ctx)
+function UiShopInventory.shop_view(ctx)
 	local remaining = (ctx.shop_state.rotation_ends_at or os.time()) - ctx.server_now()
 	local shop_list = { h("UIPadding", { PaddingTop = UDim.new(0, 2) }), h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }), label("Shop", 28, Color3.fromRGB(245, 245, 245), true), label("Rotation " .. ctx.format_time(remaining), 12, Color3.fromRGB(190, 190, 190), false) }
 	for index, gun_id in ctx.shop_state.shop or {} do
@@ -125,7 +125,7 @@ function ui_shop_inventory.shop_view(ctx)
 	})
 end
 
-function ui_shop_inventory.inventory_view(ctx)
+function UiShopInventory.inventory_view(ctx)
 	local stash_list = { h("UIPadding", { PaddingTop = UDim.new(0, 2) }), h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }), label("Inventory", 28, Color3.fromRGB(245, 245, 245), true), label("Drag guns into backpack", 12, Color3.fromRGB(190, 190, 190), false) }
 	for index, gun_id in ctx.shop_state.inventory or {} do
 		table.insert(stash_list, stash_cell(ctx, gun_id, index + 10))
@@ -138,4 +138,4 @@ function ui_shop_inventory.inventory_view(ctx)
 	})
 end
 
-return ui_shop_inventory
+return UiShopInventory

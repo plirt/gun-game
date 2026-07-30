@@ -2,7 +2,7 @@ local RunService = game:GetService("RunService")
 
 local WeaponHitScanService = {}
 
-local constants = require(script.Parent.ServerConstants)
+local ServerConstants = require(script.Parent.ServerConstants)
 local LagCompensationService = require(script.Parent.LagCompensationService)
 local CombatTypes = require(script.Parent.CombatTypes)
 
@@ -74,12 +74,12 @@ end
 
 local function get_hitbox_padding(config: WeaponConfig): number
 	local projectile_radius = type(config.projectile_radius) == "number" and config.projectile_radius or 0
-	return math.max(projectile_radius, constants.LAG_COMPENSATION_HITBOX_PADDING)
+	return math.max(projectile_radius, ServerConstants.LAG_COMPENSATION_HITBOX_PADDING)
 end
 
 local function get_step_time(config: WeaponConfig): number
-	local config_step_time = type(config.step_time) == "number" and config.step_time or constants.LAG_COMPENSATION_PROJECTILE_STEP_TIME
-	return math.min(config_step_time, constants.LAG_COMPENSATION_PROJECTILE_STEP_TIME)
+	local config_step_time = type(config.step_time) == "number" and config.step_time or ServerConstants.LAG_COMPENSATION_PROJECTILE_STEP_TIME
+	return math.min(config_step_time, ServerConstants.LAG_COMPENSATION_PROJECTILE_STEP_TIME)
 end
 
 local function make_hit_result(dependencies, origin: Vector3, direction: Vector3, config: WeaponConfig, hit: RewindHit, traveled_before_segment: number, segment_origin: Vector3, segment_length: number, previous_elapsed: number, step_time: number, compensation: CombatTypes.CompensationData): ProjectileResult

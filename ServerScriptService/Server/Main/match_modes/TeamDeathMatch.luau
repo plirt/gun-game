@@ -1,7 +1,7 @@
-local team_death_match = {}
+local TeamDeathMatch = {}
 
-team_death_match.id = "team_death_match"
-team_death_match.name = "Team Deathmatch"
+TeamDeathMatch.id = "team_death_match"
+TeamDeathMatch.name = "Team Deathmatch"
 
 local teams = {
 	{
@@ -16,10 +16,10 @@ local teams = {
 	},
 }
 
-function team_death_match.create(options)
+function TeamDeathMatch.create(options)
 	return {
-		id = team_death_match.id,
-		name = team_death_match.name,
+		id = TeamDeathMatch.id,
+		name = TeamDeathMatch.name,
 		round_seconds = options.round_seconds,
 		intermission_seconds = options.intermission_seconds,
 		kill_limit = options.kill_limit,
@@ -27,11 +27,11 @@ function team_death_match.create(options)
 	}
 end
 
-function team_death_match.get_teams()
+function TeamDeathMatch.get_teams()
 	return teams
 end
 
-function team_death_match.assign_teams(players: { Player }): { [Player]: string }
+function TeamDeathMatch.assign_teams(players: { Player }): { [Player]: string }
 	local assignments = {}
 	local ordered_players = table.clone(players)
 	table.sort(ordered_players, function(a, b)
@@ -44,7 +44,7 @@ function team_death_match.assign_teams(players: { Player }): { [Player]: string 
 	return assignments
 end
 
-function team_death_match.score_kill(scores, team_scores, assignments, killer: Player, victim: Player)
+function TeamDeathMatch.score_kill(scores, team_scores, assignments, killer: Player, victim: Player)
 	if killer == victim then
 		return
 	end
@@ -63,20 +63,20 @@ function team_death_match.score_kill(scores, team_scores, assignments, killer: P
 	end
 end
 
-function team_death_match.score_death(scores, victim: Player)
+function TeamDeathMatch.score_death(scores, victim: Player)
 	local score = scores[victim]
 	if score then
 		score.deaths += 1
 	end
 end
 
-function team_death_match.can_damage(assignments, attacker: Player, victim: Player): boolean
+function TeamDeathMatch.can_damage(assignments, attacker: Player, victim: Player): boolean
 	local attacker_team_id = assignments[attacker]
 	local victim_team_id = assignments[victim]
 	return not attacker_team_id or not victim_team_id or attacker_team_id ~= victim_team_id
 end
 
-function team_death_match.should_end(match, scores, team_scores): boolean
+function TeamDeathMatch.should_end(match, scores, team_scores): boolean
 	for _, team_score in team_scores do
 		if team_score.score >= match.kill_limit then
 			return true
@@ -85,7 +85,7 @@ function team_death_match.should_end(match, scores, team_scores): boolean
 	return os.clock() >= match.ends_at
 end
 
-function team_death_match.get_winners(scores, team_scores)
+function TeamDeathMatch.get_winners(scores, team_scores)
 	local winners = {}
 	local best_score = -1
 	for _, team_score in team_scores do
@@ -110,4 +110,4 @@ function team_death_match.get_winners(scores, team_scores)
 	return winners
 end
 
-return team_death_match
+return TeamDeathMatch

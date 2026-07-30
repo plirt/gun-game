@@ -1,8 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local weapon_damage_resolver = {}
+local WeaponDamageResolver = {}
 
-local weapon_math = require(ReplicatedStorage.Modules.Shared.WeaponMath)
+local WeaponMath = require(ReplicatedStorage.Modules.Shared.WeaponMath)
 local CombatTypes = require(script.Parent.CombatTypes)
 local CombatDamageService = require(script.Parent.Combat.CombatDamageService)
 
@@ -64,7 +64,7 @@ local function build_damage_application(dependencies: Dependencies, origin: Vect
 	local direction = get_hit_direction(result, hit_result.direction)
 	return {
 		humanoid = humanoid,
-		damage = weapon_math.damage_for_hit(config, result.hit.Instance, result.distance),
+		damage = WeaponMath.damage_for_hit(config, result.hit.Instance, result.distance),
 		hit_model = hit_model and hit_model:IsA("Model") and hit_model or nil,
 		origin = origin,
 		position = result.position,
@@ -72,7 +72,7 @@ local function build_damage_application(dependencies: Dependencies, origin: Vect
 	}
 end
 
-function weapon_damage_resolver.resolve(dependencies: Dependencies, attacker: Instance, origin: Vector3, config: WeaponConfig, hit_results: { HitScanResult }, damaged_humanoids: DamagedHumanoids?): { DamageApplication }
+function WeaponDamageResolver.resolve(dependencies: Dependencies, attacker: Instance, origin: Vector3, config: WeaponConfig, hit_results: { HitScanResult }, damaged_humanoids: DamagedHumanoids?): { DamageApplication }
 	local applications = {}
 	damaged_humanoids = damaged_humanoids or {}
 	for _, hit_result in hit_results do
@@ -80,7 +80,7 @@ function weapon_damage_resolver.resolve(dependencies: Dependencies, attacker: In
 		if not result.hit then
 			continue
 		end
-		local humanoid = weapon_math.find_humanoid(result.hit.Instance)
+		local humanoid = WeaponMath.find_humanoid(result.hit.Instance)
 		if not can_apply_damage(dependencies, attacker, humanoid, damaged_humanoids) then
 			continue
 		end
@@ -93,7 +93,7 @@ function weapon_damage_resolver.resolve(dependencies: Dependencies, attacker: In
 	return applications
 end
 
-function weapon_damage_resolver.apply(
+function WeaponDamageResolver.apply(
 	dependencies: Dependencies,
 	attacker: Instance,
 	applications: { DamageApplication },
@@ -102,4 +102,4 @@ function weapon_damage_resolver.apply(
 	CombatDamageService.apply(dependencies, attacker, applications, gun_name)
 end
 
-return weapon_damage_resolver
+return WeaponDamageResolver

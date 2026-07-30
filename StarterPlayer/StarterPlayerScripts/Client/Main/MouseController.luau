@@ -1,6 +1,6 @@
-local mouse_controller = {}
+local MouseController = {}
 
-function mouse_controller.setup(ctx)
+function MouseController.setup(ctx)
 	local function desired_mouse_state()
 		if ctx.menu_open or ctx.shop_open or ctx.attachments_open or ctx.mouse_unlocked then
 			return Enum.MouseBehavior.Default, true
@@ -34,4 +34,4 @@ function mouse_controller.setup(ctx)
 		end
 	end)
 end
-return mouse_controller
+return MouseController

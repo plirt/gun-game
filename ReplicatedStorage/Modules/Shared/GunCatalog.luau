@@ -1,9 +1,9 @@
-local gun_catalog = {}
+local GunCatalog = {}
 
-gun_catalog.ROTATION_SECONDS = 300
-gun_catalog.SHOP_SIZE = 3
+GunCatalog.ROTATION_SECONDS = 300
+GunCatalog.SHOP_SIZE = 3
 
-gun_catalog.WEAPONS = {
+GunCatalog.WEAPONS = {
 	{
 		id = "GLOCK",
 		display_name = "Glock",
@@ -48,47 +48,47 @@ gun_catalog.WEAPONS = {
 }
 
 local by_id = {}
-for _, weapon in gun_catalog.WEAPONS do
+for _, weapon in GunCatalog.WEAPONS do
 	by_id[weapon.id] = weapon
 end
 
-function gun_catalog.get_weapon(gun_id)
+function GunCatalog.get_weapon(gun_id)
 	return by_id[gun_id]
 end
 
-function gun_catalog.get_all()
-	return gun_catalog.WEAPONS
+function GunCatalog.get_all()
+	return GunCatalog.WEAPONS
 end
 
-function gun_catalog.get_rotation_index(now)
-	return math.floor((now or os.time()) / gun_catalog.ROTATION_SECONDS)
+function GunCatalog.get_rotation_index(now)
+	return math.floor((now or os.time()) / GunCatalog.ROTATION_SECONDS)
 end
 
-function gun_catalog.get_rotation_ends_at(now)
-	local rotation_index = gun_catalog.get_rotation_index(now)
+function GunCatalog.get_rotation_ends_at(now)
+	local rotation_index = GunCatalog.get_rotation_index(now)
 
-	return (rotation_index + 1) * gun_catalog.ROTATION_SECONDS
+	return (rotation_index + 1) * GunCatalog.ROTATION_SECONDS
 end
 
-function gun_catalog.get_shop(now)
+function GunCatalog.get_shop(now)
 	local weapons = {}
-	for _, weapon in gun_catalog.WEAPONS do
+	for _, weapon in GunCatalog.WEAPONS do
 		if weapon.shop_enabled ~= false then
 			table.insert(weapons, weapon)
 		end
 	end
-	local rotation_index = gun_catalog.get_rotation_index(now)
+	local rotation_index = GunCatalog.get_rotation_index(now)
 	local start_index = rotation_index % #weapons + 1
 	local shop = {}
-	for offset = 0, math.min(gun_catalog.SHOP_SIZE, #weapons) - 1 do
+	for offset = 0, math.min(GunCatalog.SHOP_SIZE, #weapons) - 1 do
 		local index = (start_index + offset - 1) % #weapons + 1
 		table.insert(shop, weapons[index].id)
 	end
 	return shop
 end
 
-function gun_catalog.is_in_shop(gun_id, now)
-	for _, shop_gun_id in gun_catalog.get_shop(now) do
+function GunCatalog.is_in_shop(gun_id, now)
+	for _, shop_gun_id in GunCatalog.get_shop(now) do
 		if shop_gun_id == gun_id then
 
 			return true
@@ -98,4 +98,4 @@ function gun_catalog.is_in_shop(gun_id, now)
 	return false
 end
 
-return gun_catalog
+return GunCatalog

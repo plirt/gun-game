@@ -1,4 +1,4 @@
-local config = {
+local Remington = {
 	name = "REMINGTON 870",
 	automatic = false,
 	fire_rate = 50,
@@ -189,4 +189,4 @@ local config = {
 	main_c1 = CFrame.identity
 }
 
-return config
+return Remington

@@ -6,13 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local FixedStepScheduler = require(ReplicatedStorage.Modules.Shared.Framework.FixedStepScheduler)
 local NpcCombatActor = require(script.Parent.Parent.Combat.Actors.NpcCombatActor)
 local NpcThreatService = require(script.Parent.NpcThreatService)
-local npc_aim_controller = require(script.Parent.NpcAimController)
-local npc_animation_controller = require(script.Parent.NpcAnimationController)
-local npc_interaction_controller = require(script.Parent.NpcInteractionController)
-local npc_line_of_sight = require(script.Parent.NpcLineOfSight)
-local npc_navigation_controller = require(script.Parent.NpcNavigationController)
-local npc_values = require(script.Parent.NpcValues)
-local npc_weapon_controller = require(script.Parent.NpcWeaponController)
+local NpcAimController = require(script.Parent.NpcAimController)
+local NpcAnimationController = require(script.Parent.NpcAnimationController)
+local NpcInteractionController = require(script.Parent.NpcInteractionController)
+local NpcLineOfSight = require(script.Parent.NpcLineOfSight)
+local NpcNavigationController = require(script.Parent.NpcNavigationController)
+local NpcValues = require(script.Parent.NpcValues)
+local NpcWeaponController = require(script.Parent.NpcWeaponController)
 
 local NPC_TYPE_NAME = "npc_type"
 
@@ -132,7 +132,7 @@ end
 local function set_next_wander(agent, now)
 	agent.next_wander_at = now + random:NextNumber(WANDER_REPATH_MIN, WANDER_REPATH_MAX)
 	agent.wander_position = random_wander_point(agent)
-	npc_navigation_controller.move_to(agent, agent.wander_position, now, false)
+	NpcNavigationController.move_to(agent, agent.wander_position, now, false)
 end
 
 local function get_alive_target(ctx, agent)
@@ -156,9 +156,9 @@ local function get_alive_target(ctx, agent)
 		if distance > SHOOT_RANGE then
 			return
 		end
-		local fire_origin = npc_weapon_controller.get_fire_origin(agent)
-		local visible = npc_weapon_controller.is_fire_origin_clear(agent, fire_origin)
-			and npc_line_of_sight.can_see_model(
+		local fire_origin = NpcWeaponController.get_fire_origin(agent)
+		local visible = NpcWeaponController.is_fire_origin_clear(agent, fire_origin)
+			and NpcLineOfSight.can_see_model(
 				fire_origin,
 				model,
 				{ agent.npc, agent.gun },
@@ -193,11 +193,11 @@ end
 
 local function has_line_of_sight(agent, target_root)
 	local target_model = target_root and target_root.Parent
-	local fire_origin = npc_weapon_controller.get_fire_origin(agent)
-	if not npc_weapon_controller.is_fire_origin_clear(agent, fire_origin) then
+	local fire_origin = NpcWeaponController.get_fire_origin(agent)
+	if not NpcWeaponController.is_fire_origin_clear(agent, fire_origin) then
 		return false
 	end
-	return npc_line_of_sight.can_see_model(
+	return NpcLineOfSight.can_see_model(
 		fire_origin,
 		target_model,
 		{ agent.npc, agent.gun },
@@ -237,7 +237,7 @@ local function move_like_player(agent, target_root, distance, now)
 
 	if distance > CHASE_DISTANCE then
 		agent.humanoid.WalkSpeed = get_sprint_speed(agent.npc_type)
-		npc_navigation_controller.move_to(agent, target_root.Position, now, true)
+		NpcNavigationController.move_to(agent, target_root.Position, now, true)
 		return
 	end
 
@@ -253,7 +253,7 @@ local function move_like_player(agent, target_root, distance, now)
 		move_position = target_root.Position + right * STRAFE_DISTANCE * strafe_side
 	end
 
-	npc_navigation_controller.move_to(agent, move_position, now, true)
+	NpcNavigationController.move_to(agent, move_position, now, true)
 end
 
 local function update_visual_state(ctx, agent, state_name)
@@ -267,8 +267,8 @@ local function update_visual_state(ctx, agent, state_name)
 
 	agent.last_visual_state = state_name
 
-	npc_interaction_controller.update(ctx, agent, state_name)
-	npc_animation_controller.update(ctx, agent, state_name)
+	NpcInteractionController.update(ctx, agent, state_name)
+	NpcAnimationController.update(ctx, agent, state_name)
 
 	agent.humanoid.Sit = false
 end
@@ -288,7 +288,7 @@ local function update_movement(ctx, agent, now)
 		if not agent.was_stopped then
 			agent.was_stopped = true
 			agent.humanoid.WalkSpeed = 0
-			npc_navigation_controller.stop(agent)
+			NpcNavigationController.stop(agent)
 		end
 		return
 	end
@@ -319,17 +319,17 @@ local function update_movement(ctx, agent, now)
 		local objective_distance = (objective_position - agent.root.Position).Magnitude
 		if objective_distance > 6 then
 			agent.humanoid.WalkSpeed = get_sprint_speed(agent.npc_type)
-			npc_navigation_controller.move_to(agent, objective_position, now, false)
+			NpcNavigationController.move_to(agent, objective_position, now, false)
 		else
 			agent.humanoid.WalkSpeed = get_walk_speed(agent.npc_type)
-			npc_navigation_controller.stop(agent)
+			NpcNavigationController.stop(agent)
 		end
 		return
 	end
 	if now >= agent.next_wander_at then
 		set_next_wander(agent, now)
 	elseif agent.wander_position then
-		npc_navigation_controller.move_to(agent, agent.wander_position, now, false)
+		NpcNavigationController.move_to(agent, agent.wander_position, now, false)
 	end
 end
 
@@ -349,7 +349,7 @@ local function update_combat(ctx, agent, now)
 		return
 	end
 
-	npc_weapon_controller.equip(ctx, agent)
+	NpcWeaponController.equip(ctx, agent)
 
 	if not agent.gun then
 		return
@@ -364,17 +364,17 @@ local function update_combat(ctx, agent, now)
 	face_target(agent, target_root)
 
 	if now >= agent.next_shot_at then
-		local config = npc_weapon_controller.get_config(ctx, agent)
-		local seconds_per_shot = npc_weapon_controller.get_seconds_per_shot(config)
+		local config = NpcWeaponController.get_config(ctx, agent)
+		local seconds_per_shot = NpcWeaponController.get_seconds_per_shot(config)
 		local reaction_noise = agent.random:NextNumber(0.015, 0.08)
 
 		agent.next_shot_at = now + seconds_per_shot + reaction_noise
 
-		npc_weapon_controller.shoot(
+		NpcWeaponController.shoot(
 			ctx,
 			agent,
 			target_root,
-			npc_aim_controller.get_direction(ctx, agent, target_root, config)
+			NpcAimController.get_direction(ctx, agent, target_root, config)
 		)
 	end
 end
@@ -391,13 +391,13 @@ local function setup_agent(ctx, npc)
 		return
 	end
 
-	local npc_type = normalize_npc_type(npc_values.read_string(npc, NPC_TYPE_NAME, "Default"))
-	local gun_id = npc_values.read_string(npc, "gun_id", "")
+	local npc_type = normalize_npc_type(NpcValues.read_string(npc, NPC_TYPE_NAME, "Default"))
+	local gun_id = NpcValues.read_string(npc, "gun_id", "")
 
 	local agent = {
 		npc = npc,
 		humanoid = humanoid,
-		animator = npc_values.get_or_create_animator(humanoid),
+		animator = NpcValues.get_or_create_animator(humanoid),
 		root = root,
 		npc_type = npc_type,
 		gun_id = gun_id,
@@ -452,9 +452,9 @@ function NpcAgentService.setup(ctx)
 
 		for npc, agent in agents do
 			if not npc.Parent or agent.humanoid.Health <= 0 then
-				npc_animation_controller.stop(agent)
-				npc_navigation_controller.cleanup(agent)
-				npc_weapon_controller.cleanup(agent)
+				NpcAnimationController.stop(agent)
+				NpcNavigationController.cleanup(agent)
+				NpcWeaponController.cleanup(agent)
 				perception_scheduler:forget(agent)
 				ctx.runtime:get("CombatPipeline"):cancel_actor(npc, "actor_removed")
 				ctx.runtime:get("CombatActorRegistry"):unregister(npc)
@@ -474,7 +474,7 @@ function NpcAgentService.drop_gun(npc, impulse_direction)
 		return false
 	end
 
-	return npc_weapon_controller.drop(agent, impulse_direction)
+	return NpcWeaponController.drop(agent, impulse_direction)
 end
 
 function NpcAgentService.get_agent(npc)

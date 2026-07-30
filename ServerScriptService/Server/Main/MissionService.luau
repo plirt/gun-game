@@ -1,17 +1,17 @@
 local MissionService = {}
 
-local constants = require(script.Parent.ServerConstants)
+local ServerConstants = require(script.Parent.ServerConstants)
 local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
 local npc_folder = script.Parent.Npc
 local NpcThreatService = require(npc_folder.NpcThreatService)
-local npc_values = require(npc_folder.NpcValues)
+local NpcValues = require(npc_folder.NpcValues)
 local PseudoSpawnService = require(script.Parent.PseudoSpawnService)
 
 local active_mission = nil
 local mission_status = nil
 local mission_start_limiter = RemoteRateLimiter.new(
-	constants.MISSION_START_REMOTE_RATE,
-	constants.MISSION_START_REMOTE_BURST
+	ServerConstants.MISSION_START_REMOTE_RATE,
+	ServerConstants.MISSION_START_REMOTE_BURST
 )
 
 local function get_npcs_folder()
@@ -30,12 +30,12 @@ end
 
 local function is_mission_npc(npc, map_id)
 	return npc:IsA("Model")
-		and npc_values.read_bool(npc, "managed_npc", false) == true
-		and npc_values.read_string(npc, "map_id", "") == map_id
+		and NpcValues.read_bool(npc, "managed_npc", false) == true
+		and NpcValues.read_string(npc, "map_id", "") == map_id
 end
 
 local function get_npc_type(npc)
-	return string.lower(npc_values.read_string(npc, "npc_type", "civilian"))
+	return string.lower(NpcValues.read_string(npc, "npc_type", "civilian"))
 end
 
 local function is_enemy_npc(npc)
@@ -103,7 +103,7 @@ end
 
 local function check_completion(ctx)
 	while true do
-		task.wait(constants.MISSION_CHECK_INTERVAL)
+		task.wait(ServerConstants.MISSION_CHECK_INTERVAL)
 
 		local mission = active_mission
 
@@ -130,7 +130,7 @@ function MissionService.start(ctx, map_id, player)
 		end
 	end
 
-	local resolved_map_id = type(map_id) == "string" and map_id ~= "" and map_id or constants.DEFAULT_MAP_ID
+	local resolved_map_id = type(map_id) == "string" and map_id ~= "" and map_id or ServerConstants.DEFAULT_MAP_ID
 	
 	active_mission = {
 		map_id = resolved_map_id,

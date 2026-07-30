@@ -1,18 +1,18 @@
-local ui_attachments = require(script.Parent.UiAttachments)
+local UiAttachments = require(script.Parent.UiAttachments)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local loadout_slots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
-local ui_elements = require(script.Parent.UiElements)
-local ui_shop_inventory = require(script.Parent.UiShopInventory)
+local LoadoutSlots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
+local UiElements = require(script.Parent.UiElements)
+local UiShopInventory = require(script.Parent.UiShopInventory)
 
-local h = ui_elements.h
-local mount = ui_elements.mount
-local label = ui_elements.label
-local button = ui_elements.button
-local micro_label = ui_elements.micro_label
-local panel = ui_elements.panel
+local h = UiElements.h
+local mount = UiElements.mount
+local label = UiElements.label
+local button = UiElements.button
+local micro_label = UiElements.micro_label
+local panel = UiElements.panel
 
-local ui = {}
+local Ui = {}
 
 local BASE_VIEWPORT = Vector2.new(1180, 720)
 local MIN_UI_SCALE = 0.62
@@ -43,7 +43,7 @@ local function scaled_root(child)
 end
 
 local function slot_card(ctx, slot_id)
-	local slot = loadout_slots.get(slot_id)
+	local slot = LoadoutSlots.get(slot_id)
 	local item_id = ctx.shop_state and ctx.shop_state.loadout and ctx.shop_state.loadout[slot_id] or ""
 	local is_active = (ctx.equipped or ctx.active_utility_id ~= nil) and ctx.active_slot == slot_id
 	local item_name = item_id ~= "" and ctx.weapon_name(item_id) or "Empty"
@@ -71,7 +71,7 @@ local function slot_card(ctx, slot_id)
 	}, children)
 end
 
-function ui.setup(_) end
+function Ui.setup(_) end
 
 local function menu_action(text, subtext, selected, on_click, order)
 	return h("TextButton", {
@@ -136,7 +136,7 @@ local function loadout_strip(ctx)
 	local children = {
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	}
-	for _, slot in loadout_slots.get_all() do
+	for _, slot in LoadoutSlots.get_all() do
 		table.insert(children, slot_card(ctx, slot.id))
 	end
 	return h("Frame", {
@@ -333,12 +333,12 @@ end
 local function content_view(ctx)
 	if ctx.menu_view == "attachments" then
 		return panel({ Name = "AttachmentMenuView", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(4, 4, 4) }, {
-			ui_attachments.panel(ctx),
+			UiAttachments.panel(ctx),
 		})
 	elseif ctx.menu_view == "shop" then
-		return ui_shop_inventory.shop_view(ctx)
+		return UiShopInventory.shop_view(ctx)
 	elseif ctx.menu_view == "inventory" then
-		return ui_shop_inventory.inventory_view(ctx)
+		return UiShopInventory.inventory_view(ctx)
 	end
 	return nil
 end
@@ -379,7 +379,7 @@ local function main_menu(ctx)
 	return h("Frame", { Name = "MainMenu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, children)
 end
 
-function ui.render(ctx)
+function Ui.render(ctx)
 	ctx.gui:ClearAllChildren()
 	if not ctx.shop_state then
 		mount(ctx.gui, root_with_overlay(ctx, panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 300, 0, 96) }, {
@@ -407,4 +407,4 @@ function ui.render(ctx)
 		mount(ctx.gui, scaled_root(h("Frame", { Name = "HudLayer", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, children)))
 	end
 end
-return ui
+return Ui

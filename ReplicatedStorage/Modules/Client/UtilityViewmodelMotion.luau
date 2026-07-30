@@ -1,14 +1,14 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local body_camera_motion = require(ReplicatedStorage.Modules.Client.BodyCameraMotion)
-local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
-local gun_motion_math = require(ReplicatedStorage.Modules.Client.GunMotionMath)
-local gun_viewmodel_motion = require(ReplicatedStorage.Modules.Client.GunViewmodelMotion)
+local BodyCameraMotion = require(ReplicatedStorage.Modules.Client.BodyCameraMotion)
+local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local GunMotionMath = require(ReplicatedStorage.Modules.Client.GunMotionMath)
+local GunViewmodelMotion = require(ReplicatedStorage.Modules.Client.GunViewmodelMotion)
 
 local UtilityViewmodelMotion = {}
 
-local body_camera_config = weapon_config.get_defaults()
+local body_camera_config = WeaponConfig.get_defaults()
 
 local UTILITY_CONFIG = {
 	procedural_enabled = true,
@@ -53,7 +53,7 @@ end
 
 function UtilityViewmodelMotion.update(state, movement_state, camera, delta_time)
 	state.movement_state = movement_state
-	local camera_cframe = body_camera_motion.update(
+	local camera_cframe = BodyCameraMotion.update(
 		state,
 		body_camera_config,
 		movement_state,
@@ -63,7 +63,7 @@ function UtilityViewmodelMotion.update(state, movement_state, camera, delta_time
 	)
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = camera_cframe
-	local camera_delta = gun_motion_math.get_camera_delta(state.last_camera_cframe, camera_cframe)
+	local camera_delta = GunMotionMath.get_camera_delta(state.last_camera_cframe, camera_cframe)
 	state.last_camera_cframe = camera_cframe
 	local sway_x = math.clamp(
 		-camera_delta.Y * UTILITY_CONFIG.sway_amount,
@@ -80,13 +80,13 @@ function UtilityViewmodelMotion.update(state, movement_state, camera, delta_time
 		math.clamp(delta_time * UTILITY_CONFIG.sway_speed, 0, 1)
 	)
 	local sway = CFrame.Angles(state.sway_current.X, state.sway_current.Y, 0)
-	local procedural = gun_viewmodel_motion.get_procedural_motion(UTILITY_CONFIG, state, delta_time, 0)
-	local viewmodel_camera_cframe = body_camera_motion.get_viewmodel_cframe(
+	local procedural = GunViewmodelMotion.get_procedural_motion(UTILITY_CONFIG, state, delta_time, 0)
+	local viewmodel_camera_cframe = BodyCameraMotion.get_viewmodel_cframe(
 		state,
 		body_camera_config,
 		camera_cframe
 	)
-	local viewmodel_lean_cframe = body_camera_motion.get_viewmodel_lean_cframe(state)
+	local viewmodel_lean_cframe = BodyCameraMotion.get_viewmodel_lean_cframe(state)
 	return viewmodel_camera_cframe * CFrame.new(UTILITY_CONFIG.body_camera_viewmodel_offset) * viewmodel_lean_cframe,
 		sway * procedural
 end

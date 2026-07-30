@@ -2,9 +2,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayerCharacterWeaponService = {}
 
-local attachment_modifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
-local player_state = require(script.Parent.PlayerState)
-local constants = require(script.Parent.ServerConstants)
+local AttachmentModifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
+local PlayerState = require(script.Parent.PlayerState)
+local ServerConstants = require(script.Parent.ServerConstants)
 local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
 
 local CHARACTER_GUN_NAME = "EquippedCharacterGun"
@@ -15,8 +15,8 @@ local external_idle_tracks = {}
 local external_fire_tracks = {}
 local last_equip_requests = setmetatable({}, { __mode = "k" })
 local equip_remote_limiter = RemoteRateLimiter.new(
-	constants.WEAPON_EQUIP_REMOTE_RATE,
-	constants.WEAPON_EQUIP_REMOTE_BURST
+	ServerConstants.WEAPON_EQUIP_REMOTE_RATE,
+	ServerConstants.WEAPON_EQUIP_REMOTE_BURST
 )
 local EQUIP_REQUEST_INTERVAL = 0.05
 local MUTANT_EXTERNAL_C0 = CFrame.Angles(0, math.rad(-180), 0)
@@ -218,8 +218,8 @@ local function equip_character_gun(ctx, player, gun_name)
 	local gun = template:Clone()
 	gun.Name = CHARACTER_GUN_NAME
 	gun:SetAttribute("gun_name", gun_name)
-	local state = player_state.ensure_player_state(player)
-	attachment_modifier.apply_loadout(gun, state.attachments[gun_name])
+	local state = PlayerState.ensure_player_state(player)
+	AttachmentModifier.apply_loadout(gun, state.attachments[gun_name])
 	gun.Parent = character
 	if not attach_to_character(character, gun, gun_name) then
 		gun:Destroy()
@@ -237,8 +237,8 @@ local function can_equip(ctx, player, gun_name)
 		return false
 	end
 
-	local state = player_state.ensure_player_state(player)
-	return state.inventory[gun_name] and player_state.is_in_loadout(state, gun_name)
+	local state = PlayerState.ensure_player_state(player)
+	return state.inventory[gun_name] and PlayerState.is_in_loadout(state, gun_name)
 end
 
 local function set_equipped(ctx, player, gun_name, equipped)

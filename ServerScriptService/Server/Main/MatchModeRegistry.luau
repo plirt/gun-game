@@ -1,8 +1,8 @@
-local free_for_all = require(script.Parent.match_modes.FreeForAll)
-local king_of_the_hill = require(script.Parent.match_modes.KingOfTheHill)
-local team_death_match = require(script.Parent.match_modes.TeamDeathMatch)
+local FreeForAll = require(script.Parent.match_modes.FreeForAll)
+local KingOfTheHill = require(script.Parent.match_modes.KingOfTheHill)
+local TeamDeathMatch = require(script.Parent.match_modes.TeamDeathMatch)
 
-local match_mode_registry = {}
+local MatchModeRegistry = {}
 
 local ROUND_SECONDS = 300
 local INTERMISSION_SECONDS = 15
@@ -10,17 +10,17 @@ local KILL_LIMIT = 30
 local HILL_SCORE_LIMIT = 100
 
 local MODES = {
-	free_for_all.create({
+	FreeForAll.create({
 		round_seconds = ROUND_SECONDS,
 		intermission_seconds = INTERMISSION_SECONDS,
 		kill_limit = KILL_LIMIT,
 	}),
-	team_death_match.create({
+	TeamDeathMatch.create({
 		round_seconds = ROUND_SECONDS,
 		intermission_seconds = INTERMISSION_SECONDS,
 		kill_limit = KILL_LIMIT,
 	}),
-	king_of_the_hill.create({
+	KingOfTheHill.create({
 		round_seconds = ROUND_SECONDS,
 		intermission_seconds = INTERMISSION_SECONDS,
 		score_limit = HILL_SCORE_LIMIT,
@@ -28,24 +28,24 @@ local MODES = {
 }
 
 local MODULES = {
-	[free_for_all.id] = free_for_all,
-	[king_of_the_hill.id] = king_of_the_hill,
-	[team_death_match.id] = team_death_match,
+	[FreeForAll.id] = FreeForAll,
+	[KingOfTheHill.id] = KingOfTheHill,
+	[TeamDeathMatch.id] = TeamDeathMatch,
 }
 
-function match_mode_registry.get_modes()
+function MatchModeRegistry.get_modes()
 	return MODES
 end
 
-function match_mode_registry.get_module(mode_id: string)
-	return MODULES[mode_id] or free_for_all
+function MatchModeRegistry.get_module(mode_id: string)
+	return MODULES[mode_id] or FreeForAll
 end
 
-function match_mode_registry.get_default_mode()
+function MatchModeRegistry.get_default_mode()
 	return MODES[1]
 end
 
-function match_mode_registry.get_next_mode(mode_index: number)
+function MatchModeRegistry.get_next_mode(mode_index: number)
 	local next_index = mode_index + 1
 	if next_index > #MODES then
 		next_index = 1
@@ -53,4 +53,4 @@ function match_mode_registry.get_next_mode(mode_index: number)
 	return MODES[next_index], next_index
 end
 
-return match_mode_registry
+return MatchModeRegistry

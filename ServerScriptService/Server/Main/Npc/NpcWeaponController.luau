@@ -1,15 +1,15 @@
-local npc_weapon_controller = {}
+local NpcWeaponController = {}
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local npc_values = require(script.Parent.NpcValues)
+local NpcValues = require(script.Parent.NpcValues)
 local NpcThreatService = require(script.Parent.NpcThreatService)
 
-local shot_pattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
-local attachment_modifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
-local weapon_config_resolver = require(script.Parent.Parent.Combat.WeaponConfigResolver)
-local weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local ShotPattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
+local AttachmentModifier = require(ReplicatedStorage.Modules.Shared.AttachmentModifier)
+local WeaponConfigResolver = require(script.Parent.Parent.Combat.WeaponConfigResolver)
+local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
 
 local HELD_GUN_NAME = "HeldGun"
 local LINE_OF_SIGHT_HEIGHT = Vector3.new(0, 1.35, 0)
@@ -62,7 +62,7 @@ local function play_external_idle(agent, gun)
 	if not animation then
 		return
 	end
-	local animator = agent.animator or npc_values.get_or_create_animator(agent.humanoid)
+	local animator = agent.animator or NpcValues.get_or_create_animator(agent.humanoid)
 	if not animator then
 		return
 	end
@@ -151,7 +151,7 @@ local function attach_to_root(npc, gun, gun_name)
 	return true
 end
 
-function npc_weapon_controller.equip(ctx, agent)
+function NpcWeaponController.equip(ctx, agent)
 	if agent.gun and agent.gun.Parent then
 		return agent.gun
 	end
@@ -159,7 +159,7 @@ function npc_weapon_controller.equip(ctx, agent)
 	local held = agent.npc:FindFirstChild(HELD_GUN_NAME)
 	if held then
 		agent.gun = held
-		agent.gun_name = npc_values.read_string(held, "gun_name", "")
+		agent.gun_name = NpcValues.read_string(held, "gun_name", "")
 		play_external_idle(agent, held)
 		return held
 	end
@@ -171,9 +171,9 @@ function npc_weapon_controller.equip(ctx, agent)
 
 	local gun = template:Clone()
 	gun.Name = HELD_GUN_NAME
-	npc_values.write_string(gun, "gun_name", template.Name)
+	NpcValues.write_string(gun, "gun_name", template.Name)
 	agent.attachments = get_npc_attachments(agent.npc)
-	attachment_modifier.apply_loadout(gun, agent.attachments)
+	AttachmentModifier.apply_loadout(gun, agent.attachments)
 	setup_gun_parts(gun, false)
 	gun.Parent = agent.npc
 	if not attach_to_root(agent.npc, gun, template.Name) then
@@ -187,7 +187,7 @@ function npc_weapon_controller.equip(ctx, agent)
 	return gun
 end
 
-function npc_weapon_controller.drop(agent, impulse_direction)
+function NpcWeaponController.drop(agent, impulse_direction)
 	local gun = agent.gun or agent.npc:FindFirstChild(HELD_GUN_NAME)
 	if not gun then
 		return false
@@ -206,7 +206,7 @@ function npc_weapon_controller.drop(agent, impulse_direction)
 	setup_gun_parts(gun, true)
 	gun.Parent = workspace
 	Debris:AddItem(gun, DROPPED_GUN_LIFETIME)
-	local gun_root = npc_values.get_part(gun, { "MAIN", "Handle", "Root" })
+	local gun_root = NpcValues.get_part(gun, { "MAIN", "Handle", "Root" })
 	if gun_root then
 		local direction = impulse_direction
 		if typeof(direction) ~= "Vector3" or direction.Magnitude <= 0.01 then
@@ -222,18 +222,18 @@ function npc_weapon_controller.drop(agent, impulse_direction)
 	return true
 end
 
-function npc_weapon_controller.cleanup(agent)
+function NpcWeaponController.cleanup(agent)
 	stop_external_idle(agent)
 end
 
-function npc_weapon_controller.get_fire_origin(agent)
+function NpcWeaponController.get_fire_origin(agent)
 	local gun = agent.gun
 	if gun then
 		local fire_point = gun:FindFirstChild("FirePoint", true)
 		if fire_point and fire_point:IsA("Attachment") then
 			return fire_point.WorldPosition
 		end
-		local muzzle = npc_values.get_part(gun, { "Muzzle", "Barrel", "MAIN", "Handle" })
+		local muzzle = NpcValues.get_part(gun, { "Muzzle", "Barrel", "MAIN", "Handle" })
 		if muzzle then
 			return muzzle.Position
 		end
@@ -241,8 +241,8 @@ function npc_weapon_controller.get_fire_origin(agent)
 	return agent.root.Position + agent.root.CFrame.LookVector * 2 + LINE_OF_SIGHT_HEIGHT
 end
 
-function npc_weapon_controller.is_fire_origin_clear(agent, origin)
-	origin = origin or npc_weapon_controller.get_fire_origin(agent)
+function NpcWeaponController.is_fire_origin_clear(agent, origin)
+	origin = origin or NpcWeaponController.get_fire_origin(agent)
 	local head = agent.npc:FindFirstChild("Head")
 	local anchor = head and head:IsA("BasePart") and head or agent.root
 	if not anchor or typeof(origin) ~= "Vector3" then
@@ -260,22 +260,22 @@ function npc_weapon_controller.is_fire_origin_clear(agent, origin)
 	return not result or result.Distance + 0.1 >= offset.Magnitude
 end
 
-function npc_weapon_controller.get_config(ctx, agent)
+function NpcWeaponController.get_config(ctx, agent)
 	if not agent.gun or not agent.gun.Parent then
 		return nil
 	end
 
-	local gun_name = npc_values.read_string(agent.gun, "gun_name", agent.gun_name or agent.gun_id or "")
+	local gun_name = NpcValues.read_string(agent.gun, "gun_name", agent.gun_name or agent.gun_id or "")
 	if gun_name == "" then
 		return nil
 	end
 
 	local actor = ctx.runtime:get("CombatActorRegistry"):get(agent.npc)
-	local config = actor and weapon_config_resolver.get_for_actor(actor, gun_name) or nil
+	local config = actor and WeaponConfigResolver.get_for_actor(actor, gun_name) or nil
 	if not config then
 		local module = ctx.gun_configs and ctx.gun_configs:FindFirstChild(gun_name)
 		if module and module:IsA("ModuleScript") then
-			config = weapon_config_resolver.resolve(gun_name, weapon_config.normalize(require(module)), agent.attachments)
+			config = WeaponConfigResolver.resolve(gun_name, WeaponConfig.normalize(require(module)), agent.attachments)
 		end
 	end
 	if not config then
@@ -285,7 +285,7 @@ function npc_weapon_controller.get_config(ctx, agent)
 	return config
 end
 
-function npc_weapon_controller.get_seconds_per_shot(config)
+function NpcWeaponController.get_seconds_per_shot(config)
 	if not config then
 		return 0.35
 	end
@@ -298,11 +298,11 @@ function npc_weapon_controller.get_seconds_per_shot(config)
 	return 0.35
 end
 
-function npc_weapon_controller.shoot(ctx, agent, target_root, direction)
+function NpcWeaponController.shoot(ctx, agent, target_root, direction)
 	if NpcThreatService.is_stunned(agent.npc) then
 		return false
 	end
-	local config = npc_weapon_controller.get_config(ctx, agent)
+	local config = NpcWeaponController.get_config(ctx, agent)
 	if not config then
 		return false
 	end
@@ -310,11 +310,11 @@ function npc_weapon_controller.shoot(ctx, agent, target_root, direction)
 	if gun_name == "" then
 		return false
 	end
-	local origin = npc_weapon_controller.get_fire_origin(agent)
-	if not npc_weapon_controller.is_fire_origin_clear(agent, origin) then
+	local origin = NpcWeaponController.get_fire_origin(agent)
+	if not NpcWeaponController.is_fire_origin_clear(agent, origin) then
 		return false
 	end
-	local pellet_directions = shot_pattern.build_npc_directions(direction, config, agent.random)
+	local pellet_directions = ShotPattern.build_npc_directions(direction, config, agent.random)
 	local result = ctx.runtime:get("CombatPipeline"):activate(agent.npc, "Hitscan", {
 		item_id = gun_name,
 		origin = origin,
@@ -325,5 +325,5 @@ function npc_weapon_controller.shoot(ctx, agent, target_root, direction)
 	})
 	return result.ok == true
 end
-return npc_weapon_controller
+return NpcWeaponController
 

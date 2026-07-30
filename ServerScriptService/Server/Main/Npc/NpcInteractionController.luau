@@ -1,4 +1,4 @@
-local npc_interaction_controller = {}
+local NpcInteractionController = {}
 
 local NpcThreatService = require(script.Parent.NpcThreatService)
 
@@ -26,7 +26,7 @@ local function can_ziptie(agent, player, prompt)
 	return true
 end
 
-function npc_interaction_controller.get_or_create_ziptie_prompt(agent)
+function NpcInteractionController.get_or_create_ziptie_prompt(agent)
 	local prompt = agent.root:FindFirstChild(ZIPTIE_PROMPT_NAME)
 	if prompt then
 		return prompt
@@ -50,15 +50,15 @@ function npc_interaction_controller.get_or_create_ziptie_prompt(agent)
 	return prompt
 end
 
-function npc_interaction_controller.update(_, agent, state_name)
+function NpcInteractionController.update(_, agent, state_name)
 	local prompt = agent.root:FindFirstChild(ZIPTIE_PROMPT_NAME)
 	if prompt then
 		prompt.Enabled = state_name == "kneeling"
 	end
 	if state_name == "kneeling" then
-		npc_interaction_controller.get_or_create_ziptie_prompt(agent).Enabled = true
+		NpcInteractionController.get_or_create_ziptie_prompt(agent).Enabled = true
 	end
 end
-return npc_interaction_controller
+return NpcInteractionController
 
 

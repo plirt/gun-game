@@ -1,4 +1,4 @@
-local ui_state_machine = {}
+local UiStateMachine = {}
 
 export type UiFlowState = "first_join" | "menu" | "spawning" | "alive" | "dying" | "dead"
 
@@ -11,7 +11,7 @@ local ALLOWED: { [UiFlowState]: { [UiFlowState]: boolean } } = {
 	dead = { menu = true, spawning = true },
 }
 
-function ui_state_machine.set(ctx, next_state: UiFlowState): boolean
+function UiStateMachine.set(ctx, next_state: UiFlowState): boolean
 	local current_state = ctx.ui_flow_state or "first_join"
 	if current_state == next_state then
 		return true
@@ -26,8 +26,8 @@ function ui_state_machine.set(ctx, next_state: UiFlowState): boolean
 	return true
 end
 
-function ui_state_machine.can_accept_weapon_input(ctx): boolean
+function UiStateMachine.can_accept_weapon_input(ctx): boolean
 	return ctx.ui_flow_state == "alive" and not ctx.menu_open and not ctx.shop_open and not ctx.attachments_open
 end
 
-return ui_state_machine
+return UiStateMachine

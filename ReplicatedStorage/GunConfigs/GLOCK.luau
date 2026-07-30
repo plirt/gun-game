@@ -1,4 +1,4 @@
-local config = {
+local Glock = {
 	name = "Glock",
 	automatic = false,
 	fire_rate = 280,
@@ -181,5 +181,5 @@ local config = {
 	main_c0 = CFrame.new(0.445, -1, -5.683) * CFrame.Angles(0, math.rad(-180), 0),
 	main_c1 = CFrame.identity,
 }
-return config
+return Glock
 

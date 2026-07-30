@@ -1,15 +1,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local shot_pattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
-local constants = require(script.Parent.ServerConstants)
-local weapon_runtime_store = require(script.Parent.WeaponRuntimeStore)
+local ShotPattern = require(ReplicatedStorage.Modules.Shared.ShotPattern)
+local ServerConstants = require(script.Parent.ServerConstants)
+local WeaponRuntimeStore = require(script.Parent.WeaponRuntimeStore)
 local PlayerMovementService = require(script.Parent.PlayerMovementService)
 local CombatTypes = require(script.Parent.CombatTypes)
 
 type WeaponConfig = CombatTypes.WeaponConfig
 type WeaponRuntimeState = CombatTypes.WeaponRuntimeState
 
-local weapon_fire_validator = {}
+local WeaponFireValidator = {}
 local server_random = Random.new()
 
 export type FireValidationResult = {
@@ -61,7 +61,7 @@ local function normalize_direction(direction: any): Vector3?
 	if typeof(direction) ~= "Vector3" then
 		return nil
 	end
-	if direction.Magnitude < constants.VALID_DIRECTION_MIN_MAGNITUDE or direction.Magnitude > constants.VALID_DIRECTION_MAX_MAGNITUDE then
+	if direction.Magnitude < ServerConstants.VALID_DIRECTION_MIN_MAGNITUDE or direction.Magnitude > ServerConstants.VALID_DIRECTION_MAX_MAGNITUDE then
 		return nil
 	end
 	return direction.Unit
@@ -73,16 +73,16 @@ local function validate_fire_time(fire_time: any): number?
 	if type(fire_time) ~= "number" then
 		return nil
 	end
-	if fire_time > now + constants.LAG_COMPENSATION_FUTURE_GRACE then
+	if fire_time > now + ServerConstants.LAG_COMPENSATION_FUTURE_GRACE then
 		return nil
 	end
-	if fire_time < now - constants.LAG_COMPENSATION_MAX_FIRE_AGE_SECONDS then
+	if fire_time < now - ServerConstants.LAG_COMPENSATION_MAX_FIRE_AGE_SECONDS then
 		return nil
 	end
 	return fire_time
 end
 
-function weapon_fire_validator.validate(player: Player, gun_name: any, origin: any, base_direction_payload: any, fire_time: any): FireValidationResult
+function WeaponFireValidator.validate(player: Player, gun_name: any, origin: any, base_direction_payload: any, fire_time: any): FireValidationResult
 	if player:GetAttribute("ragdolled") == true then
 		return reject("ragdolled")
 	end
@@ -93,7 +93,7 @@ function weapon_fire_validator.validate(player: Player, gun_name: any, origin: a
 	if not validated_fire_time then
 		return reject("bad_fire_time")
 	end
-	local bundle = weapon_runtime_store.get_bundle(player, gun_name)
+	local bundle = WeaponRuntimeStore.get_bundle(player, gun_name)
 	if not bundle then
 		return reject("weapon_unavailable")
 	end
@@ -105,20 +105,20 @@ function weapon_fire_validator.validate(player: Player, gun_name: any, origin: a
 	if not character or not origin_part then
 		return reject("character_unavailable")
 	end
-	if (origin - origin_part.Position).Magnitude > constants.MAX_REMOTE_ORIGIN_DISTANCE then
+	if (origin - origin_part.Position).Magnitude > ServerConstants.MAX_REMOTE_ORIGIN_DISTANCE then
 		origin = origin_part.Position
 	end
 	if not is_origin_clear(character, origin_part, origin) then
 		return reject("origin_occluded")
 	end
 	local now = os.clock()
-	local can_fire, reason = weapon_runtime_store.can_consume_fire(bundle.weapon_state, bundle.config, now, constants.WEAPON_FIRE_RATE_GRACE_MULTIPLIER)
+	local can_fire, reason = WeaponRuntimeStore.can_consume_fire(bundle.weapon_state, bundle.config, now, ServerConstants.WEAPON_FIRE_RATE_GRACE_MULTIPLIER)
 	if not can_fire then
 		return reject(reason or "fire_rejected")
 	end
-	local spread_heat = weapon_runtime_store.get_next_spread_heat(bundle.weapon_state, bundle.config, now)
-	local aiming = PlayerMovementService.is_aiming(player, constants.WEAPON_AIM_STALE_SECONDS)
-	local directions = shot_pattern.build_weapon_directions(
+	local spread_heat = WeaponRuntimeStore.get_next_spread_heat(bundle.weapon_state, bundle.config, now)
+	local aiming = PlayerMovementService.is_aiming(player, ServerConstants.WEAPON_AIM_STALE_SECONDS)
+	local directions = ShotPattern.build_weapon_directions(
 		base_direction,
 		bundle.config,
 		aiming,
@@ -139,4 +139,4 @@ function weapon_fire_validator.validate(player: Player, gun_name: any, origin: a
 	}
 end
 
-return weapon_fire_validator
+return WeaponFireValidator

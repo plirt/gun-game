@@ -1,6 +1,6 @@
-local attachment_effects = require(script.Parent.AttachmentEffects)
+local AttachmentEffects = require(script.Parent.AttachmentEffects)
 
-local attachment_catalog = {}
+local AttachmentCatalog = {}
 
 local SLOT_ORDER = { "Sight", "Grip", "Barrel" }
 local SLOT_INFO = {
@@ -98,7 +98,7 @@ local function score_from_modifiers(attachment_type, modifiers)
 	return score
 end
 
-function attachment_catalog.get_slot_info(attachment_type)
+function AttachmentCatalog.get_slot_info(attachment_type)
 	local info = slot_info(attachment_type)
 	return {
 		order = info.order,
@@ -109,22 +109,22 @@ function attachment_catalog.get_slot_info(attachment_type)
 	}
 end
 
-function attachment_catalog.get_slot_order(attachment_type)
+function AttachmentCatalog.get_slot_order(attachment_type)
 	return slot_info(attachment_type).order
 end
 
-function attachment_catalog.get_slot_color(attachment_type)
+function AttachmentCatalog.get_slot_color(attachment_type)
 	return slot_info(attachment_type).color
 end
 
-function attachment_catalog.get_slot_short(attachment_type)
+function AttachmentCatalog.get_slot_short(attachment_type)
 	return slot_info(attachment_type).short
 end
 
-function attachment_catalog.sort_types(types)
+function AttachmentCatalog.sort_types(types)
 	table.sort(types, function(a, b)
-		local order_a = attachment_catalog.get_slot_order(a)
-		local order_b = attachment_catalog.get_slot_order(b)
+		local order_a = AttachmentCatalog.get_slot_order(a)
+		local order_b = AttachmentCatalog.get_slot_order(b)
 		if order_a == order_b then
 			return a < b
 		end
@@ -133,12 +133,12 @@ function attachment_catalog.sort_types(types)
 	return types
 end
 
-function attachment_catalog.get_known_slots()
+function AttachmentCatalog.get_known_slots()
 	return table.clone(SLOT_ORDER)
 end
 
-function attachment_catalog.describe_attachment(attachment)
-	local effect = attachment_effects.describe(attachment.name)
+function AttachmentCatalog.describe_attachment(attachment)
+	local effect = AttachmentEffects.describe(attachment.name)
 	local attachment_type = attachment.type
 	local info = slot_info(attachment_type)
 	local description = effect and effect.description or (info.label .. " attachment")
@@ -155,13 +155,13 @@ function attachment_catalog.describe_attachment(attachment)
 	}
 end
 
-function attachment_catalog.get_build_score(attachments)
+function AttachmentCatalog.get_build_score(attachments)
 	local score = { ads = 0.5, control = 0.5, spread = 0.5 }
 	local count = 0
 	for attachment_type, attachment_name in attachments or {} do
 		if attachment_name and attachment_name ~= "" then
 			local info = slot_info(attachment_type)
-			local effect = attachment_effects.describe(attachment_name)
+			local effect = AttachmentEffects.describe(attachment_name)
 			local attachment_score = score_from_modifiers(attachment_type, effect and effect.modifiers)
 			score.ads += attachment_score.ads - 0.5
 			score.control += attachment_score.control - 0.5
@@ -178,6 +178,6 @@ function attachment_catalog.get_build_score(attachments)
 		spread = math.clamp(score.spread, 0.08, 1),
 	}
 end
-return attachment_catalog
+return AttachmentCatalog
 
 

@@ -1,4 +1,4 @@
-local replay_lethal_data_codec = {}
+local ReplayLethalDataCodec = {}
 
 local VALID_EVENT_TYPES = {
 	weapon_activated = true,
@@ -81,7 +81,7 @@ local function sanitize_combat_events(payload, max_events)
 	return combat_events
 end
 
-function replay_lethal_data_codec.sanitize(payload, max_camera_samples, max_combat_events)
+function ReplayLethalDataCodec.sanitize(payload, max_camera_samples, max_combat_events)
 	if type(payload) ~= "table"
 		or typeof(payload.origin) ~= "Vector3"
 		or typeof(payload.hit_position) ~= "Vector3"
@@ -104,4 +104,4 @@ function replay_lethal_data_codec.sanitize(payload, max_camera_samples, max_comb
 	}
 end
 
-return replay_lethal_data_codec
+return ReplayLethalDataCodec

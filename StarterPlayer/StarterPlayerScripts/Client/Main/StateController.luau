@@ -1,9 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local gun_state_machine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
+local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
 
-local state_controller = {}
+local StateController = {}
 
-function state_controller.setup(ctx)
+function StateController.setup(ctx)
 	function ctx.catalog()
 		local by_id = {}
 		if ctx.shop_state then
@@ -89,7 +89,7 @@ function state_controller.setup(ctx)
 	end
 end
 
-function state_controller.start(ctx)
+function StateController.start(ctx)
 	local weapon_state_remote = ctx.remotes:WaitForChild("WeaponState")
 	weapon_state_remote.OnClientEvent:Connect(function(payload)
 		if type(payload) ~= "table" or type(payload.gun_name) ~= "string" then
@@ -113,7 +113,7 @@ function state_controller.start(ctx)
 		if payload.reloading ~= true and manager.reloading then
 			manager.reload_token += 1
 			manager.reloading = false
-			gun_state_machine.set(manager, "idle")
+			GunStateMachine.set(manager, "idle")
 		end
 	end)
 
@@ -159,4 +159,4 @@ function state_controller.start(ctx)
 		end
 	end)
 end
-return state_controller
+return StateController

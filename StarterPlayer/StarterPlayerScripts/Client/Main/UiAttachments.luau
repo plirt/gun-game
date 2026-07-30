@@ -1,21 +1,21 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local attachment_catalog = require(ReplicatedStorage.Modules.Shared.AttachmentCatalog)
-local ui_elements = require(script.Parent.UiElements)
-local ui_previews = require(script.Parent.UiPreviews)
+local AttachmentCatalog = require(ReplicatedStorage.Modules.Shared.AttachmentCatalog)
+local UiElements = require(script.Parent.UiElements)
+local UiPreviews = require(script.Parent.UiPreviews)
 
-local h = ui_elements.h
-local label = ui_elements.label
-local button = ui_elements.button
-local micro_label = ui_elements.micro_label
-local panel = ui_elements.panel
-local stat_bar = ui_elements.stat_bar
-local gun_preview = ui_previews.gun_preview
+local h = UiElements.h
+local label = UiElements.label
+local button = UiElements.button
+local micro_label = UiElements.micro_label
+local panel = UiElements.panel
+local stat_bar = UiElements.stat_bar
+local gun_preview = UiPreviews.gun_preview
 
-local ui_attachments = {}
+local UiAttachments = {}
 
 local function type_accent(attachment_type)
-	return attachment_catalog.get_slot_order(attachment_type) % 2 == 0 and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(170, 170, 170)
+	return AttachmentCatalog.get_slot_order(attachment_type) % 2 == 0 and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(170, 170, 170)
 end
 
 local function copy_attachments(attachments)
@@ -29,12 +29,12 @@ end
 local function slot_marker(attachment_type, selected, installed)
 	local accent = type_accent(attachment_type)
 	return h("Frame", { BackgroundColor3 = selected and accent or Color3.fromRGB(24, 24, 24), BorderColor3 = installed and accent or Color3.fromRGB(70, 70, 70), BorderSizePixel = 1, Size = UDim2.fromOffset(42, 42) }, {
-		h("TextLabel", { BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = attachment_catalog.get_slot_short(attachment_type), TextColor3 = selected and Color3.fromRGB(0, 0, 0) or accent, TextSize = 20, Size = UDim2.fromScale(1, 1) }),
+		h("TextLabel", { BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = AttachmentCatalog.get_slot_short(attachment_type), TextColor3 = selected and Color3.fromRGB(0, 0, 0) or accent, TextSize = 20, Size = UDim2.fromScale(1, 1) }),
 	})
 end
 
 local function attachment_option_card(ctx, gun_id, attachment, selected, order)
-	local data = attachment_catalog.describe_attachment(attachment)
+	local data = AttachmentCatalog.describe_attachment(attachment)
 	local accent = data.color
 	local text_color = selected and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(245, 245, 245)
 	local muted_color = selected and Color3.fromRGB(45, 45, 45) or Color3.fromRGB(160, 160, 160)
@@ -71,7 +71,7 @@ local function attachment_option_card(ctx, gun_id, attachment, selected, order)
 	})
 end
 
-function ui_attachments.panel(ctx)
+function UiAttachments.panel(ctx)
 	local gun_id = ctx.get_selected_attachment_gun and ctx.get_selected_attachment_gun() or ctx.active_gun_id
 	local attachments = gun_id and ctx.weapon_attachments[gun_id] or {}
 	local manager = gun_id and ctx.managers[gun_id]
@@ -87,7 +87,7 @@ function ui_attachments.panel(ctx)
 		end
 		table.insert(grouped[attachment.type], attachment)
 	end
-	attachment_catalog.sort_types(types)
+	AttachmentCatalog.sort_types(types)
 	local selected_type = ctx.selected_attachment_type or types[1] or "Sight"
 	if selected_type and not grouped[selected_type] then
 		selected_type = types[1] or "Sight"
@@ -155,7 +155,7 @@ function ui_attachments.panel(ctx)
 			}),
 		}))
 	end
-	local preview_score = attachment_catalog.get_build_score(preview_attachments)
+	local preview_score = AttachmentCatalog.get_build_score(preview_attachments)
 	local preview_children = {
 		h("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }),
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -197,4 +197,4 @@ function ui_attachments.panel(ctx)
 	})
 end
 
-return ui_attachments
+return UiAttachments
