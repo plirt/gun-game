@@ -20,7 +20,7 @@ type RemoteFolder = Folder & {
 	WeaponReplicate: UnreliableRemoteEvent,
 }
 
-type Context = {
+type ProjectilePresentation = {
 	player: Player,
 	remotes: RemoteFolder,
 	replay_active: boolean?,
@@ -97,7 +97,7 @@ local function get_shooter_exclusion(shooter: Instance): Instance?
 	return nil
 end
 
-local function apply_near_miss_suppression(scope: Context, shooter: Instance, origin: Vector3, direction: Vector3, config)
+local function apply_near_miss_suppression(scope: ProjectilePresentation, shooter: Instance, origin: Vector3, direction: Vector3, config)
 	if not scope.ApplySuppression then
 		return
 	end
@@ -160,7 +160,7 @@ local function play_shoot_sound(gun: Instance?)
 	end)
 end
 
-local function process_shot(scope: Context, shot)
+local function process_shot(scope: ProjectilePresentation, shot)
 	if scope.replay_active then
 		return
 	end
@@ -230,7 +230,7 @@ local function process_shot(scope: Context, shot)
 	end
 end
 
-function RemoteProjectileController.Setup(scope: Context)
+function RemoteProjectileController.Setup(scope: ProjectilePresentation)
 	local pending_shots = {}
 	local next_shot_index = 1
 	local processing_scheduled = false

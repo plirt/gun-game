@@ -1,6 +1,9 @@
 local NpcLineOfSight = {}
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local NpcRegistry = require(script.Parent.NpcRegistry)
+local WeaponMath = require(ReplicatedStorage.Modules.Shared.WeaponMath)
 
 local TARGET_OFFSETS = {
 	Vector3.new(0, 1.45, 0),
@@ -58,12 +61,12 @@ function NpcLineOfSight.IsNpcModel(model)
 	return get_alive_humanoid(model) ~= nil and NpcRegistry.IsManaged(model)
 end
 
-function NpcLineOfSight.FindNpcFromInstance(sight_math, instance)
+function NpcLineOfSight.FindNpcFromInstance(instance)
 	if not instance then
 		return nil, nil
 	end
 
-	local humanoid = sight_math.weapon_math.FindHumanoid(instance)
+	local humanoid = WeaponMath.FindHumanoid(instance)
 	local model = humanoid and humanoid.Parent
 	if NpcLineOfSight.IsNpcModel(model) then
 		return model, humanoid
@@ -71,7 +74,7 @@ function NpcLineOfSight.FindNpcFromInstance(sight_math, instance)
 	return nil, nil
 end
 
-function NpcLineOfSight.FirstNpcInDirection(sight_math, origin, direction, range, exclude_instances)
+function NpcLineOfSight.FirstNpcInDirection(origin, direction, range, exclude_instances)
 	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or type(range) ~= "number" then
 		return nil, nil, nil
 	end
@@ -84,7 +87,7 @@ function NpcLineOfSight.FirstNpcInDirection(sight_math, origin, direction, range
 		return nil, nil, nil
 	end
 
-	local npc, humanoid = NpcLineOfSight.FindNpcFromInstance(sight_math, result.Instance)
+	local npc, humanoid = NpcLineOfSight.FindNpcFromInstance(result.Instance)
 	return npc, humanoid, result
 end
 

@@ -191,7 +191,7 @@ local function claim_network_ownership(root: BasePart, player: Player)
 	end)
 end
 
-local function configure_character(movement_runtime, player: Player, character: Model)
+local function configure_character(player: Player, character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
 	local root = character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 5)
 	if not humanoid or not root or not root:IsA("BasePart") then
@@ -409,12 +409,12 @@ local function process_command(snapshot_remote, player, sequence, delta_time, mo
 	end
 end
 
-local function setup_player(movement_runtime, player: Player)
+local function setup_player(player: Player)
 	if player.Character then
-		task.defer(configure_character, movement_runtime, player, player.Character)
+		task.defer(configure_character, player, player.Character)
 	end
 	player.CharacterAdded:Connect(function(character)
-		configure_character(movement_runtime, player, character)
+		configure_character(player, character)
 	end)
 end
 
@@ -425,9 +425,7 @@ function PlayerMovementService.IsAiming(player: Player, stale_seconds: number): 
 		and os.clock() - state.last_command_at <= stale_seconds
 end
 
-function PlayerMovementService.Setup(movement_runtime)
-	local command_remote = movement_runtime.remote_map.MovementCommand
-	local snapshot_remote = movement_runtime.remote_map.MovementSnapshot
+function PlayerMovementService.Setup(players, command_remote, snapshot_remote)
 	command_remote.OnServerEvent:Connect(function(player, payload_or_sequence, delta_time, move_direction, crouching, sprinting, aiming)
 		if not RemoteRateLimiter.Allow(movement_remote_limiter, player) then
 			return
@@ -457,13 +455,13 @@ function PlayerMovementService.Setup(movement_runtime)
 		process_command(snapshot_remote, player, payload_or_sequence, delta_time, move_direction, crouching, sprinting, aiming, 0)
 	end)
 
-	for _, player in movement_runtime.Players:GetPlayers() do
-		setup_player(movement_runtime, player)
+	for _, player in players:GetPlayers() do
+		setup_player(player)
 	end
-	movement_runtime.Players.PlayerAdded:Connect(function(player)
-		setup_player(movement_runtime, player)
+	players.PlayerAdded:Connect(function(player)
+		setup_player(player)
 	end)
-	movement_runtime.Players.PlayerRemoving:Connect(function(player)
+	players.PlayerRemoving:Connect(function(player)
 		movement_states[player] = nil
 		movement_generations[player] = nil
 		RemoteRateLimiter.Clear(movement_remote_limiter, player)

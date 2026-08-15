@@ -18,6 +18,8 @@ local camera_histories = setmetatable({}, { __mode = "k" })
 local last_camera_sample_at = setmetatable({}, { __mode = "k" })
 local event_archive = nil
 local lethal_connection = nil
+local players_service = nil
+local death_replay_data_remote = nil
 
 local function is_finite_number(value)
 	return type(value) == "number"
@@ -128,9 +130,9 @@ local function get_killer_name(attacker)
 	return attacker.Name
 end
 
-function ReplayService.NotifyLethalShot(replay_runtime, attacker, humanoid, application, gun_name)
+function ReplayService.NotifyLethalShot(attacker, humanoid, application, gun_name)
 	local victim_character = humanoid.Parent
-	local victim = victim_character and replay_runtime.Players:GetPlayerFromCharacter(victim_character)
+	local victim = victim_character and players_service:GetPlayerFromCharacter(victim_character)
 	if not victim or not victim.Parent or not attacker or attacker == victim then
 		return
 	end
@@ -142,7 +144,7 @@ function ReplayService.NotifyLethalShot(replay_runtime, attacker, humanoid, appl
 		if not victim.Parent then
 			return
 		end
-		replay_runtime.death_replay_data_remote:FireClient(victim, {
+		death_replay_data_remote:FireClient(victim, {
 			version = 3,
 			lethal_time = lethal_time,
 			killer_user_id = killer_player and killer_player.UserId or nil,
@@ -161,23 +163,21 @@ function ReplayService.NotifyLethalShot(replay_runtime, attacker, humanoid, appl
 	end
 end
 
-function ReplayService.Setup(replay_runtime)
-	replay_runtime.replay_camera_snapshot_remote = replay_runtime.remote_map.ReplayCameraSnapshot
-	replay_runtime.death_replay_data_remote = replay_runtime.remote_map.DeathReplayData
-	local event_stream = replay_runtime.combat_event_stream
+function ReplayService.Setup(players, replay_camera_snapshot_remote, replay_data_remote, event_stream)
+	players_service = players
+	death_replay_data_remote = replay_data_remote
 	event_archive = ReplayEventArchive.New(event_stream, CAMERA_HISTORY_SECONDS, 256)
 	lethal_connection = event_stream:Subscribe("lethal_hit", function(event)
-		ReplayService.NotifyLethalShot(replay_runtime, event.actor, event.humanoid, {
+		ReplayService.NotifyLethalShot(event.actor, event.humanoid, {
 			origin = event.origin,
 			position = event.position,
 			direction = event.direction,
 		}, event.item_id)
 	end)
-
-	replay_runtime.replay_camera_snapshot_remote.OnServerEvent:Connect(function(player, payload)
+	replay_camera_snapshot_remote.OnServerEvent:Connect(function(player, payload)
 		record_camera_sample(player, payload)
 	end)
-	replay_runtime.Players.PlayerRemoving:Connect(function(player)
+	players.PlayerRemoving:Connect(function(player)
 		camera_histories[player] = nil
 		last_camera_sample_at[player] = nil
 	end)

@@ -92,8 +92,6 @@ function Main.Start()
 		shop_open = false,
 		attachments_open = false,
 		equipped = false,
-		firing = false,
-		fire_loop_running = false,
 		active_slot = nil,
 		active_gun_id = nil,
 		active_gun = nil,
@@ -115,7 +113,7 @@ function Main.Start()
 		"managers", "weapon_attachments", "shop_state", "state_received_at", "status_message",
 		"menu_open", "menu_unlocked_by_death", "ui_flow_state", "death_fade_alpha",
 		"respawn_menu_pending", "has_spawned_once", "auto_equipped", "menu_view",
-		"shop_open", "attachments_open", "equipped", "firing", "fire_loop_running",
+		"shop_open", "attachments_open", "equipped",
 		"active_slot", "active_gun_id", "active_gun", "active_utility_id",
 		"pending_utility_slot", "pending_utility_use", "grenade_throw_pending", "ragdolled",
 		"replay_capture_pending", "replay_active", "replay_death_time", "replay_post_death_seconds",
@@ -150,12 +148,12 @@ function Main.Start()
 		death_replay = bind_scope("DeathReplayController", "equipped menu_open player RecordReplayShot remotes Render replay_active replay_capture_pending replay_death_time replay_post_death_seconds SkipDeathReplay StartDeathReplay"),
 		remote_projectile = bind_scope("RemoteProjectileController", "ApplySuppression player RecordReplayShot remotes replay_active"),
 		grenade = bind_scope("GrenadeController", "active_gun active_gun_id active_slot active_utility_id attachments_open EquipGrenade EquipSlot equipped grenade_animation_track grenade_held_model grenade_motion_state grenade_previous_camera_type grenade_throw_pending menu_open movement_state pending_utility_slot pending_utility_use player ragdolled remotes Render ReplicatedStorage RunService shop_open status_message SyncMouse ThrowGrenade ui_flow UnequipGrenade UseActiveUtility"),
-		ragdoll = bind_scope("RagdollController", "active_gun active_gun_id active_slot active_utility_id EquipSlot equipped firing grenade_throw_pending pending_utility_slot pending_utility_use player ragdolled remotes Render SyncMouse UnequipGrenade"),
+		ragdoll = bind_scope("RagdollController", "active_gun active_gun_id active_slot active_utility_id EquipSlot equipped grenade_throw_pending pending_utility_slot pending_utility_use player ragdolled remotes Render SyncMouse UnequipGrenade"),
 		state = bind_scope("StateController", "active_slot auto_equipped BackpackMap Catalog CELL_GAP CELL_SIZE dragging EquipSlot FormatTime GRID_COLUMNS GridPixelSize GRID_ROWS IsPacked managers menu_open Owns player remotes Render RequestState ServerNow shop_state state_received_at status_message weapon_attachments WeaponData WeaponName"),
 		mouse = bind_scope("MouseController", "active_utility_id attachments_open default_mouse_behavior default_mouse_icon_enabled equipped menu_open mouse_unlocked Render RunService SetMouseUnlocked shop_open SyncMouse UserInputService"),
-		loadout = bind_scope("LoadoutController", "active_gun active_gun_id active_slot active_utility_id CanStartMatch CleanupCameraViewmodels DestroyAllGunManagers EquipGrenade equip_request_token EquipSlot equipped fire_loop_running firing gun_manager loadout_busy managers menu_open movement_state pending_utility_slot pending_utility_use player ragdolled RecordReplayShot RefreshActiveWeapon remotes Render RunFireLoop RunService SetMenuOpen shop_state StartMatch status_message SyncMouse ui_flow UnequipCurrent UnequipGrenade weapon_attachments weapon_swap_token"),
-		death_flow = bind_scope("LoadoutDeathFlow", "active_gun active_gun_id active_slot attachments_open death_fade_alpha DestroyAllGunManagers equipped firing has_spawned_once menu_open menu_unlocked_by_death menu_view player preview_attachment remotes Render replay_active replay_capture_pending replay_death_time replay_post_death_seconds respawn_menu_pending SetMenuOpen shop_open StartDeathReplay SyncMouse ui_flow"),
-		loadout_menu = bind_scope("LoadoutMenuController", "active_gun active_gun_id attachment_modifier attachments_open ClearAttachmentPreview ClearDragGhost dragging firing GetSelectedAttachmentGun managers menu_open menu_unlocked_by_death menu_view OpenMenuView preview_attachment Render ReplicatedStorage RequestState selected_attachment_gun_id selected_attachment_type SetAttachmentPreview SetAttachmentsOpen SetMenuOpen SetSelectedAttachmentGun SetSelectedAttachmentType SetShopOpen SetWeaponAttachment shop_open shop_state status_message SyncMouse ui_flow UnequipGrenade weapon_attachments WeaponName"),
+		loadout = bind_scope("LoadoutController", "active_gun active_gun_id active_slot active_utility_id CanStartMatch CleanupCameraViewmodels DestroyAllGunManagers EquipGrenade equip_request_token EquipSlot equipped gun_manager loadout_busy managers menu_open movement_state pending_utility_slot pending_utility_use player ragdolled RecordReplayShot RefreshActiveWeapon remotes Render RunService SetMenuOpen shop_state StartMatch status_message SyncMouse ui_flow UnequipCurrent UnequipGrenade weapon_attachments weapon_swap_token"),
+		death_flow = bind_scope("LoadoutDeathFlow", "active_gun active_gun_id active_slot attachments_open death_fade_alpha DestroyAllGunManagers equipped has_spawned_once menu_open menu_unlocked_by_death menu_view player preview_attachment remotes Render replay_active replay_capture_pending replay_death_time replay_post_death_seconds respawn_menu_pending SetMenuOpen shop_open StartDeathReplay SyncMouse ui_flow"),
+		loadout_menu = bind_scope("LoadoutMenuController", "active_gun active_gun_id attachment_modifier attachments_open ClearAttachmentPreview ClearDragGhost dragging GetSelectedAttachmentGun managers menu_open menu_unlocked_by_death menu_view OpenMenuView preview_attachment Render ReplicatedStorage RequestState selected_attachment_gun_id selected_attachment_type SetAttachmentPreview SetAttachmentsOpen SetMenuOpen SetSelectedAttachmentGun SetSelectedAttachmentType SetShopOpen SetWeaponAttachment shop_open shop_state status_message SyncMouse ui_flow UnequipGrenade weapon_attachments WeaponName"),
 		drag = bind_scope("DragController", "CELL_GAP CELL_SIZE ClearDragGhost drag_ghost drag_layer dragging DropDrag GRID_COLUMNS GridPixelSize GRID_ROWS gui player RefreshActiveWeapon Render RequestState RunService shop_state StartDrag UserInputService WeaponData"),
 		ui = bind_scope("Ui", "active_slot active_utility_id attachments_open CanStartMatch death_fade_alpha EquipSlot equipped gui match_payload menu_open menu_view OpenMenuView player replay_active replay_capture_pending shop_open shop_state StartMatch VoteMatchMode WeaponName"),
 		ui_attachments = bind_scope("UiAttachments", "active_gun_id attachment_modifier ClearAttachmentPreview GetSelectedAttachmentGun managers preview_attachment ReplicatedStorage selected_attachment_type SetAttachmentPreview SetSelectedAttachmentGun SetSelectedAttachmentType SetWeaponAttachment shop_state weapon_attachments WeaponName"),
@@ -164,7 +162,6 @@ function Main.Start()
 		footstep = bind_scope("FootstepController", "movement_state player RunService"),
 		hvt = bind_scope("HvtController", "match_payload player Players UpdateHvtMarker"),
 		match = bind_scope("MatchController", "match_payload remotes Render UpdateHvtMarker VoteMatchMode"),
-		input_actions = bind_scope("InputActions", "active_gun active_utility_id attachments_open DropDrag firing menu_open pending_utility_slot pending_utility_use ragdolled RunFireLoop shop_open ui_flow UseActiveUtility"),
 	}
 
 	HitFeedbackController.Setup(remotes)
@@ -179,6 +176,30 @@ function Main.Start()
 	DragController.Setup(scopes.drag)
 	Ui.Setup(scopes.ui)
 
+	local function can_accept_gameplay_input()
+		return not application.ragdolled and application.ui_flow:CanAcceptWeaponInput()
+	end
+	local input_actions = InputActions.New(function()
+		return application.active_gun
+	end, can_accept_gameplay_input)
+
+	local function dispatch_primary_action(phase)
+		if phase == "Pressed" then
+			if application.pending_utility_slot then
+				application.pending_utility_use = true
+				return
+			end
+			if application.active_utility_id and application.UseActiveUtility then
+				application.UseActiveUtility()
+				return
+			end
+		end
+		if phase == "Released" then
+			application.DropDrag()
+		end
+		input_actions:Dispatch("Fire", phase)
+	end
+
 	local bindings = {
 		ToggleMouseLock = { key_codes = { Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt }, context = "global" },
 		Reload = { key_codes = { Enum.KeyCode.R }, context = "gameplay" },
@@ -191,25 +212,25 @@ function Main.Start()
 			application.SetMouseUnlocked(not application.mouse_unlocked)
 		end },
 		Reload = { Pressed = function()
-			InputActions.Reload(scopes.input_actions)
+			input_actions:Dispatch("Reload", "Pressed")
 		end },
 		CommandTarget = { Pressed = function()
-			InputActions.CommandTarget(scopes.input_actions)
+			input_actions:Dispatch("CommandTarget", "Pressed")
 		end },
 		Fire = {
 			Pressed = function()
-				InputActions.BeginFire(scopes.input_actions)
+				dispatch_primary_action("Pressed")
 			end,
 			Released = function()
-				InputActions.EndFire(scopes.input_actions)
+				dispatch_primary_action("Released")
 			end,
 		},
 		Aim = {
 			Pressed = function()
-				InputActions.BeginAim(scopes.input_actions)
+				input_actions:Dispatch("Aim", "Pressed")
 			end,
 			Released = function()
-				InputActions.EndAim(scopes.input_actions)
+				input_actions:Dispatch("Aim", "Released")
 			end,
 		},
 	}
@@ -222,7 +243,7 @@ function Main.Start()
 		end }
 	end
 	application.input_controller = InputController.New(UserInputService, bindings, handlers, function(context_name)
-		return context_name == "global" or InputActions.WeaponInputAllowed(scopes.input_actions)
+		return context_name == "global" or can_accept_gameplay_input()
 	end)
 
 	MovementController.Setup(scopes.movement)

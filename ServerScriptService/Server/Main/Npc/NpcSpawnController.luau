@@ -1,3 +1,5 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local NpcSpawnController = {}
 
 local NpcMapProfiles = require(script.Parent.NpcMapProfiles)
@@ -106,8 +108,8 @@ local function pick_spawn_cframe(spawn_locations, used_spawn_indexes, fallback_c
 	return spawn_cframe + offset
 end
 
-local function get_template_npc(replicated_storage: ReplicatedStorage)
-	local templates = replicated_storage:FindFirstChild("Templates")
+local function get_template_npc()
+	local templates = ReplicatedStorage:FindFirstChild("Templates")
 	local dummy = templates and templates:FindFirstChild("Dummy")
 
 	if dummy and dummy:IsA("Model") and dummy:FindFirstChildWhichIsA("Humanoid") then
@@ -151,7 +153,7 @@ function NpcSpawnController.Clear(map_id: string?)
 	NpcRegistry.Clear(map_id)
 end
 
-function NpcSpawnController.Ensure(replicated_storage: ReplicatedStorage, requested_map_id: string, max_agents: number, max_spawn_count: number?)
+function NpcSpawnController.Ensure(requested_map_id: string, max_agents: number, max_spawn_count: number?)
 	local map_id, profile = resolve_map_profile(requested_map_id)
 
 	if not profile then
@@ -159,7 +161,7 @@ function NpcSpawnController.Ensure(replicated_storage: ReplicatedStorage, reques
 		return map_id
 	end
 
-	local template = get_template_npc(replicated_storage)
+	local template = get_template_npc()
 
 	if not template then
 		return map_id

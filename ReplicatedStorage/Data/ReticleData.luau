@@ -7,7 +7,7 @@ local ReticleData = {
 		aperture_scale = 0.72,
 		parallax_scale = 1.1,
 		max_parallax = 0.28,
-		size = 0.5,
+		size = 0.35,
 	},
 	["ACOG"] = {
 		Icon = "rbxassetid://90294835832079",
@@ -17,7 +17,7 @@ local ReticleData = {
 		aperture_scale = 0.78,
 		parallax_scale = 0.82,
 		max_parallax = 0.22,
-		size = 0.5,
+		size = 1.5,
 	}
 }
 return ReticleData

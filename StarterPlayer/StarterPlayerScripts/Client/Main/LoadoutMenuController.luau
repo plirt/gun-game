@@ -105,10 +105,9 @@ function LoadoutMenuController.Setup(scope)
 		if scope.UnequipGrenade then
 			scope.UnequipGrenade()
 		end
-		scope.firing = false
 		if scope.active_gun then
-			scope.active_gun:SetAiming(false)
-			scope.active_gun.trigger_held = false
+			scope.active_gun:EndFire()
+			scope.active_gun:EndAim()
 		end
 	end
 

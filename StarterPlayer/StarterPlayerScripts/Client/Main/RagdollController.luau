@@ -1,7 +1,6 @@
 local RagdollController = {}
 
 local function clear_held_items(scope)
-	scope.firing = false
 	scope.pending_utility_slot = nil
 	scope.pending_utility_use = false
 	scope.grenade_throw_pending = false
@@ -9,8 +8,8 @@ local function clear_held_items(scope)
 		scope.UnequipGrenade()
 	end
 	if scope.active_gun then
-		scope.active_gun:SetAiming(false)
-		scope.active_gun.trigger_held = false
+		scope.active_gun:EndFire()
+		scope.active_gun:EndAim()
 		scope.active_gun:Unequip()
 		scope.remotes.WeaponEquip:FireServer(scope.active_gun_id or "", false)
 	end

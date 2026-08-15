@@ -30,13 +30,18 @@ local OBJECTIVE_UPDATE_INTERVAL = 1
 local DAMAGE_ENABLED_PHASES = {
 	round = true,
 }
+local players_service = nil
+local combat_authority = nil
+local economy_service = nil
+local npc_fill_service = nil
+local match_remotes = nil
 
 local function get_update_interval(match)
 	return match and match.objective ~= nil and OBJECTIVE_UPDATE_INTERVAL or DEFAULT_UPDATE_INTERVAL
 end
 
-local function get_npc_fill_service(match_runtime)
-	return match_runtime.npc_fill_service
+local function get_npc_fill_service()
+	return npc_fill_service
 end
 
 local mode_rotation = MatchModeRegistry.GetModes()
@@ -75,9 +80,9 @@ local function is_npc(entity)
 		and NpcRegistry.IsManaged(entity)
 end
 
-local function get_combat_entity(match_runtime, humanoid)
+local function get_combat_entity(humanoid)
 	local model = humanoid and humanoid.Parent
-	local player = model and match_runtime.Players:GetPlayerFromCharacter(model)
+	local player = model and players_service:GetPlayerFromCharacter(model)
 	if player then
 		return player
 	end
@@ -112,8 +117,8 @@ local function sync_player_leaderstats(player: Player)
 	deaths.Value = score and score.deaths or 0
 end
 
-local function sync_all_leaderstats(match_runtime)
-	for _, player in match_runtime.Players:GetPlayers() do
+local function sync_all_leaderstats()
+	for _, player in players_service:GetPlayers() do
 		sync_player_leaderstats(player)
 	end
 end
@@ -141,16 +146,16 @@ local function award_kill_cash(_, killer, victim)
 	return rewards:AwardKill(killer, victim)
 end
 
-local function reset_scores(match_runtime)
+local function reset_scores()
 	table.clear(state.scores)
-	for _, player in match_runtime.Players:GetPlayers() do
+	for _, player in players_service:GetPlayers() do
 		ensure_score(player)
 	end
-	sync_all_leaderstats(match_runtime)
+	sync_all_leaderstats()
 end
 
-local function broadcast(match_runtime, winners: WinnerList?)
-	MatchReplication.Broadcast(match_runtime.remotes, state, mode_rotation, winners)
+local function broadcast(winners: WinnerList?)
+	MatchReplication.Broadcast(match_remotes, state, mode_rotation, winners)
 end
 
 local function clear_bounty()
@@ -169,7 +174,7 @@ local function resolve_expired_bounty(_, now: number)
 	return bounty_tracker:ResolveExpired(now)
 end
 
-local function queue_vote_broadcast(match_runtime)
+local function queue_vote_broadcast()
 	if state.vote_broadcast_queued then
 		return
 	end
@@ -177,13 +182,13 @@ local function queue_vote_broadcast(match_runtime)
 	task.delay(ServerConstants.MATCH_VOTE_UPDATE_INTERVAL, function()
 		state.vote_broadcast_queued = false
 		if state.phase == "intermission" then
-			broadcast(match_runtime)
+			broadcast()
 		end
 	end)
 end
 
-local function broadcast_to_player(match_runtime, player: Player, winners: WinnerList?)
-	MatchReplication.BroadcastToPlayer(match_runtime.remotes, state, mode_rotation, player, winners)
+local function broadcast_to_player(player: Player, winners: WinnerList?)
+	MatchReplication.BroadcastToPlayer(match_remotes, state, mode_rotation, player, winners)
 end
 
 local function next_mode()
@@ -236,15 +241,15 @@ local function reset_vote()
 	state.vote_broadcast_queued = false
 end
 
-local function start_intermission(match_runtime, winners: WinnerList?)
+local function start_intermission(winners: WinnerList?)
 	local previous_match = state.current_match
 	if state.phase == "round" and previous_match then
 		local previous_mode = MatchModeRegistry.GetModule(previous_match.id)
 	if previous_mode.Stop then
-		previous_mode.Stop(match_runtime, previous_match)
+		previous_mode.Stop(previous_match)
 		end
 	end
-	get_npc_fill_service(match_runtime).EndRound()
+	get_npc_fill_service().EndRound()
 
 	state.phase = "intermission"
 	state.match_id += 1
@@ -264,10 +269,10 @@ local function start_intermission(match_runtime, winners: WinnerList?)
 		starts_at = os.clock() + mode.intermission_seconds,
 		ends_at = 0,
 	}
-	broadcast(match_runtime, winners)
+	broadcast(winners)
 end
 
-local function start_round(match_runtime)
+local function start_round()
 	local mode = get_voted_mode()
 	state.phase = "round"
 	state.match_id += 1
@@ -286,18 +291,18 @@ local function start_round(match_runtime)
 		starts_at = os.clock(),
 		ends_at = os.clock() + mode.round_seconds,
 	}
-	MatchTeams.AssignRoundTeams(match_runtime.Players, state, mode, MatchModeRegistry)
-	reset_scores(match_runtime)
+	MatchTeams.AssignRoundTeams(players_service, state, mode, MatchModeRegistry)
+	reset_scores()
 
-	get_npc_fill_service(match_runtime).StartRound("Default")
+	get_npc_fill_service().StartRound("Default")
 	local active_mode = MatchModeRegistry.GetModule(mode.id)
 	if active_mode.Start then
-		active_mode.Start(match_runtime, state.current_match)
+		active_mode.Start(state.current_match)
 	end
-	broadcast(match_runtime)
+	broadcast()
 end
 
-local function on_vote(match_runtime, player: Player, mode_id: any)
+local function on_vote(player: Player, mode_id: any)
 	if state.phase ~= "intermission" or type(mode_id) ~= "string" then
 		return
 	end
@@ -310,23 +315,23 @@ local function on_vote(match_runtime, player: Player, mode_id: any)
 		if mode.id == mode_id then
 			state.last_vote[player] = now
 			state.votes[player] = mode_id
-			queue_vote_broadcast(match_runtime)
+			queue_vote_broadcast()
 			return
 		end
 	end
 end
 
-local function finish_round(match_runtime)
-	get_npc_fill_service(match_runtime).EndRound()
+local function finish_round()
+	get_npc_fill_service().EndRound()
 
 	local match = state.current_match
 	if not match then
-		start_intermission(match_runtime)
+		start_intermission()
 		return
 	end
 	local mode = MatchModeRegistry.GetModule(match.id)
 	local winners = mode.GetWinners(state.scores, state.team_scores)
-	start_intermission(match_runtime, winners)
+	start_intermission(winners)
 end
 
 local function credit_recent_damage(humanoid: Humanoid, attacker)
@@ -348,7 +353,7 @@ local function consume_recent_damage(humanoid: Humanoid)
 	return credit.attacker
 end
 
-local function on_entity_died(match_runtime, victim, humanoid: Humanoid)
+local function on_entity_died(victim, humanoid: Humanoid)
 	if state.phase ~= "round" or resolved_deaths[humanoid] then
 		return
 	end
@@ -365,25 +370,25 @@ local function on_entity_died(match_runtime, victim, humanoid: Humanoid)
 			ensure_score(killer)
 		end
 	mode.ScoreKill(state.scores, state.team_scores, state.team_assignments, killer, victim)
-		award_kill_cash(match_runtime, killer, victim)
+		award_kill_cash(killer, victim)
 		if is_player(killer) then
 			sync_player_leaderstats(killer)
 		end
 	end
-	update_bounty_after_death(match_runtime, killer, victim)
+	update_bounty_after_death(killer, victim)
 	if is_player(victim) then
 		sync_player_leaderstats(victim)
 	elseif is_npc(victim) then
 		state.team_assignments[victim] = nil
-	get_npc_fill_service(match_runtime).QueueRespawn(victim)
+	get_npc_fill_service().QueueRespawn(victim)
 	end
-	broadcast(match_runtime)
+	broadcast()
 	if match and mode.ShouldEnd(match, state.scores, state.team_scores) then
-		finish_round(match_runtime)
+		finish_round()
 	end
 end
 
-local function bind_character(match_runtime, player: Player, character: Model)
+local function bind_character(player: Player, character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
 	if not humanoid or not humanoid:IsA("Humanoid") or bound_humanoids[humanoid] then
 		return
@@ -391,11 +396,11 @@ local function bind_character(match_runtime, player: Player, character: Model)
 	bound_humanoids[humanoid] = true
 	ensure_score(player)
 	humanoid.Died:Connect(function()
-		on_entity_died(match_runtime, player, humanoid)
+		on_entity_died(player, humanoid)
 	end)
 end
 
-local function bind_npc(match_runtime, npc)
+local function bind_npc(npc)
 	if not npc:IsA("Model") then
 		return
 	end
@@ -406,34 +411,34 @@ local function bind_npc(match_runtime, npc)
 	bound_humanoids[humanoid] = true
 	MatchTeams.AssignNpcToRound(state, mode_rotation, npc)
 	humanoid.Died:Connect(function()
-		on_entity_died(match_runtime, npc, humanoid)
+		on_entity_died(npc, humanoid)
 	end)
 end
 
-function MatchService.RegisterNpc(match_runtime, npc)
-	bind_npc(match_runtime, npc)
+function MatchService.RegisterNpc(npc)
+	bind_npc(npc)
 end
 
-function MatchService.GetCombatEntity(match_runtime, humanoid: Humanoid)
-	return get_combat_entity(match_runtime, humanoid)
+function MatchService.GetCombatEntity(humanoid: Humanoid)
+	return get_combat_entity(humanoid)
 end
 
-function MatchService.RecordDamage(match_runtime, attacker, humanoid: Humanoid)
-	local victim = get_combat_entity(match_runtime, humanoid)
-	if not victim or victim == attacker or not MatchService.CanDamage(match_runtime, attacker, victim) then
+function MatchService.RecordDamage(attacker, humanoid: Humanoid)
+	local victim = get_combat_entity(humanoid)
+	if not victim or victim == attacker or not MatchService.CanDamage(attacker, victim) then
 		return
 	end
 	credit_recent_damage(humanoid, attacker)
 end
 
-function MatchService.RecordDeath(match_runtime, humanoid: Humanoid)
-	local victim = get_combat_entity(match_runtime, humanoid)
+function MatchService.RecordDeath(humanoid: Humanoid)
+	local victim = get_combat_entity(humanoid)
 	if victim then
-		on_entity_died(match_runtime, victim, humanoid)
+		on_entity_died(victim, humanoid)
 	end
 end
 
-function MatchService.CanDamage(match_runtime, attacker, victim): boolean
+function MatchService.CanDamage(attacker, victim): boolean
 	if not attacker or not victim or attacker == victim then
 		return false
 	end
@@ -462,86 +467,98 @@ function MatchService.GetObjectivePosition()
 	return hill and hill:IsA("BasePart") and hill.Position or nil
 end
 
-function MatchService.Setup(match_runtime)
+function MatchService.Setup(players, authority, economy, npc_fill, remotes)
+	players_service = players
+	combat_authority = authority
+	economy_service = economy
+	npc_fill_service = npc_fill
+	match_remotes = remotes
 	rewards = RewardPolicy.New(
-		match_runtime.economy,
+		economy_service,
 		is_player,
 		is_npc,
 		ServerConstants.KILL_CASH_REWARD,
 		ServerConstants.NPC_KILL_CASH_REWARD
 	)
-		bounty_tracker = BountyTracker.New(state, ServerConstants, is_player, function(player, amount, reason)
+	bounty_tracker = BountyTracker.New(state, ServerConstants, is_player, function(player, amount, reason)
 		rewards:AwardCash(player, amount, reason)
 	end)
-	match_runtime.combat_authority:Bind({
+	combat_authority:Bind({
 		GetCombatEntity = function(humanoid)
-			return MatchService.GetCombatEntity(match_runtime, humanoid)
+			return MatchService.GetCombatEntity(humanoid)
 		end,
 		CanDamage = function(attacker, victim)
-		return MatchService.CanDamage(match_runtime, attacker, victim)
+		return MatchService.CanDamage(attacker, victim)
 		end,
 		RecordDamage = function(attacker, humanoid)
-			MatchService.RecordDamage(match_runtime, attacker, humanoid)
+			MatchService.RecordDamage(attacker, humanoid)
 		end,
 		RecordDeath = function(humanoid)
-			MatchService.RecordDeath(match_runtime, humanoid)
+			MatchService.RecordDeath(humanoid)
 		end,
 		GetObjectivePosition = MatchService.GetObjectivePosition,
 	})
-	MatchReplication.GetRemote(match_runtime.remotes, "MatchState")
-	MatchReplication.GetRemote(match_runtime.remotes, "MatchVote").OnServerEvent:Connect(function(player, mode_id)
-		on_vote(match_runtime, player, mode_id)
+	MatchReplication.GetRemote(match_remotes, "MatchState")
+	MatchReplication.GetRemote(match_remotes, "MatchVote").OnServerEvent:Connect(function(player, mode_id)
+		on_vote(player, mode_id)
 	end)
-	for _, player in match_runtime.Players:GetPlayers() do
+	for _, player in players_service:GetPlayers() do
 		ensure_score(player)
 		if player.Character then
-			bind_character(match_runtime, player, player.Character)
+			bind_character(player, player.Character)
 		end
 	end
 	NpcRegistry.ObserveAdded(function(npc)
-		bind_npc(match_runtime, npc)
+		bind_npc(npc)
 	end)
-	match_runtime.Players.PlayerAdded:Connect(function(player)
+	players_service.PlayerAdded:Connect(function(player)
 		MatchTeams.AssignJoiningPlayer(state, mode_rotation, player)
 		ensure_score(player)
 		player.CharacterAdded:Connect(function(character)
-			bind_character(match_runtime, player, character)
+			bind_character(player, character)
 		end)
-		broadcast_to_player(match_runtime, player)
+		broadcast_to_player(player)
 	end)
-	match_runtime.Players.PlayerRemoving:Connect(function(player)
+	players_service.PlayerRemoving:Connect(function(player)
 		state.scores[player] = nil
 		state.votes[player] = nil
 		state.last_vote[player] = nil
 		state.team_assignments[player] = nil
 		bounty_tracker:OnPlayerRemoving(player)
 		state.last_broadcast = 0
-		broadcast(match_runtime)
+		broadcast()
 	end)
-	start_intermission(match_runtime)
+	start_intermission()
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
 			local now = os.clock()
 			local match = state.current_match
-			if state.phase == "round" and resolve_expired_bounty(match_runtime, now) then
-				broadcast(match_runtime)
+			if state.phase == "round" and resolve_expired_bounty(now) then
+				broadcast()
 			end
 			if state.phase == "intermission" and match and now >= match.starts_at then
-				start_round(match_runtime)
+				start_round()
 			elseif state.phase == "intermission" and match and now - state.last_broadcast >= get_update_interval(match) then
-				broadcast(match_runtime)
+				broadcast()
 			elseif state.phase == "round" and match then
 				local mode = MatchModeRegistry.GetModule(match.id)
 				local delta_time = math.min(math.max(now - state.last_mode_update, 0), 0.5)
 				state.last_mode_update = now
-	if mode.Update then
-		state.objective_state = mode.Update(match_runtime, match, state.scores, state.team_scores, state.team_assignments, delta_time)
+				if mode.Update then
+					state.objective_state = mode.Update(
+						players_service,
+						match,
+						state.scores,
+						state.team_scores,
+						state.team_assignments,
+						delta_time
+					)
 				end
-	if mode.ShouldEnd(match, state.scores, state.team_scores) then
-					finish_round(match_runtime)
+				if mode.ShouldEnd(match, state.scores, state.team_scores) then
+					finish_round()
 				elseif now - state.last_broadcast >= get_update_interval(match) then
-					broadcast(match_runtime)
+					broadcast()
 				end
 			end
 		end

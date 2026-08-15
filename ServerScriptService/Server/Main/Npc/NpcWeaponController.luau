@@ -104,22 +104,22 @@ local function freeze_dropped_gun(gun)
 	end
 end
 
-local function choose_template(weapon_runtime, preferred_gun_id)
-	local guns = weapon_runtime.ReplicatedStorage:FindFirstChild("Guns")
+local function choose_template(weapon_dependencies, preferred_gun_id)
+	local guns = weapon_dependencies.guns
 	if not guns then
 		return nil
 	end
 
 	if preferred_gun_id and preferred_gun_id ~= "" then
 		local preferred = guns:FindFirstChild(preferred_gun_id)
-		if preferred and preferred:IsA("Model") and weapon_runtime.gun_configs:FindFirstChild(preferred.Name) then
+		if preferred and preferred:IsA("Model") and weapon_dependencies.gun_configs:FindFirstChild(preferred.Name) then
 			return preferred
 		end
 	end
 
 	local choices = {}
 	for _, child in guns:GetChildren() do
-		if child:IsA("Model") and weapon_runtime.gun_configs:FindFirstChild(child.Name) then
+		if child:IsA("Model") and weapon_dependencies.gun_configs:FindFirstChild(child.Name) then
 			table.insert(choices, child)
 		end
 	end
@@ -151,7 +151,7 @@ local function attach_to_root(npc, gun, gun_name)
 	return true
 end
 
-function NpcWeaponController.Equip(weapon_runtime, agent)
+function NpcWeaponController.Equip(weapon_dependencies, agent)
 	if agent.gun and agent.gun.Parent then
 		return agent.gun
 	end
@@ -164,7 +164,7 @@ function NpcWeaponController.Equip(weapon_runtime, agent)
 		return held
 	end
 
-	local template = choose_template(weapon_runtime, agent.gun_id)
+	local template = choose_template(weapon_dependencies, agent.gun_id)
 	if not template then
 		return nil
 	end
@@ -260,7 +260,7 @@ function NpcWeaponController.IsFireOriginClear(agent, origin)
 	return not result or result.Distance + 0.1 >= offset.Magnitude
 end
 
-function NpcWeaponController.GetConfig(weapon_runtime, agent)
+function NpcWeaponController.GetConfig(weapon_dependencies, agent)
 	if not agent.gun or not agent.gun.Parent then
 		return nil
 	end
@@ -270,10 +270,10 @@ function NpcWeaponController.GetConfig(weapon_runtime, agent)
 		return nil
 	end
 
-	local actor = weapon_runtime.combat_actor_registry:Get(agent.npc)
+	local actor = weapon_dependencies.get_actor(agent.npc)
 	local config = actor and WeaponConfigResolver.GetForActor(actor, gun_name) or nil
 	if not config then
-		local module = weapon_runtime.gun_configs and weapon_runtime.gun_configs:FindFirstChild(gun_name)
+		local module = weapon_dependencies.gun_configs and weapon_dependencies.gun_configs:FindFirstChild(gun_name)
 		if module and module:IsA("ModuleScript") then
 		config = WeaponConfigResolver.Resolve(gun_name, WeaponConfig.Normalize(require(module)), agent.attachments)
 		end
@@ -298,11 +298,11 @@ function NpcWeaponController.GetSecondsPerShot(config)
 	return 0.35
 end
 
-function NpcWeaponController.Shoot(weapon_runtime, agent, target_root, direction)
+function NpcWeaponController.Shoot(weapon_dependencies, agent, target_root, direction)
 	if NpcThreatService.IsStunned(agent.npc) then
 		return false
 	end
-	local config = NpcWeaponController.GetConfig(weapon_runtime, agent)
+	local config = NpcWeaponController.GetConfig(weapon_dependencies, agent)
 	if not config then
 		return false
 	end
@@ -315,7 +315,7 @@ function NpcWeaponController.Shoot(weapon_runtime, agent, target_root, direction
 		return false
 	end
 	local pellet_directions = ShotPattern.BuildNpcDirections(direction, config, agent.random)
-	local result = weapon_runtime.combat_pipeline:Activate(agent.npc, "Hitscan", {
+	local result = weapon_dependencies.activate(agent.npc, "Hitscan", {
 		item_id = gun_name,
 		origin = origin,
 		directions = pellet_directions,

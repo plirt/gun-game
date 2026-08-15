@@ -96,6 +96,7 @@ function GunManager.New(gun_name, attachments, options)
 	self.last_camera_cframe = camera.CFrame
 
 	self.trigger_held = false
+	self.fire_loop_running = false
 	self.equipping = false
 	self.unequipping = false
 	self.unequip_started_at = 0
@@ -235,6 +236,62 @@ function GunManager:IsActionReady()
 	return self.equipped and not self.equipping and not self.unequipping and not GunStateMachine.IsBusy(self)
 end
 
+function GunManager:CanAcceptInput()
+	return self:IsActionReady()
+end
+
+function GunManager:BeginFire()
+	if not self:CanAcceptInput() then
+		return false
+	end
+	self.trigger_held = true
+	if self.fire_loop_running then
+		return true
+	end
+	self.fire_loop_running = true
+	task.spawn(function()
+		while self.trigger_held and self.equipped and not self.destroyed do
+			GunFireController.Fire(self)
+			task.wait()
+		end
+		self.fire_loop_running = false
+	end)
+	return true
+end
+
+function GunManager:EndFire()
+	self.trigger_held = false
+end
+
+function GunManager:Reload()
+	self:EndFire()
+	if not self:CanAcceptInput() then
+		return false
+	end
+	GunReloadController.Reload(self)
+	return true
+end
+
+function GunManager:CommandTarget()
+	if not self:CanAcceptInput() then
+		return false
+	end
+	GunAimController.CommandTargetedNpc(self)
+	return true
+end
+
+function GunManager:BeginAim()
+	if not self:CanAcceptInput() then
+		return false
+	end
+	self:SetAiming(true)
+	return true
+end
+
+function GunManager:EndAim()
+	self:SetAiming(false)
+end
+
 function GunManager:AddRecoil()
 	GunRecoilController.AddRecoil(self)
 end
@@ -273,10 +330,14 @@ function GunManager:FinishUnequip()
 end
 
 function GunManager:Unequip()
+	self:EndFire()
+	self:EndAim()
 	return GunEquipController.Unequip(self, get_equip_deps())
 end
 
 function GunManager:Destroy()
+	self:EndFire()
+	self:EndAim()
 	GunEquipController.Destroy(self)
 end
 return GunManager

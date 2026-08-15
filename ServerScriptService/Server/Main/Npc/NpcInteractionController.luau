@@ -50,7 +50,7 @@ function NpcInteractionController.GetOrCreateZiptiePrompt(agent)
 	return prompt
 end
 
-function NpcInteractionController.Update(_, agent, state_name)
+function NpcInteractionController.Update(agent, state_name)
 	local prompt = agent.root:FindFirstChild(ZIPTIE_PROMPT_NAME)
 	if prompt then
 		prompt.Enabled = state_name == "kneeling"

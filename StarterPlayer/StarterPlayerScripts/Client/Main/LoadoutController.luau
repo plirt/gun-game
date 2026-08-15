@@ -1,7 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LoadoutSlots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
-local GunFireController = require(ReplicatedStorage.Modules.Client.GunFireController)
 local LoadoutDeathFlow = require(script.Parent.LoadoutDeathFlow)
 local LoadoutMenuController = require(script.Parent.LoadoutMenuController)
 
@@ -72,10 +71,9 @@ function LoadoutController.Setup(scope, death_flow_scope, menu_scope)
 		if scope.active_gun and scope.active_gun.equipping then
 			return
 		end
-		scope.firing = false
 		if scope.active_gun then
-			scope.active_gun:SetAiming(false)
-			scope.active_gun.trigger_held = false
+			scope.active_gun:EndFire()
+			scope.active_gun:EndAim()
 			if scope.active_gun:Unequip() == false then
 				return
 			end
@@ -240,13 +238,12 @@ function LoadoutController.Setup(scope, death_flow_scope, menu_scope)
 		if swapping_to_different_slot then
 			scope.weapon_swap_token += 1
 			local swap_token = scope.weapon_swap_token
-			swapping_from_gun:SetAiming(false)
-			swapping_from_gun.trigger_held = false
+			swapping_from_gun:EndFire()
+			swapping_from_gun:EndAim()
 			if swapping_from_gun:Unequip() == false then
 				release_loadout_busy()
 				return false
 			end
-			scope.firing = false
 			report_weapon_equipped(scope.active_gun_id, false)
 			scope.managers[scope.active_gun_id] = nil
 			scope.equipped = false
@@ -265,7 +262,8 @@ function LoadoutController.Setup(scope, death_flow_scope, menu_scope)
 			release_loadout_busy()
 			return false
 		elseif scope.active_gun then
-			scope.active_gun:SetAiming(false)
+			scope.active_gun:EndFire()
+			scope.active_gun:EndAim()
 			scope.active_gun:Unequip()
 			report_weapon_equipped(scope.active_gun_id, false)
 			scope.managers[scope.active_gun_id] = nil
@@ -352,16 +350,5 @@ function LoadoutController.Setup(scope, death_flow_scope, menu_scope)
 		end
 	end
 
-	function scope.RunFireLoop()
-		if scope.fire_loop_running then
-			return
-		end
-		scope.fire_loop_running = true
-		while scope.firing and scope.equipped and scope.active_gun and not scope.ragdolled do
-			GunFireController.Fire(scope.active_gun)
-			task.wait()
-		end
-		scope.fire_loop_running = false
-	end
 end
 return LoadoutController

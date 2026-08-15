@@ -1,4 +1,7 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local NpcWeaponController = require(script.Parent.NpcWeaponController)
+local WeaponMath = require(ReplicatedStorage.Modules.Shared.WeaponMath)
 
 local NpcAimController = {}
 
@@ -50,7 +53,7 @@ local function get_spread(distance: number, target_velocity: Vector3): number
 	return spread
 end
 
-function NpcAimController.GetDirection(aiming_math, agent: Agent, target_root: BasePart, config: WeaponConfig?): Vector3
+function NpcAimController.GetDirection(agent: Agent, target_root: BasePart, config: WeaponConfig?): Vector3
 	local origin = NpcWeaponController.GetFireOrigin(agent)
 	local target_position, distance, target_velocity = get_predicted_target_position(target_root, origin, config)
 	local delta = target_position - origin
@@ -61,6 +64,6 @@ function NpcAimController.GetDirection(aiming_math, agent: Agent, target_root: B
 
 	local base_direction = delta.Unit
 	local spread = get_spread(distance, target_velocity)
-	return aiming_math.weapon_math.RandomSpreadDirection(base_direction, spread, agent.random)
+	return WeaponMath.RandomSpreadDirection(base_direction, spread, agent.random)
 end
 return NpcAimController

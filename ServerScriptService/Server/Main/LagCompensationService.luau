@@ -704,8 +704,7 @@ local function track_existing_humanoids()
 	end
 end
 
-function LagCompensationService.Setup(player_history)
-	local players: Players = player_history.Players
+function LagCompensationService.Setup(players: Players)
 	track_existing_humanoids()
 	workspace.DescendantAdded:Connect(function(descendant)
 		if descendant:IsA("Humanoid") then

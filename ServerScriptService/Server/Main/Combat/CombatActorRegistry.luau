@@ -39,6 +39,19 @@ function CombatActorRegistry:Get(entity)
 	return nil
 end
 
+function CombatActorRegistry:ForEach(callback)
+	for _, player in self.players:GetPlayers() do
+		self:Get(player)
+	end
+	for entity, actor in self.actors do
+		if entity.Parent then
+			callback(actor)
+		else
+			self.actors[entity] = nil
+		end
+	end
+end
+
 function CombatActorRegistry:ResolveHumanoid(humanoid)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return nil

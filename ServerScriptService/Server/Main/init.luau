@@ -6,19 +6,26 @@ local Framework = ReplicatedStorage.Modules.Shared.Framework
 local Ballistics = require(ReplicatedStorage.Modules.Shared.Ballistics)
 local NetworkProtocol = require(Framework.NetworkProtocol)
 local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
-local WeaponMath = require(ReplicatedStorage.Modules.Shared.WeaponMath)
 
 local CombatActorRegistry = require(script.Combat.CombatActorRegistry)
+local CombatReplicationService = require(script.Combat.CombatReplicationService)
+local HitscanDriver = require(script.Combat.Drivers.HitscanDriver)
 local CombatAuthority = require(script.CombatAuthority)
 local CombatDamageService = require(script.Combat.CombatDamageService)
 local CombatEventStream = require(script.Combat.CombatEventStream)
+local GrenadeDamageResolver = require(script.Combat.GrenadeDamageResolver)
 local CombatPipeline = require(script.Combat.CombatPipeline)
 local EconomyService = require(script.EconomyService)
+local GrenadeEffects = require(script.GrenadeEffects)
 local GrenadeService = require(script.GrenadeService)
 local LagCompensationService = require(script.LagCompensationService)
 local MatchService = require(script.MatchService)
 local MissionService = require(script.MissionService)
 local NpcFillService = require(script.NpcFillService)
+local NpcAgentService = require(script.Npc.NpcAgentService)
+local NpcRagdollService = require(script.Npc.NpcRagdollService)
+local NpcRegistry = require(script.Npc.NpcRegistry)
+local NpcThreatService = require(script.Npc.NpcThreatService)
 local PlayerCharacterWeaponService = require(script.PlayerCharacterWeaponService)
 local PlayerMovementService = require(script.PlayerMovementService)
 local PlayerState = require(script.PlayerState)
@@ -27,6 +34,8 @@ local RagdollService = require(script.RagdollService)
 local ReplayService = require(script.ReplayService)
 local ShopService = require(script.ShopService)
 local WeaponDriverRegistry = require(script.Combat.WeaponDriverRegistry)
+local WeaponDamageResolver = require(script.WeaponDamageResolver)
+local WeaponHitScanService = require(script.WeaponHitScanService)
 local WeaponService = require(script.WeaponService)
 
 local Main = {}
@@ -46,20 +55,15 @@ function Main.Start()
 	end)
 	ShopService.Start(remote_map.ShopRequest, remote_map.ShopUpdated, economy)
 
-	local character_weapon_capabilities = {
-		Players = Players,
-		ReplicatedStorage = ReplicatedStorage,
-		remotes = remotes,
-	}
-	PlayerCharacterWeaponService.Setup(character_weapon_capabilities)
+	PlayerCharacterWeaponService.Setup(
+		Players,
+		ReplicatedStorage:WaitForChild("Guns"),
+		remote_map.WeaponEquip
+	)
 	PseudoSpawnService.Setup()
 
-	local movement_capabilities = {
-		Players = Players,
-		remote_map = remote_map,
-	}
-	PlayerMovementService.Setup(movement_capabilities)
-	LagCompensationService.Setup({ Players = Players })
+	PlayerMovementService.Setup(Players, remote_map.MovementCommand, remote_map.MovementSnapshot)
+	LagCompensationService.Setup(Players)
 
 	local combat_authority = CombatAuthority.New()
 	local combat_event_stream = CombatEventStream.New(1024)
@@ -71,76 +75,116 @@ function Main.Start()
 	local weapon_driver_registry = WeaponDriverRegistry.New()
 	local combat_pipeline = CombatPipeline.New(combat_actor_registry, weapon_driver_registry, combat_event_stream)
 
-	local ragdoll_capabilities = {
-		Players = Players,
-		ServerStorage = ServerStorage,
-		remote_map = remote_map,
-		npc_hit_data = npc_hit_data,
-		combat_pipeline = combat_pipeline,
-		player_movement_service = PlayerMovementService,
-	}
-	RagdollService.Setup(ragdoll_capabilities)
+	local ragdoll_module = ServerStorage:WaitForChild("Modules"):WaitForChild("Packages"):WaitForChild("RagdollHandler")
+	local RagdollHandler = require(ragdoll_module)
+	local ragdoll_service = RagdollService.New(
+		Players,
+		RagdollHandler,
+		remote_map.RagdollState,
+		function(character)
+			local hit_data = npc_hit_data[character]
+			if not hit_data then
+				return nil, nil, nil
+			end
+			return hit_data.origin, hit_data.direction, hit_data.position
+		end,
+		function(player, reason)
+			combat_pipeline:CancelActor(player, reason)
+		end,
+		function(player)
+			PlayerMovementService.RecoverPlayer(player)
+		end
+	)
+	ragdoll_service:Start()
 
-	local weapon_capabilities = {
+	local hit_scan_dependencies = {
 		Players = Players,
 		ballistics = Ballistics,
-		combat_authority = combat_authority,
-		combat_event_stream = combat_event_stream,
-		combat_pipeline = combat_pipeline,
-		npc_hit_data = npc_hit_data,
-		remote_map = remote_map,
-		remotes = remotes,
-		weapon_driver_registry = weapon_driver_registry,
 	}
-	WeaponService.Setup(weapon_capabilities)
-
-	local npc_capabilities = {
-		Players = Players,
-		ReplicatedStorage = ReplicatedStorage,
-		ServerStorage = ServerStorage,
-		combat_actor_registry = combat_actor_registry,
+	weapon_driver_registry:Replace("Hitscan", HitscanDriver.New({
+		event_stream = combat_event_stream,
 		combat_authority = combat_authority,
-		combat_pipeline = combat_pipeline,
+		npc_hit_data = npc_hit_data,
+		hit_scan_dependencies = hit_scan_dependencies,
+		hit_scan_service = WeaponHitScanService,
+		damage_resolver = WeaponDamageResolver,
+	}))
+	CombatReplicationService.New(combat_event_stream, {
+		Players = Players,
+		weapon_replicate_remote = remote_map.WeaponReplicate,
+	})
+	WeaponService.Setup(Players, {
+		WeaponFire = remote_map.WeaponFire,
+		WeaponReload = remote_map.WeaponReload,
+		WeaponHitConfirm = remote_map.WeaponHitConfirm,
+		WeaponState = remote_map.WeaponState,
+	}, combat_pipeline)
+
+	NpcRegistry.Start()
+	NpcThreatService.Setup(Players, remote_map.WeaponAim, remote_map.NpcCommand)
+	NpcRagdollService.Setup(RagdollHandler, function(npc)
+		return npc_hit_data[npc]
+	end)
+	NpcAgentService.Setup({
+		can_damage = function(attacker, target)
+			return combat_authority:CanDamage(attacker, target)
+		end,
+		get_objective_position = function()
+			return combat_authority:GetObjectivePosition()
+		end,
+		for_each_actor = function(callback)
+			combat_actor_registry:ForEach(callback)
+		end,
+		register_actor = function(entity, actor)
+			return combat_actor_registry:Register(entity, actor)
+		end,
+		unregister_actor = function(entity)
+			combat_actor_registry:Unregister(entity)
+		end,
+		cancel_actor = function(entity, reason)
+			combat_pipeline:CancelActor(entity, reason)
+		end,
+	}, {
+		guns = ReplicatedStorage:WaitForChild("Guns"),
 		gun_configs = gun_configs,
-		npc_hit_data = npc_hit_data,
-		remote_map = remote_map,
-		remotes = remotes,
-		weapon_math = WeaponMath,
-	}
-	NpcFillService.Setup(npc_capabilities)
-
-	local match_capabilities = {
-		Players = Players,
-		combat_authority = combat_authority,
-		economy = economy,
-		npc_fill_service = NpcFillService,
-		remotes = remotes,
-	}
-	MatchService.Setup(match_capabilities)
-
-	ReplayService.Setup({
-		Players = Players,
-		combat_event_stream = combat_event_stream,
-		remote_map = remote_map,
+		get_actor = function(entity)
+			return combat_actor_registry:Get(entity)
+		end,
+		activate = function(entity, driver_id, action)
+			return combat_pipeline:Activate(entity, driver_id, action)
+		end,
 	})
+	NpcFillService.Setup(Players)
 
-	GrenadeService.Setup({
-		Players = Players,
-		combat_authority = combat_authority,
-		combat_damage_service = CombatDamageService,
-		combat_event_stream = combat_event_stream,
-		combat_pipeline = combat_pipeline,
-		npc_hit_data = npc_hit_data,
-		ragdoll_capabilities = ragdoll_capabilities,
-		ragdoll_service = RagdollService,
-		remote_map = remote_map,
-		weapon_driver_registry = weapon_driver_registry,
-	})
+	MatchService.Setup(Players, combat_authority, economy, NpcFillService, remotes)
 
-	MissionService.Setup({
-		player_movement_service = PlayerMovementService,
-		remotes = remotes,
-	})
+	ReplayService.Setup(
+		Players,
+		remote_map.ReplayCameraSnapshot,
+		remote_map.DeathReplayData,
+		combat_event_stream
+	)
+
+	local grenade_damage_resolver = GrenadeDamageResolver.New(
+		combat_actor_registry,
+		combat_authority,
+		CombatDamageService,
+		ragdoll_service,
+		npc_hit_data,
+		combat_event_stream
+	)
+	local grenade_effects = GrenadeEffects.New(Players, remote_map.GrenadeExplode)
+	GrenadeService.Setup(Players, {
+		GrenadeEquip = remote_map.GrenadeEquip,
+		GrenadeThrow = remote_map.GrenadeThrow,
+		GrenadeThrowResult = remote_map.GrenadeThrowResult,
+	}, combat_pipeline, weapon_driver_registry, combat_event_stream, grenade_damage_resolver, grenade_effects)
+
+	MissionService.Setup(
+		remote_map.MissionStart,
+		remote_map.MissionUpdate,
+		PlayerMovementService.ResyncPlayer
+	)
 end
 
 return Main

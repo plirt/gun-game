@@ -9,6 +9,8 @@ local PseudoSpawnService = require(script.Parent.PseudoSpawnService)
 
 local active_mission = nil
 local mission_status = nil
+local mission_update_remote = nil
+local resync_player = nil
 local mission_start_limiter = RemoteRateLimiter.New(
 	ServerConstants.MISSION_START_REMOTE_RATE,
 	ServerConstants.MISSION_START_REMOTE_BURST
@@ -61,11 +63,11 @@ local function set_status(status)
 	mission_status = status
 end
 
-local function broadcast(mission_runtime, state, status)
-	mission_runtime.remotes.MissionUpdate:FireAllClients(state, status or mission_status or {})
+local function broadcast(state, status)
+	mission_update_remote:FireAllClients(state, status or mission_status or {})
 end
 
-local function check_completion(mission_runtime)
+local function check_completion()
 	while true do
 		task.wait(ServerConstants.MISSION_CHECK_INTERVAL)
 
@@ -78,19 +80,19 @@ local function check_completion(mission_runtime)
 
 			if status.complete then
 				mission.complete = true
-				broadcast(mission_runtime, "completed", status)
+				broadcast("completed", status)
 			end
 		end
 	end
 end
 
-function MissionService.Start(mission_runtime, map_id, player)
+function MissionService.Start(map_id, player)
 	local teleported = false
 
 	if player then
 		teleported = PseudoSpawnService.TeleportPlayer(player)
 		if teleported then
-	mission_runtime.player_movement_service.ResyncPlayer(player)
+			resync_player(player)
 		end
 	end
 
@@ -120,15 +122,16 @@ function MissionService.GetStatus()
 	return mission_status
 end
 
-function MissionService.Setup(mission_runtime)
-	mission_runtime.remotes.MissionStart.OnServerInvoke = function(player, map_id)
+function MissionService.Setup(mission_start_remote, update_remote, resync)
+	mission_update_remote = update_remote
+	resync_player = resync
+	mission_start_remote.OnServerInvoke = function(player, map_id)
 		if not RemoteRateLimiter.Allow(mission_start_limiter, player) then
 			return mission_status
 		end
-		return MissionService.Start(mission_runtime, map_id, player)
+		return MissionService.Start(map_id, player)
 	end
-
-	task.spawn(check_completion, mission_runtime)
+	task.spawn(check_completion)
 end
 
 return MissionService

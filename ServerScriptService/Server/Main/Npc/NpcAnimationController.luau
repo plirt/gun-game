@@ -1,3 +1,5 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local NpcAnimationController = {}
 
 local NpcValues = require(script.Parent.NpcValues)
@@ -12,8 +14,8 @@ local EXTERNAL_IDLE_BLEND_FADE = 0.12
 
 local animation_cache = {}
 
-local function find_animation_folder(animation_assets)
-	local animations = animation_assets.ReplicatedStorage:FindFirstChild("Animations")
+local function find_animation_folder()
+	local animations = ReplicatedStorage:FindFirstChild("Animations")
 	return animations and animations:FindFirstChild("Npc")
 end
 
@@ -28,7 +30,7 @@ local function set_external_idle_weight(agent, weight)
 	track:AdjustWeight(weight, EXTERNAL_IDLE_BLEND_FADE)
 end
 
-local function get_animation(animation_assets, state_name)
+local function get_animation(state_name)
 	local cached = animation_cache[state_name]
 	if cached and cached.Parent then
 		return cached
@@ -39,7 +41,7 @@ local function get_animation(animation_assets, state_name)
 		return nil
 	end
 
-	local npc_animations = find_animation_folder(animation_assets)
+	local npc_animations = find_animation_folder()
 	local animation = npc_animations and npc_animations:FindFirstChild(animation_name)
 
 	if animation and animation:IsA("Animation") then
@@ -49,7 +51,7 @@ local function get_animation(animation_assets, state_name)
 	return nil
 end
 
-function NpcAnimationController.PreloadAgent(animation_assets, agent)
+function NpcAnimationController.PreloadAgent(agent)
 	local animator = agent.animator or NpcValues.GetOrCreateAnimator(agent.humanoid)
 
 	agent.animator = animator
@@ -57,7 +59,7 @@ function NpcAnimationController.PreloadAgent(animation_assets, agent)
 
 	for state_name in COMPLIANCE_ANIMATIONS do
 		if not agent.compliance_tracks[state_name] then
-			local animation = get_animation(animation_assets, state_name)
+			local animation = get_animation(state_name)
 
 			if animation then
 				local loaded, track = pcall(function()
@@ -87,7 +89,7 @@ function NpcAnimationController.Stop(agent)
 	set_external_idle_weight(agent, 1)
 end
 
-function NpcAnimationController.Update(animation_assets, agent, state_name)
+function NpcAnimationController.Update(agent, state_name)
 	if not COMPLIANCE_ANIMATIONS[state_name] then
 		NpcAnimationController.Stop(agent)
 		return
@@ -96,7 +98,7 @@ function NpcAnimationController.Update(animation_assets, agent, state_name)
 	agent.compliance_tracks = agent.compliance_tracks or {}
 
 	if not agent.compliance_tracks[state_name] then
-		NpcAnimationController.PreloadAgent(animation_assets, agent)
+		NpcAnimationController.PreloadAgent(agent)
 	end
 
 	if agent.compliance_animation_state == state_name and agent.compliance_track then

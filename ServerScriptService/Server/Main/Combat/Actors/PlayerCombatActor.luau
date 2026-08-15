@@ -39,14 +39,16 @@ function PlayerCombatActor:GetAttachments(item_id)
 	return self.get_attachments_for_player(self.entity, item_id)
 end
 
+function PlayerCombatActor:GetRootPart()
+	local character = self:GetCharacter()
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root and root:IsA("BasePart") and root or nil
+end
+
 function PlayerCombatActor:GetOriginPart()
 	local character = self:GetCharacter()
-	if not character then
-		return nil
-	end
-	local head = character:FindFirstChild("Head")
-	local root = character:FindFirstChild("HumanoidRootPart")
-	return head and head:IsA("BasePart") and head or root
+	local head = character and character:FindFirstChild("Head")
+	return head and head:IsA("BasePart") and head or self:GetRootPart()
 end
 
 return PlayerCombatActor

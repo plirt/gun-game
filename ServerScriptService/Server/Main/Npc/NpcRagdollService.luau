@@ -22,7 +22,7 @@ local function freeze_ragdoll(npc)
 	end
 end
 
-local function bind_npc(ragdoll_runtime, npc, RagdollHandler)
+local function bind_npc(npc, ragdoll_handler, get_hit_data)
 	if not npc:IsA("Model") or bound_npcs[npc] then
 		return
 	end
@@ -42,14 +42,14 @@ local function bind_npc(ragdoll_runtime, npc, RagdollHandler)
 		if not npc.Parent then
 			return
 		end
-		local hit_data = ragdoll_runtime.npc_hit_data[npc]
+		local hit_data = get_hit_data(npc)
 		NpcThreatService.SetState(npc, "ragdolled")
 		if not dropped_gun then
 			dropped_gun = true
 			NpcAgentService.DropGun(npc, hit_data and hit_data.direction)
 		end
-		if not RagdollHandler:IsRagdolled(npc) then
-			RagdollHandler:Apply(
+		if not ragdoll_handler:IsRagdolled(npc) then
+			ragdoll_handler:Apply(
 				npc,
 				hit_data and hit_data.origin,
 				hit_data and hit_data.direction,
@@ -91,16 +91,11 @@ local function bind_npc(ragdoll_runtime, npc, RagdollHandler)
 	end)
 end
 
-function NpcRagdollService.Setup(ragdoll_runtime)
-	local packages = ragdoll_runtime.ServerStorage:FindFirstChild("Modules") and ragdoll_runtime.ServerStorage.Modules:FindFirstChild("Packages")
-	local ragdoll_module = packages and packages:FindFirstChild("RagdollHandler")
-	if not ragdoll_module then
-		return
-	end
-
-	local RagdollHandler = require(ragdoll_module)
+function NpcRagdollService.Setup(ragdoll_handler, get_hit_data)
+	assert(type(ragdoll_handler) == "table", "NpcRagdollService requires a ragdoll handler")
+	assert(type(get_hit_data) == "function", "NpcRagdollService requires hit-data access")
 	NpcRegistry.ObserveAdded(function(npc)
-		bind_npc(ragdoll_runtime, npc, RagdollHandler)
+		bind_npc(npc, ragdoll_handler, get_hit_data)
 	end)
 end
 return NpcRagdollService

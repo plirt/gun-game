@@ -87,14 +87,11 @@ function LoadoutDeathFlow.Setup(scope)
 	end
 
 	local function reset_active_weapon_on_death()
-		scope.firing = false
 		if scope.DestroyAllGunManagers then
 			scope.DestroyAllGunManagers()
 		elseif scope.active_gun then
-			scope.active_gun:SetAiming(false)
-			scope.active_gun.trigger_held = false
-			scope.active_gun.equipping = false
-			scope.active_gun.unequipping = false
+			scope.active_gun:EndFire()
+			scope.active_gun:EndAim()
 			scope.active_gun:Unequip()
 		end
 		scope.remotes.WeaponEquip:FireServer(scope.active_gun_id or "", false)

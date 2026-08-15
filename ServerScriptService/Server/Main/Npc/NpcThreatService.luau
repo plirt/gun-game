@@ -180,7 +180,7 @@ local function clear_player_threats(player)
 	end
 end
 
-local function validate_weapon_command(threat_runtime, player, gun_name, origin, direction)
+local function validate_weapon_command(player, gun_name, origin, direction)
 	if type(gun_name) ~= "string" or typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
 		return nil, nil, nil
 	end
@@ -218,11 +218,11 @@ local function can_update_aim(player)
 	return true
 end
 
-local function raycast_npc(threat_runtime, character, origin, direction, range)
-	return NpcLineOfSight.FirstNpcInDirection(threat_runtime, origin, direction, range, { character })
+local function raycast_npc(character, origin, direction, range)
+	return NpcLineOfSight.FirstNpcInDirection(origin, direction, range, { character })
 end
 
-local function on_weapon_aim(threat_runtime, player, gun_name, aiming, origin, direction)
+local function on_weapon_aim(player, gun_name, aiming, origin, direction)
 	if type(gun_name) ~= "string"
 		or type(aiming) ~= "boolean"
 		or not can_update_aim(player)
@@ -237,32 +237,32 @@ local function on_weapon_aim(threat_runtime, player, gun_name, aiming, origin, d
 		return
 	end
 
-	local character, safe_origin, safe_direction = validate_weapon_command(threat_runtime, player, gun_name, origin, direction)
+	local character, safe_origin, safe_direction = validate_weapon_command(player, gun_name, origin, direction)
 
 	if not character then
 		return
 	end
 
-	local npc = raycast_npc(threat_runtime, character, safe_origin, safe_direction, AIM_RANGE)
+	local npc = raycast_npc(character, safe_origin, safe_direction, AIM_RANGE)
 
 	if npc then
 		threaten_npc(player, npc)
 	end
 end
 
-local function on_npc_command(threat_runtime, player, gun_name, origin, direction)
+local function on_npc_command(player, gun_name, origin, direction)
 	local now = os.clock()
 	if now - (last_command_updates[player] or 0) < NPC_COMMAND_INTERVAL then
 		return
 	end
 	last_command_updates[player] = now
-	local character, safe_origin, safe_direction = validate_weapon_command(threat_runtime, player, gun_name, origin, direction)
+	local character, safe_origin, safe_direction = validate_weapon_command(player, gun_name, origin, direction)
 
 	if not character then
 		return
 	end
 
-	local npc = raycast_npc(threat_runtime, character, safe_origin, safe_direction, COMMAND_RANGE)
+	local npc = raycast_npc(character, safe_origin, safe_direction, COMMAND_RANGE)
 
 	if not npc then
 		return
@@ -303,17 +303,11 @@ local function expire_stale_threats()
 	end
 end
 
-function NpcThreatService.Setup(threat_runtime)
-	local weapon_aim_remote = threat_runtime.remote_map.WeaponAim
-	weapon_aim_remote.OnServerEvent:Connect(function(player, gun_name, aiming, origin, direction)
-		on_weapon_aim(threat_runtime, player, gun_name, aiming, origin, direction)
-	end)
+function NpcThreatService.Setup(players: Players, weapon_aim_remote: RemoteEvent, npc_command_remote: RemoteEvent)
+	weapon_aim_remote.OnServerEvent:Connect(on_weapon_aim)
+	npc_command_remote.OnServerEvent:Connect(on_npc_command)
 
-	threat_runtime.remotes.NpcCommand.OnServerEvent:Connect(function(player, gun_name, origin, direction)
-		on_npc_command(threat_runtime, player, gun_name, origin, direction)
-	end)
-
-	threat_runtime.Players.PlayerRemoving:Connect(function(player)
+	players.PlayerRemoving:Connect(function(player)
 		last_aim_updates[player] = nil
 		last_command_updates[player] = nil
 	end)

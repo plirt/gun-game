@@ -43,9 +43,13 @@ function NpcCombatActor:GetAttachments(item_id)
 	return {}
 end
 
+function NpcCombatActor:GetRootPart()
+	return self.agent.root
+end
+
 function NpcCombatActor:GetOriginPart()
 	local head = self.entity:FindFirstChild("Head")
-	return head and head:IsA("BasePart") and head or self.agent.root
+	return head and head:IsA("BasePart") and head or self:GetRootPart()
 end
 
 return NpcCombatActor

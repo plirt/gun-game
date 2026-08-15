@@ -65,9 +65,9 @@ local function is_inside(hill, root)
 		and math.abs(local_position.Y) <= math.max(half_size.Y, 8)
 end
 
-local function count_occupants(team_runtime, hill, assignments)
+local function count_occupants(players, hill, assignments)
 	local counts = {}
-	for _, player in team_runtime.Players:GetPlayers() do
+	for _, player in players:GetPlayers() do
 		local team_id = assignments[player]
 		if team_id and is_alive(player) and is_inside(hill, get_root(player)) then
 			counts[team_id] = (counts[team_id] or 0) + 1
@@ -163,7 +163,7 @@ function KingOfTheHill.CanDamage(assignments, attacker, victim)
 	return not attacker_team_id or not victim_team_id or attacker_team_id ~= victim_team_id
 end
 
-function KingOfTheHill.Update(team_runtime, match, scores, team_scores, assignments, delta_time)
+function KingOfTheHill.Update(players, match, scores, team_scores, assignments, delta_time)
 	local hill = get_hill()
 	if not hill then
 		return {
@@ -172,7 +172,7 @@ function KingOfTheHill.Update(team_runtime, match, scores, team_scores, assignme
 			score_limit = match.score_limit,
 		}
 	end
-	local counts = count_occupants(team_runtime, hill, assignments)
+	local counts = count_occupants(players, hill, assignments)
 	local holder, contested = get_holder(counts)
 	if holder and team_scores[holder] then
 		team_scores[holder].score = math.min(team_scores[holder].score + delta_time, match.score_limit)

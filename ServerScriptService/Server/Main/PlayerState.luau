@@ -1,11 +1,14 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AttachmentEffects = require(ReplicatedStorage.Modules.Shared.AttachmentEffects)
+local GunCatalog = require(ReplicatedStorage.Modules.Shared.GunCatalog)
 local LoadoutSlots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
 local CombatTypes = require(script.Parent.CombatTypes)
 local PlayerDataSchema = require(script.Parent.PlayerDataSchema)
 local PlayerDataStore = require(script.Parent.PlayerDataStore)
 local PlayerSaveQueue = require(script.Parent.PlayerSaveQueue)
+local ServerConstants = require(script.Parent.ServerConstants)
 
 local PlayerState = {}
 
@@ -363,29 +366,108 @@ function PlayerState.GetAttachments(player: Player, item_id: string): { [string]
 	return table.clone(get_required_profile(player).attachments[item_id] or {})
 end
 
-function PlayerState.GrantItem(player: Player, item_id: string)
-	local state = get_required_profile(player)
-	if not state.inventory[item_id] then
-		state.inventory[item_id] = true
-		mark_dirty(player)
+function PlayerState.GrantPurchasedItem(player: Player, item_id: string): (boolean, string?)
+	if type(item_id) ~= "string" or item_id == "" or not GunCatalog.GetWeapon(item_id) then
+		return false, "invalid_item"
 	end
+	local state = get_required_profile(player)
+	if read_only_players[player] then
+		return false, "profile_read_only"
+	end
+	if state.inventory[item_id] then
+		return false, "already_owned"
+	end
+	state.inventory[item_id] = true
+	mark_dirty(player)
+	return true
 end
 
-function PlayerState.UpdateLoadout(player: Player, assignments: { [number]: string })
+function PlayerState.AssignLoadout(player: Player, assignments: { [number]: string }): (boolean, string?)
 	local state = get_required_profile(player)
+	if read_only_players[player] then
+		return false, "profile_read_only"
+	end
+	local candidate = table.clone(state.loadout)
 	for slot, item_id in assignments do
-		state.loadout[slot] = item_id
+		local slot_info = LoadoutSlots.Get(slot)
+		if not slot_info or type(item_id) ~= "string" then
+			return false, "invalid_slot"
+		end
+		if item_id ~= "" then
+			local weapon = GunCatalog.GetWeapon(item_id)
+			if not weapon or not state.inventory[item_id] then
+				return false, "not_owned"
+			end
+			if not state.backpack[item_id] then
+				return false, "not_packed"
+			end
+			if not LoadoutSlots.Accepts(slot, weapon.category or "firearm") then
+				return false, "incompatible_slot"
+			end
+		end
+		candidate[slot] = item_id
 	end
+	local assigned_items = {}
+	for _, slot_info in LoadoutSlots.GetAll() do
+		local item_id = candidate[slot_info.id]
+		if item_id and item_id ~= "" then
+			if assigned_items[item_id] then
+				return false, "duplicate_item"
+			end
+			assigned_items[item_id] = true
+		end
+	end
+	state.loadout = candidate
 	mark_dirty(player)
+	return true
 end
 
-function PlayerState.PlaceBackpackItem(player: Player, item_id: string, x: number, y: number)
-	get_required_profile(player).backpack[item_id] = { x = x, y = y }
-	mark_dirty(player)
+local function footprints_overlap(a_x, a_y, a_w, a_h, b_x, b_y, b_w, b_h)
+	return a_x < b_x + b_w and b_x < a_x + a_w and a_y < b_y + b_h and b_y < a_y + a_h
 end
 
-function PlayerState.RemoveBackpackItem(player: Player, item_id: string)
+function PlayerState.PackOwnedItem(player: Player, item_id: string, x: number, y: number): (boolean, string?)
 	local state = get_required_profile(player)
+	local weapon = type(item_id) == "string" and GunCatalog.GetWeapon(item_id) or nil
+	if read_only_players[player] then
+		return false, "profile_read_only"
+	end
+	if not weapon or not state.inventory[item_id] then
+		return false, "not_owned"
+	end
+	if type(x) ~= "number" or type(y) ~= "number" or x % 1 ~= 0 or y % 1 ~= 0 then
+		return false, "invalid_placement"
+	end
+	if x < 1
+		or y < 1
+		or x + weapon.width - 1 > ServerConstants.BACKPACK_COLUMNS
+		or y + weapon.height - 1 > ServerConstants.BACKPACK_ROWS
+	then
+		return false, "out_of_bounds"
+	end
+	for placed_id, placement in state.backpack do
+		if placed_id ~= item_id then
+			local placed_weapon = GunCatalog.GetWeapon(placed_id)
+			local placed_width = placed_weapon and placed_weapon.width or 1
+			local placed_height = placed_weapon and placed_weapon.height or 1
+			if footprints_overlap(x, y, weapon.width, weapon.height, placement.x, placement.y, placed_width, placed_height) then
+				return false, "occupied"
+			end
+		end
+	end
+	state.backpack[item_id] = { x = x, y = y }
+	mark_dirty(player)
+	return true
+end
+
+function PlayerState.UnpackItem(player: Player, item_id: string): (boolean, string?)
+	local state = get_required_profile(player)
+	if read_only_players[player] then
+		return false, "profile_read_only"
+	end
+	if type(item_id) ~= "string" or not state.inventory[item_id] then
+		return false, "not_owned"
+	end
 	state.backpack[item_id] = nil
 	for _, slot in LoadoutSlots.GetAll() do
 		if state.loadout[slot.id] == item_id then
@@ -393,10 +475,33 @@ function PlayerState.RemoveBackpackItem(player: Player, item_id: string)
 		end
 	end
 	mark_dirty(player)
+	return true
 end
 
-function PlayerState.SetAttachment(player: Player, item_id: string, attachment_type: string, attachment_name: string?)
+function PlayerState.ConfigureOwnedAttachment(
+	player: Player,
+	item_id: string,
+	attachment_type: string,
+	attachment_name: string?
+): (boolean, string?)
 	local state = get_required_profile(player)
+	if read_only_players[player] then
+		return false, "profile_read_only"
+	end
+	if type(item_id) ~= "string" or not state.inventory[item_id] then
+		return false, "not_owned"
+	end
+	if type(attachment_type) ~= "string" or attachment_type == "" then
+		return false, "invalid_slot"
+	end
+	if attachment_name ~= nil and type(attachment_name) ~= "string" then
+		return false, "invalid_attachment"
+	end
+	if attachment_name and attachment_name ~= ""
+		and not AttachmentEffects.IsValidForSlot(attachment_type, attachment_name)
+	then
+		return false, "incompatible_attachment"
+	end
 	state.attachments[item_id] = state.attachments[item_id] or {}
 	if attachment_name and attachment_name ~= "" then
 		state.attachments[item_id][attachment_type] = attachment_name
@@ -407,6 +512,7 @@ function PlayerState.SetAttachment(player: Player, item_id: string, attachment_t
 		end
 	end
 	mark_dirty(player)
+	return true
 end
 
 function PlayerState.GetConfig(gun_name: string): WeaponConfig?

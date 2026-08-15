@@ -199,7 +199,7 @@ local function attach_to_character(character, gun, gun_name)
 	return true
 end
 
-local function equip_character_gun(weapon_presentation, player, gun_name)
+local function equip_character_gun(guns_folder, player, gun_name)
 	local character = player.Character
 	if not character then
 		return false
@@ -209,8 +209,7 @@ local function equip_character_gun(weapon_presentation, player, gun_name)
 		return true
 	end
 	clear_character_gun(player, character)
-	local guns = weapon_presentation.ReplicatedStorage:FindFirstChild("Guns")
-	local template = guns and guns:FindFirstChild(gun_name)
+	local template = guns_folder:FindFirstChild(gun_name)
 	if not template or not template:IsA("Model") then
 		return false
 	end
@@ -228,7 +227,7 @@ local function equip_character_gun(weapon_presentation, player, gun_name)
 	return true
 end
 
-local function can_equip(weapon_presentation, player, gun_name)
+local function can_equip(player, gun_name)
 	if player:GetAttribute("ragdolled") == true then
 		return false
 	end
@@ -239,13 +238,13 @@ local function can_equip(weapon_presentation, player, gun_name)
 	return PlayerState.HasItem(player, gun_name) and PlayerState.IsEquipped(player, gun_name)
 end
 
-local function set_equipped(weapon_presentation, player, gun_name, equipped)
+local function set_equipped(guns_folder, player, gun_name, equipped)
 	if equipped then
-		if not can_equip(weapon_presentation, player, gun_name) then
+		if not can_equip(player, gun_name) then
 			return
 		end
 		equipped_guns[player] = gun_name
-		equip_character_gun(weapon_presentation, player, gun_name)
+		equip_character_gun(guns_folder, player, gun_name)
 	else
 		equipped_guns[player] = nil
 		clear_character_gun(player, player.Character)
@@ -260,9 +259,8 @@ function PlayerCharacterWeaponService.IsEquipped(player: Player, gun_name: strin
 	return equipped_guns[player] == gun_name
 end
 
-function PlayerCharacterWeaponService.Setup(weapon_presentation)
-
-	weapon_presentation.remotes.WeaponEquip.OnServerEvent:Connect(function(player, gun_name, equipped)
+function PlayerCharacterWeaponService.Setup(players, guns_folder, weapon_equip_remote)
+	weapon_equip_remote.OnServerEvent:Connect(function(player, gun_name, equipped)
 		if type(equipped) ~= "boolean"
 			or not RemoteRateLimiter.Allow(equip_remote_limiter, player)
 		then
@@ -281,11 +279,11 @@ function PlayerCharacterWeaponService.Setup(weapon_presentation)
 			gun_name = gun_name,
 			equipped = equipped,
 		}
-		set_equipped(weapon_presentation, player, gun_name, equipped)
+		set_equipped(guns_folder, player, gun_name, equipped)
 	end)
 
-	weapon_presentation.Players.PlayerAdded:Connect(function(player)
-		player.CharacterAdded:Connect(function(character)
+	local function bind_player(player)
+		local function bind_character(character)
 			local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
 			if humanoid then
 				humanoid.Died:Connect(function()
@@ -293,41 +291,30 @@ function PlayerCharacterWeaponService.Setup(weapon_presentation)
 					clear_character_gun(player, character)
 				end)
 			end
-
 			task.defer(function()
 				local gun_name = equipped_guns[player]
 				if gun_name and player.Character == character then
-					equip_character_gun(weapon_presentation, player, gun_name)
+					equip_character_gun(guns_folder, player, gun_name)
 				end
 			end)
-		end)
-	end)
+		end
+		if player.Character then
+			bind_character(player.Character)
+		end
+		player.CharacterAdded:Connect(bind_character)
+	end
 
-	weapon_presentation.Players.PlayerRemoving:Connect(function(player)
+	for _, player in players:GetPlayers() do
+		bind_player(player)
+	end
+	players.PlayerAdded:Connect(bind_player)
+	players.PlayerRemoving:Connect(function(player)
 		equipped_guns[player] = nil
 		last_equip_requests[player] = nil
 		RemoteRateLimiter.Clear(equip_remote_limiter, player)
 		stop_external_fire(player)
 		stop_external_idle(player)
 	end)
-
-	for _, player in weapon_presentation.Players:GetPlayers() do
-		player.CharacterAdded:Connect(function(character)
-			local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
-			if humanoid then
-				humanoid.Died:Connect(function()
-					equipped_guns[player] = nil
-					clear_character_gun(player, character)
-				end)
-			end
-
-			task.defer(function()
-				local gun_name = equipped_guns[player]
-				if gun_name and player.Character == character then
-					equip_character_gun(weapon_presentation, player, gun_name)
-				end
-			end)
-		end)
-	end
 end
+
 return PlayerCharacterWeaponService

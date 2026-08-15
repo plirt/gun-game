@@ -19,35 +19,6 @@ type Economy = {
 
 local shop_remote_limiter = RemoteRateLimiter.New(ServerConstants.SHOP_REMOTE_RATE, ServerConstants.SHOP_REMOTE_BURST)
 
-local function footprints_overlap(a_x, a_y, a_w, a_h, b_x, b_y, b_w, b_h)
-	return a_x < b_x + b_w and b_x < a_x + a_w and a_y < b_y + b_h and b_y < a_y + a_h
-end
-
-local function can_place_backpack_item(snapshot, gun_id, x, y)
-	local weapon = GunCatalog.GetWeapon(gun_id)
-	if not weapon then
-		return false, "Unknown gun."
-	end
-	if x < 1
-		or y < 1
-		or x + weapon.width - 1 > ServerConstants.BACKPACK_COLUMNS
-		or y + weapon.height - 1 > ServerConstants.BACKPACK_ROWS
-	then
-		return false, "That does not fit there."
-	end
-	for placed_id, placement in snapshot.backpack do
-		if placed_id ~= gun_id then
-			local placed_weapon = GunCatalog.GetWeapon(placed_id)
-			local placed_width = placed_weapon and placed_weapon.width or 1
-			local placed_height = placed_weapon and placed_weapon.height or 1
-			if footprints_overlap(x, y, weapon.width, weapon.height, placement.x, placement.y, placed_width, placed_height) then
-				return false, "Something is already there."
-			end
-		end
-	end
-	return true, ""
-end
-
 local function serialize_state(player: Player, ok: boolean?, message: string?)
 	local snapshot = PlayerState.GetSnapshot(player)
 	local inventory = {}
@@ -109,7 +80,10 @@ local function handle_buy_gun(economy: Economy, player: Player, payload)
 			return serialize_state(player, false, message)
 		end
 	end
-	PlayerState.GrantItem(player, gun_id)
+	local granted = PlayerState.GrantPurchasedItem(player, gun_id)
+	if not granted then
+		return serialize_state(player, false, "Purchase unavailable.")
+	end
 	return serialize_state(player, true, weapon.display_name .. " added to inventory.")
 end
 
@@ -122,8 +96,8 @@ local function handle_set_loadout(player: Player, payload)
 		return serialize_state(player, false, "Invalid slot.")
 	end
 	if gun_id == nil or gun_id == "" then
-		PlayerState.UpdateLoadout(player, { [slot] = "" })
-		return serialize_state(player, true, "Slot cleared.")
+		local updated = PlayerState.AssignLoadout(player, { [slot] = "" })
+		return serialize_state(player, updated, updated and "Slot cleared." or "Loadout update rejected.")
 	end
 	if type(gun_id) ~= "string" or not snapshot.inventory[gun_id] then
 		return serialize_state(player, false, "You do not own that item.")
@@ -151,17 +125,16 @@ local function handle_set_loadout(player: Player, payload)
 	then
 		assignments[other_slot] = displaced_gun_id
 	end
-	PlayerState.UpdateLoadout(player, assignments)
-	return serialize_state(player, true, "Loadout updated.")
+	local updated = PlayerState.AssignLoadout(player, assignments)
+	return serialize_state(player, updated, updated and "Loadout updated." or "Loadout update rejected.")
 end
 
 local function handle_place_backpack(player: Player, payload)
-	local snapshot = PlayerState.GetSnapshot(player)
 	local gun_id = payload.gun_id
 	local x = tonumber(payload.x)
 	local y = tonumber(payload.y)
 	local weapon = type(gun_id) == "string" and GunCatalog.GetWeapon(gun_id) or nil
-	if not weapon or not snapshot.inventory[gun_id] then
+	if not weapon then
 		return serialize_state(player, false, "You do not own that gun.")
 	end
 	if not x or not y then
@@ -169,11 +142,14 @@ local function handle_place_backpack(player: Player, payload)
 	end
 	x = math.floor(x)
 	y = math.floor(y)
-	local can_place, reason = can_place_backpack_item(snapshot, gun_id, x, y)
-	if not can_place then
-		return serialize_state(player, false, reason)
+	local packed, reason = PlayerState.PackOwnedItem(player, gun_id, x, y)
+	if not packed then
+		local message = reason == "occupied" and "Something is already there."
+			or reason == "out_of_bounds" and "That does not fit there."
+			or reason == "not_owned" and "You do not own that gun."
+			or "Invalid placement."
+		return serialize_state(player, false, message)
 	end
-	PlayerState.PlaceBackpackItem(player, gun_id, x, y)
 	return serialize_state(player, true, weapon.display_name .. " packed.")
 end
 
@@ -193,8 +169,8 @@ local function handle_set_attachment(player: Player, payload)
 	if attachment_name and attachment_name ~= "" and not AttachmentEffects.IsValidForSlot(attachment_type, attachment_name) then
 		return serialize_state(player, false, "That attachment does not fit this slot.")
 	end
-	PlayerState.SetAttachment(player, gun_id, attachment_type, attachment_name)
-	return serialize_state(player, true, "Attachments updated.")
+	local configured = PlayerState.ConfigureOwnedAttachment(player, gun_id, attachment_type, attachment_name)
+	return serialize_state(player, configured, configured and "Attachments updated." or "Attachment update rejected.")
 end
 
 local function handle_remove_backpack(player: Player, payload)
@@ -202,8 +178,8 @@ local function handle_remove_backpack(player: Player, payload)
 	if type(gun_id) ~= "string" then
 		return serialize_state(player, false, "Invalid gun.")
 	end
-	PlayerState.RemoveBackpackItem(player, gun_id)
-	return serialize_state(player, true, "Removed from backpack.")
+	local removed = PlayerState.UnpackItem(player, gun_id)
+	return serialize_state(player, removed, removed and "Removed from backpack." or "Backpack update rejected.")
 end
 
 function ShopService.Start(shop_request: RemoteFunction, shop_updated: RemoteEvent, economy: Economy)

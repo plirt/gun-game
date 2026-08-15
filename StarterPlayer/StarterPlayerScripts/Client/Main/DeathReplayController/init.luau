@@ -5,7 +5,7 @@ local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
 local GunViewmodelBuilder = require(ReplicatedStorage.Modules.Client.GunViewmodelBuilder)
-local projectile_visualizer = require(
+local ProjectileVisualizer = require(
 	ReplicatedStorage.Modules.Client.ProjectileHandler:WaitForChild("Visualizer")
 )
 local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
@@ -220,7 +220,7 @@ function DeathReplayController.Setup(scope)
 	local replay_models = {}
 	local killer_viewmodel = nil
 	local shot_buffer = {}
-	local projectile_player = ReplayProjectilePlayer.New(projectile_visualizer)
+	local projectile_player = ReplayProjectilePlayer.New(ProjectileVisualizer)
 	local replay_shots = projectile_player.shots
 	local sound_buffer = {}
 	local sound_player = ReplaySoundPlayer.New()
