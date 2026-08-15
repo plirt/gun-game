@@ -71,8 +71,8 @@ local function mute_default_character_sounds(character: Model?)
 	table.insert(state.default_sound_connections, character.DescendantAdded:Connect(mute_default_sound))
 end
 
-local function get_interval(ctx, speed: number): number
-	local movement_state = ctx.movement_state
+local function get_interval(scope, speed: number): number
+	local movement_state = scope.movement_state
 	if movement_state and movement_state.crouching then
 		return CROUCH_INTERVAL
 	end
@@ -83,8 +83,8 @@ local function get_interval(ctx, speed: number): number
 	return WALK_INTERVAL + (SPRINT_INTERVAL - WALK_INTERVAL) * speed_alpha
 end
 
-local function get_character_motion(ctx, root: BasePart): (number, boolean)
-	local movement_state = ctx.movement_state
+local function get_character_motion(scope, root: BasePart): (number, boolean)
+	local movement_state = scope.movement_state
 	if movement_state and typeof(movement_state.motion_velocity) == "Vector3" then
 		local velocity = movement_state.motion_velocity
 		local horizontal_velocity = Vector3.new(velocity.X, 0, velocity.Z)
@@ -156,8 +156,8 @@ local function set_character(character: Model?)
 	mute_default_character_sounds(character)
 end
 
-local function refresh_character(ctx)
-	local character = ctx.player.Character
+local function refresh_character(scope)
+	local character = scope.player.Character
 	if character ~= state.character then
 		set_character(character)
 		return
@@ -167,13 +167,13 @@ local function refresh_character(ctx)
 	end
 end
 
-function FootstepController.setup(ctx)
-	ctx.player.CharacterAdded:Connect(set_character)
+function FootstepController.Setup(scope)
+	scope.player.CharacterAdded:Connect(set_character)
 
-	set_character(ctx.player.Character)
+	set_character(scope.player.Character)
 
-	ctx.RunService.RenderStepped:Connect(function(delta_time)
-		refresh_character(ctx)
+	scope.RunService.RenderStepped:Connect(function(delta_time)
+		refresh_character(scope)
 		local humanoid = state.humanoid
 		local root = state.root
 		if not humanoid or not root or humanoid.Health <= 0 then
@@ -185,12 +185,12 @@ function FootstepController.setup(ctx)
 			state.elapsed = 0
 			return
 		end
-		local speed, moving = get_character_motion(ctx, root)
+		local speed, moving = get_character_motion(scope, root)
 		if speed < MIN_MOVE_SPEED or not moving then
 			state.elapsed = 0
 			return
 		end
-		local interval = get_interval(ctx, speed)
+		local interval = get_interval(scope, speed)
 		state.elapsed += delta_time
 		if state.last_material ~= floor_material then
 			state.elapsed = math.max(state.elapsed, interval)

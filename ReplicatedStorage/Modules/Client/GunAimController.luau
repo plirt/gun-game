@@ -4,7 +4,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local GunAimController = {}
 
-function GunAimController.report(manager, force: boolean?)
+function GunAimController.Report(manager, force: boolean?)
 	if not manager.camera then
 		manager.camera = workspace.CurrentCamera
 	end
@@ -22,8 +22,8 @@ function GunAimController.report(manager, force: boolean?)
 	end
 end
 
-function GunAimController.command_targeted_npc(manager): boolean
-	if not manager:is_action_ready() or not manager.aiming then
+function GunAimController.CommandTargetedNpc(manager): boolean
+	if not manager:IsActionReady() or not manager.aiming then
 		return false
 	end
 	if not manager.camera then
@@ -36,9 +36,9 @@ function GunAimController.command_targeted_npc(manager): boolean
 	return true
 end
 
-function GunAimController.set_aiming(manager, value: boolean)
-	manager.aiming = value and manager:is_action_ready() and not manager.reloading
-	GunAimController.report(manager, true)
+function GunAimController.SetAiming(manager, value: boolean)
+	manager.aiming = value and manager:IsActionReady() and not manager.reloading
+	GunAimController.Report(manager, true)
 end
 
 return GunAimController

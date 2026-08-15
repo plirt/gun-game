@@ -1,36 +1,36 @@
 local MouseController = {}
 
-function MouseController.setup(ctx)
+function MouseController.Setup(scope)
 	local function desired_mouse_state()
-		if ctx.menu_open or ctx.shop_open or ctx.attachments_open or ctx.mouse_unlocked then
+		if scope.menu_open or scope.shop_open or scope.attachments_open or scope.mouse_unlocked then
 			return Enum.MouseBehavior.Default, true
-		elseif ctx.equipped or ctx.active_utility_id then
+		elseif scope.equipped or scope.active_utility_id then
 			return Enum.MouseBehavior.LockCenter, false
 		end
-		return ctx.default_mouse_behavior, ctx.default_mouse_icon_enabled
+		return scope.default_mouse_behavior, scope.default_mouse_icon_enabled
 	end
 
-	function ctx.sync_mouse()
+	function scope.SyncMouse()
 		local behavior, icon_enabled = desired_mouse_state()
-		if ctx.UserInputService.MouseBehavior ~= behavior then
-			ctx.UserInputService.MouseBehavior = behavior
+		if scope.UserInputService.MouseBehavior ~= behavior then
+			scope.UserInputService.MouseBehavior = behavior
 		end
-		if ctx.UserInputService.MouseIconEnabled ~= icon_enabled then
-			ctx.UserInputService.MouseIconEnabled = icon_enabled
-		end
-	end
-
-	function ctx.set_mouse_unlocked(value)
-		ctx.mouse_unlocked = value == true
-		ctx.sync_mouse()
-		if ctx.render then
-			ctx.render()
+		if scope.UserInputService.MouseIconEnabled ~= icon_enabled then
+			scope.UserInputService.MouseIconEnabled = icon_enabled
 		end
 	end
 
-	ctx.RunService.RenderStepped:Connect(function()
-		if ctx.menu_open or ctx.shop_open or ctx.attachments_open or ctx.mouse_unlocked or ctx.equipped or ctx.active_utility_id then
-			ctx.sync_mouse()
+	function scope.SetMouseUnlocked(value)
+		scope.mouse_unlocked = value == true
+		scope.SyncMouse()
+		if scope.Render then
+			scope.Render()
+		end
+	end
+
+	scope.RunService.RenderStepped:Connect(function()
+		if scope.menu_open or scope.shop_open or scope.attachments_open or scope.mouse_unlocked or scope.equipped or scope.active_utility_id then
+			scope.SyncMouse()
 		end
 	end)
 end

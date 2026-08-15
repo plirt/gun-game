@@ -153,11 +153,11 @@ local function merge(base, overrides)
 	return result
 end
 
-function WeaponConfig.get_defaults()
+function WeaponConfig.GetDefaults()
 	return table.clone(DEFAULT)
 end
 
-function WeaponConfig.normalize(config)
+function WeaponConfig.Normalize(config)
 	local normalized = merge(DEFAULT, config)
 
 	normalized.seconds_per_shot = 60 / math.max(normalized.fire_rate, 1)

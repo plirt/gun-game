@@ -9,7 +9,7 @@ export type RingBuffer<T> = typeof(setmetatable({} :: {
 	write_index: number,
 }, RingBuffer))
 
-function RingBuffer.new<T>(capacity: number): RingBuffer<T>
+function RingBuffer.New<T>(capacity: number): RingBuffer<T>
 	assert(type(capacity) == "number" and capacity >= 1 and capacity % 1 == 0, "capacity must be a positive integer")
 	return setmetatable({
 		capacity = capacity,
@@ -19,7 +19,7 @@ function RingBuffer.new<T>(capacity: number): RingBuffer<T>
 	}, RingBuffer)
 end
 
-function RingBuffer:push<T>(value: T): T?
+function RingBuffer:Push<T>(value: T): T?
 	self.write_index = self.write_index % self.capacity + 1
 	local evicted = self.count == self.capacity and self.storage[self.write_index] or nil
 	self.storage[self.write_index] = value
@@ -27,15 +27,15 @@ function RingBuffer:push<T>(value: T): T?
 	return evicted
 end
 
-function RingBuffer:size(): number
+function RingBuffer:Size(): number
 	return self.count
 end
 
-function RingBuffer:is_empty(): boolean
+function RingBuffer:IsEmpty(): boolean
 	return self.count == 0
 end
 
-function RingBuffer:get(logical_index: number)
+function RingBuffer:Get(logical_index: number)
 	if logical_index < 1 or logical_index > self.count then
 		return nil
 	end
@@ -44,29 +44,29 @@ function RingBuffer:get(logical_index: number)
 	return self.storage[physical_index]
 end
 
-function RingBuffer:first()
-	return self:get(1)
+function RingBuffer:First()
+	return self:Get(1)
 end
 
-function RingBuffer:last()
-	return self:get(self.count)
+function RingBuffer:Last()
+	return self:Get(self.count)
 end
 
-function RingBuffer:values<T>(): { T }
+function RingBuffer:Values<T>(): { T }
 	local ordered = table.create(self.count)
 	for index = 1, self.count do
-		ordered[index] = self:get(index)
+		ordered[index] = self:Get(index)
 	end
 	return ordered
 end
 
-function RingBuffer:for_each(callback: (any, number) -> ())
+function RingBuffer:ForEach(callback: (any, number) -> ())
 	for index = 1, self.count do
-		callback(self:get(index), index)
+		callback(self:Get(index), index)
 	end
 end
 
-function RingBuffer:clear()
+function RingBuffer:Clear()
 	table.clear(self.storage)
 	self.count = 0
 	self.write_index = 0

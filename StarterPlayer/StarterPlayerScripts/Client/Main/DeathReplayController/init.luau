@@ -9,6 +9,7 @@ local projectile_visualizer = require(
 	ReplicatedStorage.Modules.Client.ProjectileHandler:WaitForChild("Visualizer")
 )
 local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local NpcCollection = require(ReplicatedStorage.Modules.Shared.NpcCollection)
 local RingBuffer = require(ReplicatedStorage.Modules.Shared.Framework.RingBuffer)
 local NetworkProtocol = require(ReplicatedStorage.Modules.Shared.Framework.NetworkProtocol)
 local ReplaySnapshotCodec = require(script.Components.ReplaySnapshotCodec)
@@ -24,7 +25,7 @@ local REPLAY_SECONDS = 4
 local POST_DEATH_SECONDS = 3
 local REPLAY_WINDOW_SECONDS = REPLAY_SECONDS + POST_DEATH_SECONDS
 local RECORD_INTERVAL = 1 / 20
-local POV_NETWORK_INTERVAL = 1 / NetworkProtocol.get_spec("ReplayCameraSnapshot").rate
+local POV_NETWORK_INTERVAL = 1 / NetworkProtocol.GetSpec("ReplayCameraSnapshot").rate
 local LETHAL_DATA_MAX_AGE = POST_DEATH_SECONDS + 3
 local MAX_POV_SAMPLES = 128
 local MAX_REPLAY_SHOTS = 320
@@ -82,12 +83,12 @@ local function create_replay_gui(player_gui: PlayerGui)
 end
 
 local function collect_parts_by_path(root)
-	return ReplaySnapshotCodec.index_model(root)
+	return ReplaySnapshotCodec.IndexModel(root)
 end
 
 
 local function prepare_replay_clone(model)
-	ReplaySnapshotCodec.prepare_clone(model, REPLAY_CLONE_ATTRIBUTE)
+	ReplaySnapshotCodec.PrepareClone(model, REPLAY_CLONE_ATTRIBUTE)
 end
 
 local function clone_model(model)
@@ -146,9 +147,9 @@ local function create_killer_viewmodel(gun_name)
 		local gun_model = gun_template:Clone()
 		gun_model.Name = gun_name
 		gun_model.Parent = viewmodel
-		local config = WeaponConfig.normalize(require(config_module))
-		GunViewmodelBuilder.weld(viewmodel)
-		GunViewmodelBuilder.attach_gun(gun_model, viewmodel.HumanoidRootPart, config)
+		local config = WeaponConfig.Normalize(require(config_module))
+		GunViewmodelBuilder.Weld(viewmodel)
+		GunViewmodelBuilder.AttachGun(gun_model, viewmodel.HumanoidRootPart, config)
 		viewmodel.Name = "ReplayKillerViewmodel"
 		prepare_replay_clone(viewmodel)
 		for _, descendant in viewmodel:GetDescendants() do
@@ -185,7 +186,7 @@ local function get_pov_sample(camera_samples, relative_time)
 end
 
 local function set_replay_model_visible(replay_model, visible)
-	ReplaySnapshotCodec.set_visible(replay_model, visible)
+	ReplaySnapshotCodec.SetVisible(replay_model, visible)
 end
 
 local function select_snapshot_state(first_state, second_state, alpha)
@@ -199,11 +200,11 @@ local function select_snapshot_state(first_state, second_state, alpha)
 end
 
 local function apply_snapshot_state(replay_model, first_state, second_state, alpha)
-	ReplaySnapshotCodec.apply(replay_model, first_state, second_state, alpha)
+	ReplaySnapshotCodec.Apply(replay_model, first_state, second_state, alpha)
 end
 
-function DeathReplayController.setup(ctx)
-	local samples = RingBuffer.new(MAX_SAMPLES)
+function DeathReplayController.Setup(scope)
+	local samples = RingBuffer.New(MAX_SAMPLES)
 	local templates = {}
 	local source_template_ids = setmetatable({}, { __mode = "k" })
 	local next_template_id = 0
@@ -219,11 +220,11 @@ function DeathReplayController.setup(ctx)
 	local replay_models = {}
 	local killer_viewmodel = nil
 	local shot_buffer = {}
-	local projectile_player = ReplayProjectilePlayer.new(projectile_visualizer)
+	local projectile_player = ReplayProjectilePlayer.New(projectile_visualizer)
 	local replay_shots = projectile_player.shots
 	local sound_buffer = {}
-	local sound_player = ReplaySoundPlayer.new()
-	local visibility_controller = ReplayVisibilityController.new(
+	local sound_player = ReplaySoundPlayer.New()
+	local visibility_controller = ReplayVisibilityController.New(
 		REPLAY_CLONE_ATTRIBUTE,
 		ORIGINAL_DECAL_TRANSPARENCY_ATTRIBUTE
 	)
@@ -233,13 +234,13 @@ function DeathReplayController.setup(ctx)
 	local pending_lethal_data = nil
 	local active_kill_data = nil
 	local previous_camera_state = nil
-	ctx.replay_post_death_seconds = POST_DEATH_SECONDS
-	local gui, header, skip_button = create_replay_gui(ctx.player:WaitForChild("PlayerGui"))
-	local replay_camera_remote = ctx.remotes:WaitForChild("ReplayCameraSnapshot")
-	local death_replay_data_remote = ctx.remotes:WaitForChild("DeathReplayData")
+	scope.replay_post_death_seconds = POST_DEATH_SECONDS
+	local gui, header, skip_button = create_replay_gui(scope.player:WaitForChild("PlayerGui"))
+	local replay_camera_remote = scope.remotes:WaitForChild("ReplayCameraSnapshot")
+	local death_replay_data_remote = scope.remotes:WaitForChild("DeathReplayData")
 
 	local function sanitize_lethal_data(payload)
-		return ReplayLethalDataCodec.sanitize(payload, MAX_POV_SAMPLES, 256)
+		return ReplayLethalDataCodec.Sanitize(payload, MAX_POV_SAMPLES, 256)
 	end
 
 	death_replay_data_remote.OnClientEvent:Connect(function(payload)
@@ -247,16 +248,16 @@ function DeathReplayController.setup(ctx)
 		if not lethal_data then
 			return
 		end
-		if ctx.replay_active then
+		if scope.replay_active then
 			active_kill_data = lethal_data
 		else
 			pending_lethal_data = lethal_data
 		end
 	end)
 
-	ctx.record_replay_shot = function(shooter, gun_name, origin, direction, config)
-		if ctx.replay_active
-			or ctx.menu_open
+	scope.RecordReplayShot = function(shooter, gun_name, origin, direction, config)
+		if scope.replay_active
+			or scope.menu_open
 			or typeof(origin) ~= "Vector3"
 			or typeof(direction) ~= "Vector3"
 			or direction.Magnitude <= 0
@@ -350,7 +351,7 @@ function DeathReplayController.setup(ctx)
 	end
 
 	local function record_sound_event(sound)
-		if ctx.replay_active
+		if scope.replay_active
 			or not sound.Parent
 			or is_replay_instance(sound)
 		then
@@ -386,7 +387,7 @@ function DeathReplayController.setup(ctx)
 	end
 
 	local function finish_recorded_sound(sound)
-		if ctx.replay_active then
+		if scope.replay_active then
 			return
 		end
 		local event = active_recorded_sounds[sound]
@@ -403,7 +404,7 @@ function DeathReplayController.setup(ctx)
 		local connections = {}
 		sound_connections[sound] = connections
 		local function handle_started()
-			if ctx.replay_active then
+			if scope.replay_active then
 				if muted_live_sounds[sound] == nil then
 					muted_live_sounds[sound] = sound.Volume
 				end
@@ -482,7 +483,7 @@ function DeathReplayController.setup(ctx)
 	end
 
 	local function seed_playing_sounds()
-		if ctx.replay_active then
+		if scope.replay_active then
 			return
 		end
 		for sound in sound_connections do
@@ -507,12 +508,12 @@ function DeathReplayController.setup(ctx)
 		end
 		table.clear(templates)
 		table.clear(source_template_ids)
-		visibility_controller:clear()
+		visibility_controller:Clear()
 	end
 
 	local function prune_unused_templates()
 		local used_template_ids = {}
-		for _, sample in samples:values() do
+		for _, sample in samples:Values() do
 			for _, state in sample.actors do
 				used_template_ids[state.template_id] = true
 			end
@@ -530,7 +531,7 @@ function DeathReplayController.setup(ctx)
 		for source, template_id in source_template_ids do
 			if templates[template_id] == nil then
 				source_template_ids[source] = nil
-				visibility_controller:unregister(source)
+				visibility_controller:Unregister(source)
 			end
 		end
 	end
@@ -557,7 +558,7 @@ function DeathReplayController.setup(ctx)
 				focus_index = index
 			end
 		end
-		ReplaySnapshotCodec.tag_clone(clone, source_by_key, REPLAY_PART_KEY_ATTRIBUTE)
+		ReplaySnapshotCodec.TagClone(clone, source_by_key, REPLAY_PART_KEY_ATTRIBUTE)
 		prepare_replay_clone(clone)
 		clone.Parent = nil
 
@@ -575,10 +576,10 @@ function DeathReplayController.setup(ctx)
 		}
 		templates[template_id] = template
 		source_template_ids[source] = template_id
-		visibility_controller:register(source, kind == "actor")
+		visibility_controller:Register(source, kind == "actor")
 
 		local function mark_dirty(descendant)
-			if ReplayVisibilityController.is_visual_instance(descendant) then
+			if ReplayVisibilityController.IsVisualInstance(descendant) then
 				template.dirty = true
 			end
 		end
@@ -594,7 +595,7 @@ function DeathReplayController.setup(ctx)
 			return nil
 		end
 
-		local snapshot = ReplaySnapshotCodec.capture(template, source)
+		local snapshot = ReplaySnapshotCodec.Capture(template, source)
 		if not snapshot then
 			return nil
 		end
@@ -614,28 +615,23 @@ function DeathReplayController.setup(ctx)
 			end
 		end
 
-		local npcs = workspace:FindFirstChild("Npcs")
-		if npcs then
-			for _, npc in npcs:GetChildren() do
-				if npc:IsA("Model") then
-					local actor_id = npc_actor_ids[npc]
-					if actor_id == nil then
-						next_npc_actor_id += 1
-						actor_id = next_npc_actor_id
-						npc_actor_ids[npc] = actor_id
-					end
-					local state = capture_model(npc, "actor")
-					if state then
-						actors["npc:" .. tostring(actor_id)] = state
-					end
-				end
+		for _, npc in NpcCollection.GetReplicated() do
+			local actor_id = npc_actor_ids[npc]
+			if actor_id == nil then
+				next_npc_actor_id += 1
+				actor_id = next_npc_actor_id
+				npc_actor_ids[npc] = actor_id
+			end
+			local state = capture_model(npc, "actor")
+			if state then
+				actors["npc:" .. tostring(actor_id)] = state
 			end
 		end
 		return actors
 	end
 
 	local function restore_live_entities()
-		visibility_controller:restore_all()
+		visibility_controller:RestoreAll()
 	end
 
 	local function destroy_replay_models()
@@ -649,8 +645,8 @@ function DeathReplayController.setup(ctx)
 			killer_viewmodel:Destroy()
 			killer_viewmodel = nil
 		end
-		projectile_player:clear()
-		sound_player:clear()
+		projectile_player:Clear()
+		sound_player:Clear()
 		if replay_world then
 			replay_world:Destroy()
 			replay_world = nil
@@ -668,7 +664,7 @@ function DeathReplayController.setup(ctx)
 		local model = template.clone:Clone()
 		model.Name = "Replay_" .. template.clone.Name
 		model:SetAttribute(REPLAY_CLONE_ATTRIBUTE, true)
-		local parts, ordered_parts = ReplaySnapshotCodec.collect_clone_parts(
+		local parts, ordered_parts = ReplaySnapshotCodec.CollectCloneParts(
 			model,
 			template.part_keys,
 			REPLAY_PART_KEY_ATTRIBUTE
@@ -690,7 +686,7 @@ function DeathReplayController.setup(ctx)
 			return
 		end
 		camera.CameraType = Enum.CameraType.Custom
-		local character = ctx.player.Character
+		local character = scope.player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			camera.CameraSubject = humanoid
@@ -704,11 +700,11 @@ function DeathReplayController.setup(ctx)
 	end
 
 	local function finish_replay()
-		if not ctx.replay_active then
+		if not scope.replay_active then
 			return
 		end
 		replay_token += 1
-		ctx.replay_active = false
+		scope.replay_active = false
 		gui.Enabled = false
 		if playback_connection then
 			playback_connection:Disconnect()
@@ -719,7 +715,7 @@ function DeathReplayController.setup(ctx)
 		restore_live_entities()
 		restore_live_sounds()
 		restore_camera()
-		samples:clear()
+		samples:Clear()
 		table.clear(shot_buffer)
 		clear_sound_buffer()
 		clear_templates()
@@ -879,19 +875,19 @@ function DeathReplayController.setup(ctx)
 		end
 	end
 
-	ctx.skip_death_replay = finish_replay
-	ctx.start_death_replay = function(on_complete)
-		if ctx.replay_active then
+	scope.SkipDeathReplay = finish_replay
+	scope.StartDeathReplay = function(on_complete)
+		if scope.replay_active then
 			finish_replay()
 		end
-		if samples:size() < 2 then
+		if samples:Size() < 2 then
 			if on_complete then
 				task.defer(on_complete)
 			end
 			return false
 		end
 
-		local timeline = ReplayTimeline.new(samples:values(), ctx.replay_death_time, POST_DEATH_SECONDS)
+		local timeline = ReplayTimeline.New(samples:Values(), scope.replay_death_time, POST_DEATH_SECONDS)
 		if not timeline then
 			if on_complete then
 				task.defer(on_complete)
@@ -920,18 +916,18 @@ function DeathReplayController.setup(ctx)
 			active_kill_data = nil
 		end
 		pending_lethal_data = nil
-		projectile_player:prepare(shot_buffer, active_kill_data, first_time, last_time, death_time)
+		projectile_player:Prepare(shot_buffer, active_kill_data, first_time, last_time, death_time)
 		seed_playing_sounds()
-		sound_player:prepare(sound_buffer, replay_shots, first_time, last_time, os.clock())
+		sound_player:Prepare(sound_buffer, replay_shots, first_time, last_time, os.clock())
 
 		replay_token += 1
 		local token = replay_token
-		ctx.replay_active = true
-		ctx.replay_capture_pending = false
+		scope.replay_active = true
+		scope.replay_capture_pending = false
 		completion_callback = on_complete
 		gui.Enabled = true
-		if ctx.render then
-			ctx.render()
+		if scope.Render then
+			scope.Render()
 		end
 		previous_camera_state = {
 			subject = camera.CameraSubject,
@@ -943,7 +939,7 @@ function DeathReplayController.setup(ctx)
 		replay_world:SetAttribute(REPLAY_CLONE_ATTRIBUTE, true)
 		replay_world.Parent = workspace
 		mute_live_sounds()
-		visibility_controller:hide_all()
+		visibility_controller:HideAll()
 
 		local used_template_ids = {}
 		for _, sample in replay_samples do
@@ -960,28 +956,28 @@ function DeathReplayController.setup(ctx)
 
 		camera.CameraType = Enum.CameraType.Scriptable
 		render_replay_frame(camera, replay_samples[1], replay_samples[1], 0, first_time - death_time, false)
-		projectile_player:update(first_time)
-		sound_player:update(first_time, replay_world)
+		projectile_player:Update(first_time)
+		sound_player:Update(first_time, replay_world)
 
 		local started_at = os.clock()
 		playback_connection = RunService.Heartbeat:Connect(function()
-			if replay_token ~= token or not ctx.replay_active then
+			if replay_token ~= token or not scope.replay_active then
 				return
 			end
 			local elapsed = os.clock() - started_at
-			projectile_player:merge_lethal(active_kill_data, first_time, death_time)
+			projectile_player:MergeLethal(active_kill_data, first_time, death_time)
 			if elapsed >= duration then
-				projectile_player:update(last_time)
-				sound_player:update(last_time, replay_world)
+				projectile_player:Update(last_time)
+				sound_player:Update(last_time, replay_world)
 				finish_replay()
 				return
 			end
 
 			local replay_time = first_time + elapsed
-			local first, second, alpha = timeline:get_frame(replay_time)
+			local first, second, alpha = timeline:GetFrame(replay_time)
 			render_replay_frame(camera, first, second, alpha, replay_time - death_time, false)
-			projectile_player:update(replay_time)
-			sound_player:update(replay_time, replay_world)
+			projectile_player:Update(replay_time)
+			sound_player:Update(replay_time, replay_world)
 			if active_kill_data then
 				header.Text = string.format(
 					"BODY_CAM.mp4  //  %s   %04.1f",
@@ -997,27 +993,27 @@ function DeathReplayController.setup(ctx)
 
 	monitor_sound_root(workspace)
 	monitor_sound_root(SoundService)
-	monitor_sound_root(ctx.player:WaitForChild("PlayerGui"))
+	monitor_sound_root(scope.player:WaitForChild("PlayerGui"))
 	seed_playing_sounds()
 
 	skip_button.Activated:Connect(function()
-		if ctx.replay_active then
+		if scope.replay_active then
 			finish_replay()
 		end
 	end)
 
 	UserInputService.InputBegan:Connect(function(input)
-		if ctx.replay_active and input.KeyCode == Enum.KeyCode.Space then
+		if scope.replay_active and input.KeyCode == Enum.KeyCode.Space then
 			finish_replay()
 		end
 	end)
 
 	RunService.Heartbeat:Connect(function(delta_time)
-		local capture_pending = ctx.replay_capture_pending == true
-		if ctx.replay_active or (ctx.menu_open and not capture_pending) then
+		local capture_pending = scope.replay_capture_pending == true
+		if scope.replay_active or (scope.menu_open and not capture_pending) then
 			return
 		end
-		local character = ctx.player.Character
+		local character = scope.player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local camera = workspace.CurrentCamera
 		if not camera or (not capture_pending and (not humanoid or humanoid.Health <= 0)) then
@@ -1046,7 +1042,7 @@ function DeathReplayController.setup(ctx)
 			end
 		end
 
-		if not capture_pending and not ctx.equipped then
+		if not capture_pending and not scope.equipped then
 			return
 		end
 		record_accumulator += delta_time
@@ -1055,7 +1051,7 @@ function DeathReplayController.setup(ctx)
 		end
 		record_accumulator %= RECORD_INTERVAL
 
-		local evicted_sample = samples:push({
+		local evicted_sample = samples:Push({
 			time = os.clock(),
 			cframe = camera.CFrame,
 			fov = camera.FieldOfView,

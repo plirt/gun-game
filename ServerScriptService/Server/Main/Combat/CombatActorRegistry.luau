@@ -3,25 +3,27 @@ local PlayerCombatActor = require(script.Parent.Actors.PlayerCombatActor)
 local CombatActorRegistry = {}
 CombatActorRegistry.__index = CombatActorRegistry
 
-function CombatActorRegistry.new(dependencies)
+function CombatActorRegistry.New(players, get_equipped_gun, get_attachments)
 	return setmetatable({
-		dependencies = dependencies,
+		players = players,
+		get_equipped_gun = get_equipped_gun,
+		get_attachments = get_attachments,
 		actors = setmetatable({}, { __mode = "k" }),
 	}, CombatActorRegistry)
 end
 
-function CombatActorRegistry:register(entity, actor)
+function CombatActorRegistry:Register(entity, actor)
 	assert(typeof(entity) == "Instance", "entity must be an Instance")
 	assert(type(actor) == "table", "actor is required")
 	self.actors[entity] = actor
 	return actor
 end
 
-function CombatActorRegistry:unregister(entity)
+function CombatActorRegistry:Unregister(entity)
 	self.actors[entity] = nil
 end
 
-function CombatActorRegistry:get(entity)
+function CombatActorRegistry:Get(entity)
 	if typeof(entity) ~= "Instance" then
 		return nil
 	end
@@ -30,14 +32,14 @@ function CombatActorRegistry:get(entity)
 		return actor
 	end
 	if entity:IsA("Player") then
-		actor = PlayerCombatActor.new(entity, self.dependencies)
+		actor = PlayerCombatActor.New(entity, self.get_equipped_gun, self.get_attachments)
 		self.actors[entity] = actor
 		return actor
 	end
 	return nil
 end
 
-function CombatActorRegistry:resolve_humanoid(humanoid)
+function CombatActorRegistry:ResolveHumanoid(humanoid)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return nil
 	end
@@ -45,8 +47,8 @@ function CombatActorRegistry:resolve_humanoid(humanoid)
 	if not model then
 		return nil
 	end
-	local player = self.dependencies.Players:GetPlayerFromCharacter(model)
-	return self:get(player or model)
+	local player = self.players:GetPlayerFromCharacter(model)
+	return self:Get(player or model)
 end
 
 return CombatActorRegistry

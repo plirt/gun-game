@@ -10,16 +10,16 @@ local ACTION_CONTEXT_NAME = "MovementInputActions"
 local MAX_PENDING_COMMANDS = 120
 local MOVEMENT_COMMANDS_PER_BATCH = 2
 
-local function menu_blocks_movement(ctx): boolean
-	return ctx.menu_open == true or ctx.shop_open == true or ctx.attachments_open == true
+local function menu_blocks_movement(scope): boolean
+	return scope.menu_open == true or scope.shop_open == true or scope.attachments_open == true
 end
 
-local function is_ragdolled(ctx): boolean
-	return ctx.ragdolled == true or ctx.player:GetAttribute("ragdolled") == true
+local function is_ragdolled(scope): boolean
+	return scope.ragdolled == true or scope.player:GetAttribute("ragdolled") == true
 end
 
-local function is_aiming(ctx): boolean
-	return ctx.active_gun ~= nil and ctx.active_gun.aiming == true
+local function is_aiming(scope): boolean
+	return scope.active_gun ~= nil and scope.active_gun.aiming == true
 end
 
 local function make_raycast_params(character: Model): RaycastParams
@@ -86,8 +86,8 @@ local function resume_prediction(state)
 	state.prediction_suspended = false
 end
 
-local function refresh_character(ctx, state)
-	local character = ctx.player.Character
+local function refresh_character(scope, state)
+	local character = scope.player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if humanoid == state.humanoid and root == state.root then
@@ -98,7 +98,7 @@ local function refresh_character(ctx, state)
 	state.root = root and root:IsA("BasePart") and root or nil
 	state.raycast_params = character and make_raycast_params(character) or nil
 	state.base_ground_clearance = character and state.root
-		and MovementSimulation.get_ground_clearance(character, state.root)
+		and MovementSimulation.GetGroundClearance(character, state.root)
 		or nil
 	state.base_hip_height = humanoid and math.max(0, humanoid.HipHeight) or nil
 	state.base_camera_offset = humanoid and humanoid.CameraOffset or nil
@@ -113,8 +113,8 @@ local function refresh_character(ctx, state)
 	end
 end
 
-local function set_crouching(ctx, state, enabled: boolean)
-	if menu_blocks_movement(ctx) then
+local function set_crouching(scope, state, enabled: boolean)
+	if menu_blocks_movement(scope) then
 		enabled = false
 	end
 	state.crouching = enabled
@@ -124,12 +124,12 @@ local function set_crouching(ctx, state, enabled: boolean)
 	apply_crouch_height(state)
 end
 
-local function set_sprinting(ctx, state, enabled: boolean)
+local function set_sprinting(scope, state, enabled: boolean)
 	if state.crouching then
 		state.sprinting = false
 		return
 	end
-	state.sprinting = enabled and not is_aiming(ctx) and not menu_blocks_movement(ctx)
+	state.sprinting = enabled and not is_aiming(scope) and not menu_blocks_movement(scope)
 end
 
 local function get_action_context()
@@ -173,19 +173,19 @@ local function get_action_state(action: InputAction?): boolean
 	return ok and value == true
 end
 
-local function bind_movement_actions(ctx, state)
+local function bind_movement_actions(scope, state)
 	local context = get_action_context()
 	state.sprint_action = create_action(context, "Sprint", {
 		Enum.KeyCode.LeftShift,
 		Enum.KeyCode.RightShift,
 	}, function()
-		set_sprinting(ctx, state, true)
+		set_sprinting(scope, state, true)
 	end, function()
 		state.sprinting = false
 	end)
 	create_action(context, "Crouch", { Enum.KeyCode.C }, function()
-		if not ctx.UserInputService:GetFocusedTextBox() then
-			set_crouching(ctx, state, not state.crouching)
+		if not scope.UserInputService:GetFocusedTextBox() then
+			set_crouching(scope, state, not state.crouching)
 		end
 	end)
 	state.lean_left_action = create_action(context, "LeanLeft", { Enum.KeyCode.Q }, function() end)
@@ -197,12 +197,12 @@ local function apply_command(state, command)
 	if not root or not state.raycast_params then
 		return
 	end
-	local speed = MovementConfig.get_speed(command.crouching, command.sprinting, command.aiming)
+	local speed = MovementConfig.GetSpeed(command.crouching, command.sprinting, command.aiming)
 	local previous_position = root.Position
 	local base_ground_clearance = state.base_ground_clearance or root.Size.Y * 0.5
 	local ground_clearance = base_ground_clearance
 		+ (command.crouching and MovementConfig.CROUCH_HIP_HEIGHT_OFFSET or 0)
-	local next_cframe, vertical_velocity, grounded = MovementSimulation.step(
+	local next_cframe, vertical_velocity, grounded = MovementSimulation.Step(
 		root.CFrame,
 		root.Size,
 		command.move_direction,
@@ -282,15 +282,15 @@ local function reconcile_snapshot(state, payload)
 	state.last_reconciliation_error = (predicted_before - root.Position).Magnitude
 end
 
-local function build_command(ctx, state, delta_time)
+local function build_command(scope, state, delta_time)
 	local humanoid = state.humanoid
 	local move_direction = humanoid and humanoid.MoveDirection or Vector3.zero
-	if menu_blocks_movement(ctx) then
+	if menu_blocks_movement(scope) then
 		move_direction = Vector3.zero
 		state.sprinting = false
 		state.lean_direction = 0
 	end
-	local aiming = is_aiming(ctx)
+	local aiming = is_aiming(scope)
 	if state.crouching or aiming then
 		state.sprinting = false
 	end
@@ -306,8 +306,8 @@ local function build_command(ctx, state, delta_time)
 	}
 end
 
-local function predict_and_send(ctx, state, command_remote, delta_time)
-	local command = build_command(ctx, state, delta_time)
+local function predict_and_send(scope, state, command_remote, delta_time)
+	local command = build_command(scope, state, delta_time)
 	apply_command(state, command)
 	table.insert(state.pending_commands, command)
 	if #state.pending_commands > MAX_PENDING_COMMANDS then
@@ -328,7 +328,7 @@ local function predict_and_send(ctx, state, command_remote, delta_time)
 	end
 end
 
-function MovementController.setup(ctx)
+function MovementController.Setup(scope)
 	local state = {
 		character = nil,
 		humanoid = nil,
@@ -359,43 +359,43 @@ function MovementController.setup(ctx)
 		grounded = false,
 		prediction_suspended = false,
 	}
-	ctx.movement_state = state
-	for _, manager in ctx.managers do
+	scope.movement_state = state
+	for _, manager in scope.managers do
 		manager.movement_state = state
 	end
 
-	local command_remote = ctx.remotes:WaitForChild("MovementCommand")
-	local snapshot_remote = ctx.remotes:WaitForChild("MovementSnapshot")
+	local command_remote = scope.remotes:WaitForChild("MovementCommand")
+	local snapshot_remote = scope.remotes:WaitForChild("MovementSnapshot")
 	snapshot_remote.OnClientEvent:Connect(function(payload)
-		if type(payload) == "table" and not is_ragdolled(ctx) and not state.prediction_suspended then
+		if type(payload) == "table" and not is_ragdolled(scope) and not state.prediction_suspended then
 			reconcile_snapshot(state, payload)
 		end
 	end)
 
-	bind_movement_actions(ctx, state)
-	ctx.player.CharacterAdded:Connect(function()
-		task.defer(refresh_character, ctx, state)
+	bind_movement_actions(scope, state)
+	scope.player.CharacterAdded:Connect(function()
+		task.defer(refresh_character, scope, state)
 	end)
-	refresh_character(ctx, state)
+	refresh_character(scope, state)
 
 	RunService:BindToRenderStep("PvPMovementController", Enum.RenderPriority.Camera.Value + 1, function(delta_time)
-		refresh_character(ctx, state)
+		refresh_character(scope, state)
 		local humanoid = state.humanoid
 		if not humanoid then
 			state.moving = false
 			return
 		end
-		if is_ragdolled(ctx) or humanoid.PlatformStand then
+		if is_ragdolled(scope) or humanoid.PlatformStand then
 			suspend_prediction(state)
 			return
 		end
 		resume_prediction(state)
 		apply_jump_lock(humanoid)
 		apply_crouch_height(state)
-		set_sprinting(ctx, state, get_action_state(state.sprint_action))
-		local leaning_blocked = menu_blocks_movement(ctx)
+		set_sprinting(scope, state, get_action_state(state.sprint_action))
+		local leaning_blocked = menu_blocks_movement(scope)
 			or state.sprinting
-			or ctx.UserInputService:GetFocusedTextBox() ~= nil
+			or scope.UserInputService:GetFocusedTextBox() ~= nil
 		if leaning_blocked then
 			state.lean_direction = 0
 		else
@@ -403,14 +403,14 @@ function MovementController.setup(ctx)
 			local lean_right = get_action_state(state.lean_right_action)
 			state.lean_direction = (lean_right and 1 or 0) - (lean_left and 1 or 0)
 		end
-		state.moving = humanoid.MoveDirection.Magnitude > 0.05 and not menu_blocks_movement(ctx)
+		state.moving = humanoid.MoveDirection.Magnitude > 0.05 and not menu_blocks_movement(scope)
 		humanoid:Move(humanoid.MoveDirection, false)
 
 		state.simulation_accumulator += math.min(delta_time, 0.1)
 		local step = MovementConfig.COMMAND_STEP
 		while state.simulation_accumulator >= step do
 			state.simulation_accumulator -= step
-			predict_and_send(ctx, state, command_remote, step)
+			predict_and_send(scope, state, command_remote, step)
 		end
 
 		local motion_alpha = 1 - math.exp(-delta_time * 14)

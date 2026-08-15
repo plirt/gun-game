@@ -3,117 +3,144 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Framework = ReplicatedStorage.Modules.Shared.Framework
+local Ballistics = require(ReplicatedStorage.Modules.Shared.Ballistics)
 local NetworkProtocol = require(Framework.NetworkProtocol)
-local RuntimeGraph = require(Framework.RuntimeGraph)
+local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
+local WeaponMath = require(ReplicatedStorage.Modules.Shared.WeaponMath)
+
+local CombatActorRegistry = require(script.Combat.CombatActorRegistry)
+local CombatAuthority = require(script.CombatAuthority)
+local CombatDamageService = require(script.Combat.CombatDamageService)
+local CombatEventStream = require(script.Combat.CombatEventStream)
+local CombatPipeline = require(script.Combat.CombatPipeline)
+local EconomyService = require(script.EconomyService)
+local GrenadeService = require(script.GrenadeService)
+local LagCompensationService = require(script.LagCompensationService)
+local MatchService = require(script.MatchService)
+local MissionService = require(script.MissionService)
+local NpcFillService = require(script.NpcFillService)
+local PlayerCharacterWeaponService = require(script.PlayerCharacterWeaponService)
+local PlayerMovementService = require(script.PlayerMovementService)
+local PlayerState = require(script.PlayerState)
+local PseudoSpawnService = require(script.PseudoSpawnService)
+local RagdollService = require(script.RagdollService)
+local ReplayService = require(script.ReplayService)
+local ShopService = require(script.ShopService)
+local WeaponDriverRegistry = require(script.Combat.WeaponDriverRegistry)
+local WeaponService = require(script.WeaponService)
 
 local Main = {}
 
-local ServerConstants = require(script.ServerConstants)
-
-function Main.start()
+function Main.Start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local remote_map = NetworkProtocol.ensure_server(remotes)
+	local remote_map = NetworkProtocol.EnsureServer(remotes)
+	local gun_configs = ReplicatedStorage:WaitForChild("GunConfigs")
+	local npc_hit_data = setmetatable({}, { __mode = "k" })
 
-	local ctx = {
+	PlayerState.Start(Players, gun_configs, WeaponConfig.Normalize)
+	local economy = EconomyService.New({
+		GetBalance = PlayerState.GetBalance,
+		ApplyCashDelta = PlayerState.ApplyCashDelta,
+	}, function(player, reason, amount, balance)
+		remote_map.ShopUpdated:FireClient(player, reason, amount, balance)
+	end)
+	ShopService.Start(remote_map.ShopRequest, remote_map.ShopUpdated, economy)
+
+	local character_weapon_capabilities = {
+		Players = Players,
+		ReplicatedStorage = ReplicatedStorage,
+		remotes = remotes,
+	}
+	PlayerCharacterWeaponService.Setup(character_weapon_capabilities)
+	PseudoSpawnService.Setup()
+
+	local movement_capabilities = {
+		Players = Players,
+		remote_map = remote_map,
+	}
+	PlayerMovementService.Setup(movement_capabilities)
+	LagCompensationService.Setup({ Players = Players })
+
+	local combat_authority = CombatAuthority.New()
+	local combat_event_stream = CombatEventStream.New(1024)
+	local combat_actor_registry = CombatActorRegistry.New(
+		Players,
+		PlayerCharacterWeaponService.GetEquippedGun,
+		PlayerState.GetAttachments
+	)
+	local weapon_driver_registry = WeaponDriverRegistry.New()
+	local combat_pipeline = CombatPipeline.New(combat_actor_registry, weapon_driver_registry, combat_event_stream)
+
+	local ragdoll_capabilities = {
+		Players = Players,
+		ServerStorage = ServerStorage,
+		remote_map = remote_map,
+		npc_hit_data = npc_hit_data,
+		combat_pipeline = combat_pipeline,
+		player_movement_service = PlayerMovementService,
+	}
+	RagdollService.Setup(ragdoll_capabilities)
+
+	local weapon_capabilities = {
+		Players = Players,
+		ballistics = Ballistics,
+		combat_authority = combat_authority,
+		combat_event_stream = combat_event_stream,
+		combat_pipeline = combat_pipeline,
+		npc_hit_data = npc_hit_data,
+		remote_map = remote_map,
+		remotes = remotes,
+		weapon_driver_registry = weapon_driver_registry,
+	}
+	WeaponService.Setup(weapon_capabilities)
+
+	local npc_capabilities = {
 		Players = Players,
 		ReplicatedStorage = ReplicatedStorage,
 		ServerStorage = ServerStorage,
-		remotes = remotes,
+		combat_actor_registry = combat_actor_registry,
+		combat_authority = combat_authority,
+		combat_pipeline = combat_pipeline,
+		gun_configs = gun_configs,
+		npc_hit_data = npc_hit_data,
 		remote_map = remote_map,
-		network_protocol = NetworkProtocol,
-
-		BACKPACK_COLUMNS = ServerConstants.BACKPACK_COLUMNS,
-		BACKPACK_ROWS = ServerConstants.BACKPACK_ROWS,
-
-		gun_catalog = require(ReplicatedStorage.Modules.Shared.GunCatalog),
-		weapon_config = require(ReplicatedStorage.Modules.Shared.WeaponConfig),
-		weapon_math = require(ReplicatedStorage.Modules.Shared.WeaponMath),
-		ballistics = require(ReplicatedStorage.Modules.Shared.Ballistics),
-		gun_configs = ReplicatedStorage:WaitForChild("GunConfigs"),
-
-		active_map_id = ServerConstants.DEFAULT_MAP_ID,
-		npc_hit_data = setmetatable({}, { __mode = "k" }),
+		remotes = remotes,
+		weapon_math = WeaponMath,
 	}
-	
-	local runtime = RuntimeGraph.new(ctx)
-	ctx.runtime = runtime
-	local function register(name, dependencies, module)
-		runtime:register(name, dependencies, function()
-			module.setup(ctx)
-			return module
-		end)
-	end
+	NpcFillService.Setup(npc_capabilities)
 
-	runtime:register("CombatAuthority", {}, function()
-		local authority = require(script.CombatAuthority).new()
-		ctx.combat_authority = authority
-		return authority
-	end)
-	register("PlayerState", {}, require(script.PlayerState))
-	register("ShopService", { "PlayerState" }, require(script.ShopService))
-	register("PlayerCharacterWeaponService", { "PlayerState" }, require(script.PlayerCharacterWeaponService))
-	register("PseudoSpawnService", {}, require(script.PseudoSpawnService))
-	register("PlayerMovementService", { "PseudoSpawnService" }, require(script.PlayerMovementService))
-	register("RagdollService", { "PlayerMovementService" }, require(script.RagdollService))
-	register("LagCompensationService", {}, require(script.LagCompensationService))
-	runtime:register("CombatEventStream", {}, function()
-		return require(script.Combat.CombatEventStream).new(1024)
-	end)
-	runtime:register("CombatDamageService", { "CombatAuthority", "CombatEventStream" }, function()
-		return require(script.Combat.CombatDamageService)
-	end)
-	runtime:register("CombatActorRegistry", { "PlayerState", "PlayerCharacterWeaponService" }, function()
-		return require(script.Combat.CombatActorRegistry).new({
-			Players = Players,
-			player_state = require(script.PlayerState),
-			player_character_weapon_service = require(script.PlayerCharacterWeaponService),
-		})
-	end)
-	runtime:register("WeaponDriverRegistry", {}, function()
-		return require(script.Combat.WeaponDriverRegistry).new()
-	end)
-	runtime:register("CombatPipeline", {
-		"CombatEventStream",
-		"CombatActorRegistry",
-		"WeaponDriverRegistry",
-	}, function()
-		return require(script.Combat.CombatPipeline).new(
-			runtime:get("CombatActorRegistry"),
-			runtime:get("WeaponDriverRegistry"),
-			runtime:get("CombatEventStream")
-		)
-	end)
-	register("WeaponService", {
-		"CombatAuthority",
-		"CombatDamageService",
-		"CombatPipeline",
-		"CombatEventStream",
-		"WeaponDriverRegistry",
-		"PlayerState",
-		"PlayerCharacterWeaponService",
-		"LagCompensationService",
-	}, require(script.WeaponService))
-	register("NpcFillService", {
-		"CombatAuthority",
-		"CombatActorRegistry",
-		"CombatPipeline",
-		"PlayerState",
-		"PlayerCharacterWeaponService",
-		"WeaponService",
-	}, require(script.NpcFillService))
-	register("MatchService", { "CombatAuthority", "PlayerState", "NpcFillService" }, require(script.MatchService))
-	register("ReplayService", { "CombatEventStream", "MatchService" }, require(script.ReplayService))
-	register("GrenadeService", {
-		"CombatAuthority",
-		"CombatDamageService",
-		"CombatEventStream",
-		"CombatPipeline",
-		"PlayerState",
-		"RagdollService",
-		"WeaponDriverRegistry",
-	}, require(script.GrenadeService))
-	register("MissionService", { "PlayerMovementService", "NpcFillService" }, require(script.MissionService))
-	runtime:start_all()
+	local match_capabilities = {
+		Players = Players,
+		combat_authority = combat_authority,
+		economy = economy,
+		npc_fill_service = NpcFillService,
+		remotes = remotes,
+	}
+	MatchService.Setup(match_capabilities)
+
+	ReplayService.Setup({
+		Players = Players,
+		combat_event_stream = combat_event_stream,
+		remote_map = remote_map,
+	})
+
+	GrenadeService.Setup({
+		Players = Players,
+		combat_authority = combat_authority,
+		combat_damage_service = CombatDamageService,
+		combat_event_stream = combat_event_stream,
+		combat_pipeline = combat_pipeline,
+		npc_hit_data = npc_hit_data,
+		ragdoll_capabilities = ragdoll_capabilities,
+		ragdoll_service = RagdollService,
+		remote_map = remote_map,
+		weapon_driver_registry = weapon_driver_registry,
+	})
+
+	MissionService.Setup({
+		player_movement_service = PlayerMovementService,
+		remotes = remotes,
+	})
 end
 
 return Main

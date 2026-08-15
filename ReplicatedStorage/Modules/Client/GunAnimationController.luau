@@ -43,7 +43,7 @@ local function collect_first_person_animations(gun_model: Model): { Animation }
 	return animations
 end
 
-function GunAnimationController.new(viewmodel: Model, gun_model: Model)
+function GunAnimationController.New(viewmodel: Model, gun_model: Model)
 	local self = setmetatable({}, GunAnimationController)
 	self.animator = get_animator(viewmodel)
 	self.tracks = {}
@@ -72,11 +72,11 @@ function GunAnimationController.new(viewmodel: Model, gun_model: Model)
 	return self
 end
 
-function GunAnimationController:get_track(animation_name: string): AnimationTrack?
+function GunAnimationController:GetTrack(animation_name: string): AnimationTrack?
 	return self.tracks[animation_name]
 end
 
-function GunAnimationController:play_idle(fade_time: number?, speed: number?): AnimationTrack?
+function GunAnimationController:PlayIdle(fade_time: number?, speed: number?): AnimationTrack?
 	local track = self.tracks.Idle
 	if not track then
 		return nil
@@ -95,7 +95,7 @@ function GunAnimationController:play_idle(fade_time: number?, speed: number?): A
 	return track
 end
 
-function GunAnimationController:play_action(
+function GunAnimationController:PlayAction(
 	animation_name: string,
 	fade_time: number?,
 	speed: number?,
@@ -132,19 +132,19 @@ function GunAnimationController:play_action(
 	return track
 end
 
-function GunAnimationController:play(
+function GunAnimationController:Play(
 	animation_name: string,
 	fade_time: number?,
 	speed: number?,
 	looped: boolean?
 ): AnimationTrack?
 	if animation_name == "Idle" then
-		return self:play_idle(fade_time, speed)
+		return self:PlayIdle(fade_time, speed)
 	end
-	return self:play_action(animation_name, fade_time, speed, looped)
+	return self:PlayAction(animation_name, fade_time, speed, looped)
 end
 
-function GunAnimationController:stop(animation_name: string, fade_time: number?)
+function GunAnimationController:Stop(animation_name: string, fade_time: number?)
 	local track = self.tracks[animation_name]
 	if not track or not track.IsPlaying then
 		return
@@ -160,7 +160,7 @@ function GunAnimationController:stop(animation_name: string, fade_time: number?)
 	track:Stop(fade_time or 0.05)
 end
 
-function GunAnimationController:stop_all(fade_time: number?)
+function GunAnimationController:StopAll(fade_time: number?)
 	self.action_serial += 1
 	self.action_track = nil
 	self.action_name = nil
@@ -172,7 +172,7 @@ function GunAnimationController:stop_all(fade_time: number?)
 	end
 end
 
-function GunAnimationController.get_duration(
+function GunAnimationController.GetDuration(
 	track: AnimationTrack?,
 	fallback_duration: number,
 	speed: number?

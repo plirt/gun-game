@@ -50,8 +50,8 @@ local function get_spread(distance: number, target_velocity: Vector3): number
 	return spread
 end
 
-function NpcAimController.get_direction(ctx, agent: Agent, target_root: BasePart, config: WeaponConfig?): Vector3
-	local origin = NpcWeaponController.get_fire_origin(agent)
+function NpcAimController.GetDirection(aiming_math, agent: Agent, target_root: BasePart, config: WeaponConfig?): Vector3
+	local origin = NpcWeaponController.GetFireOrigin(agent)
 	local target_position, distance, target_velocity = get_predicted_target_position(target_root, origin, config)
 	local delta = target_position - origin
 
@@ -61,7 +61,6 @@ function NpcAimController.get_direction(ctx, agent: Agent, target_root: BasePart
 
 	local base_direction = delta.Unit
 	local spread = get_spread(distance, target_velocity)
-	return ctx.weapon_math.random_spread_direction(base_direction, spread, agent.random)
+	return aiming_math.weapon_math.RandomSpreadDirection(base_direction, spread, agent.random)
 end
 return NpcAimController
-

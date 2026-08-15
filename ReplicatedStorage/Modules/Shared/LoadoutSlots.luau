@@ -11,19 +11,19 @@ for _, slot in SLOTS do
 	by_id[slot.id] = slot
 end
 
-function LoadoutSlots.get_all()
+function LoadoutSlots.GetAll()
 	return SLOTS
 end
 
-function LoadoutSlots.get(slot_id)
+function LoadoutSlots.Get(slot_id)
 	return by_id[slot_id]
 end
 
-function LoadoutSlots.get_count()
+function LoadoutSlots.GetCount()
 	return #SLOTS
 end
 
-function LoadoutSlots.create_empty()
+function LoadoutSlots.CreateEmpty()
 	local loadout = {}
 	for _, slot in SLOTS do
 		loadout[slot.id] = ""
@@ -31,12 +31,12 @@ function LoadoutSlots.create_empty()
 	return loadout
 end
 
-function LoadoutSlots.accepts(slot_id, category)
+function LoadoutSlots.Accepts(slot_id, category)
 	local slot = by_id[slot_id]
 	return slot ~= nil and slot.category == category
 end
 
-function LoadoutSlots.find_other_slot(slot_id, category)
+function LoadoutSlots.FindOtherSlot(slot_id, category)
 	for _, slot in SLOTS do
 		if slot.id ~= slot_id and slot.category == category then
 			return slot.id

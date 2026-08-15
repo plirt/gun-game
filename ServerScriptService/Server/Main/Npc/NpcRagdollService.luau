@@ -1,6 +1,7 @@
 local NpcRagdollService = {}
 
 local NpcAgentService = require(script.Parent.NpcAgentService)
+local NpcRegistry = require(script.Parent.NpcRegistry)
 local NpcThreatService = require(script.Parent.NpcThreatService)
 
 local RAGDOLL_HEALTH = 10
@@ -21,7 +22,7 @@ local function freeze_ragdoll(npc)
 	end
 end
 
-local function bind_npc(ctx, npc, RagdollHandler)
+local function bind_npc(ragdoll_runtime, npc, RagdollHandler)
 	if not npc:IsA("Model") or bound_npcs[npc] then
 		return
 	end
@@ -41,11 +42,11 @@ local function bind_npc(ctx, npc, RagdollHandler)
 		if not npc.Parent then
 			return
 		end
-		local hit_data = ctx.npc_hit_data[npc]
-		NpcThreatService.set_state(npc, "ragdolled")
+		local hit_data = ragdoll_runtime.npc_hit_data[npc]
+		NpcThreatService.SetState(npc, "ragdolled")
 		if not dropped_gun then
 			dropped_gun = true
-			NpcAgentService.drop_gun(npc, hit_data and hit_data.direction)
+			NpcAgentService.DropGun(npc, hit_data and hit_data.direction)
 		end
 		if not RagdollHandler:IsRagdolled(npc) then
 			RagdollHandler:Apply(
@@ -90,26 +91,16 @@ local function bind_npc(ctx, npc, RagdollHandler)
 	end)
 end
 
-function NpcRagdollService.setup(ctx)
-	local packages = ctx.ServerStorage:FindFirstChild("Modules") and ctx.ServerStorage.Modules:FindFirstChild("Packages")
+function NpcRagdollService.Setup(ragdoll_runtime)
+	local packages = ragdoll_runtime.ServerStorage:FindFirstChild("Modules") and ragdoll_runtime.ServerStorage.Modules:FindFirstChild("Packages")
 	local ragdoll_module = packages and packages:FindFirstChild("RagdollHandler")
 	if not ragdoll_module then
 		return
 	end
 
 	local RagdollHandler = require(ragdoll_module)
-	local npcs = workspace:FindFirstChild("Npcs")
-	if not npcs then
-		return
-	end
-
-	for _, npc in npcs:GetChildren() do
-		bind_npc(ctx, npc, RagdollHandler)
-	end
-
-	npcs.ChildAdded:Connect(function(npc)
-		task.defer(bind_npc, ctx, npc, RagdollHandler)
+	NpcRegistry.ObserveAdded(function(npc)
+		bind_npc(ragdoll_runtime, npc, RagdollHandler)
 	end)
 end
 return NpcRagdollService
-

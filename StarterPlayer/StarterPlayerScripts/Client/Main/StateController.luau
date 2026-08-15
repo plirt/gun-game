@@ -3,40 +3,40 @@ local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine
 
 local StateController = {}
 
-function StateController.setup(ctx)
-	function ctx.catalog()
+function StateController.Setup(scope)
+	function scope.Catalog()
 		local by_id = {}
-		if ctx.shop_state then
-			for _, weapon in ctx.shop_state.catalog or {} do
+		if scope.shop_state then
+			for _, weapon in scope.shop_state.Catalog or {} do
 				by_id[weapon.id] = weapon
 			end
 		end
 		return by_id
 	end
 
-	function ctx.weapon_data(gun_id)
-		return ctx.catalog()[gun_id] or { id = gun_id, display_name = gun_id, width = 1, height = 1, price = 0, rarity = "" }
+	function scope.WeaponData(gun_id)
+		return scope.Catalog()[gun_id] or { id = gun_id, display_name = gun_id, width = 1, height = 1, price = 0, rarity = "" }
 	end
 
-	function ctx.weapon_name(gun_id)
-		return gun_id and gun_id ~= "" and ctx.weapon_data(gun_id).display_name or "Empty"
+	function scope.WeaponName(gun_id)
+		return gun_id and gun_id ~= "" and scope.WeaponData(gun_id).display_name or "Empty"
 	end
 
-	function ctx.backpack_map()
+	function scope.BackpackMap()
 		local map = {}
-		if ctx.shop_state then
-			for _, item in ctx.shop_state.backpack or {} do
+		if scope.shop_state then
+			for _, item in scope.shop_state.backpack or {} do
 				map[item.gun_id] = item
 			end
 		end
 		return map
 	end
 
-	function ctx.owns(gun_id)
-		if not ctx.shop_state then
+	function scope.Owns(gun_id)
+		if not scope.shop_state then
 			return false
 		end
-		for _, owned_id in ctx.shop_state.inventory or {} do
+		for _, owned_id in scope.shop_state.inventory or {} do
 			if owned_id == gun_id then
 				return true
 			end
@@ -44,58 +44,58 @@ function StateController.setup(ctx)
 		return false
 	end
 
-	function ctx.is_packed(gun_id)
-		return ctx.backpack_map()[gun_id] ~= nil
+	function scope.IsPacked(gun_id)
+		return scope.BackpackMap()[gun_id] ~= nil
 	end
 
-	function ctx.server_now()
-		return ctx.shop_state and ((ctx.shop_state.server_time or os.time()) + (os.time() - ctx.state_received_at)) or os.time()
+	function scope.ServerNow()
+		return scope.shop_state and ((scope.shop_state.server_time or os.time()) + (os.time() - scope.state_received_at)) or os.time()
 	end
 
-	function ctx.format_time(seconds)
+	function scope.FormatTime(seconds)
 		seconds = math.max(0, math.floor(seconds))
 		return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
 	end
 
-	function ctx.grid_pixel_size(cells)
-		return cells * ctx.CELL_SIZE + math.max(cells - 1, 0) * ctx.CELL_GAP
+	function scope.GridPixelSize(cells)
+		return cells * scope.CELL_SIZE + math.max(cells - 1, 0) * scope.CELL_GAP
 	end
 
-	function ctx.request_state(action, payload)
+	function scope.RequestState(action, payload)
 		local ok, result = pcall(function()
-			return ctx.remotes.ShopRequest:InvokeServer(action or "GetState", payload or {})
+			return scope.remotes.ShopRequest:InvokeServer(action or "GetState", payload or {})
 		end)
 		if ok and type(result) == "table" then
-			ctx.shop_state = result
-			ctx.weapon_attachments = type(result.attachments) == "table" and result.attachments or ctx.weapon_attachments
-			ctx.GRID_COLUMNS = result.backpack_columns or ctx.GRID_COLUMNS
-			ctx.GRID_ROWS = result.backpack_rows or ctx.GRID_ROWS
-			ctx.state_received_at = os.time()
+			scope.shop_state = result
+			scope.weapon_attachments = type(result.attachments) == "table" and result.attachments or scope.weapon_attachments
+			scope.GRID_COLUMNS = result.backpack_columns or scope.GRID_COLUMNS
+			scope.GRID_ROWS = result.backpack_rows or scope.GRID_ROWS
+			scope.state_received_at = os.time()
 			if result.message and result.message ~= "" then
-				ctx.status_message = result.message
+				scope.status_message = result.message
 			end
 		else
-			ctx.status_message = "Shop unavailable."
+			scope.status_message = "Shop unavailable."
 		end
-		if not ctx.auto_equipped and not ctx.menu_open and ctx.equip_slot then
-			ctx.auto_equipped = true
+		if not scope.auto_equipped and not scope.menu_open and scope.EquipSlot then
+			scope.auto_equipped = true
 			task.defer(function()
-				ctx.equip_slot(ctx.active_slot or 1, true)
+				scope.EquipSlot(scope.active_slot or 1, true)
 			end)
 		end
-		if ctx.render then
-			ctx.render()
+		if scope.Render then
+			scope.Render()
 		end
 	end
 end
 
-function StateController.start(ctx)
-	local weapon_state_remote = ctx.remotes:WaitForChild("WeaponState")
+function StateController.Start(scope)
+	local weapon_state_remote = scope.remotes:WaitForChild("WeaponState")
 	weapon_state_remote.OnClientEvent:Connect(function(payload)
 		if type(payload) ~= "table" or type(payload.gun_name) ~= "string" then
 			return
 		end
-		local manager = ctx.managers[payload.gun_name]
+		local manager = scope.managers[payload.gun_name]
 		if not manager or manager.destroyed then
 			return
 		end
@@ -113,47 +113,47 @@ function StateController.start(ctx)
 		if payload.reloading ~= true and manager.reloading then
 			manager.reload_token += 1
 			manager.reloading = false
-			GunStateMachine.set(manager, "idle")
+			GunStateMachine.Set(manager, "idle")
 		end
 	end)
 
 
-	ctx.remotes.ShopUpdated.OnClientEvent:Connect(function(reason, value, authoritative_cash)
-		if type(authoritative_cash) == "number" and ctx.shop_state then
-			ctx.shop_state.cash = math.max(0, math.floor(authoritative_cash))
-			if ctx.render then
-				ctx.render()
+	scope.remotes.ShopUpdated.OnClientEvent:Connect(function(reason, value, authoritative_cash)
+		if type(authoritative_cash) == "number" and scope.shop_state then
+			scope.shop_state.cash = math.max(0, math.floor(authoritative_cash))
+			if scope.Render then
+				scope.Render()
 			end
 			return
 		end
 		if (reason == "KillReward" or reason == "NpcKillReward")
 			and type(value) == "number"
-			and ctx.shop_state
+			and scope.shop_state
 		then
-			ctx.shop_state.cash = math.max(0, math.floor((ctx.shop_state.cash or 0) + value))
-			if ctx.render then
-				ctx.render()
+			scope.shop_state.cash = math.max(0, math.floor((scope.shop_state.cash or 0) + value))
+			if scope.Render then
+				scope.Render()
 			end
 			return
 		end
 		if reason == "RotationChanged" then
-			local refresh_delay = (ctx.player.UserId % 10) * 0.1
-			task.delay(refresh_delay, ctx.request_state, "GetState")
+			local refresh_delay = (scope.player.UserId % 10) * 0.1
+			task.delay(refresh_delay, scope.RequestState, "GetState")
 			return
 		end
-		ctx.request_state("GetState")
+		scope.RequestState("GetState")
 	end)
 
 	task.spawn(function()
-		ctx.request_state("GetState")
+		scope.RequestState("GetState")
 		while true do
 			task.wait(1)
-			if ctx.shop_state then
-				local remaining = (ctx.shop_state.rotation_ends_at or os.time()) - ctx.server_now()
+			if scope.shop_state then
+				local remaining = (scope.shop_state.rotation_ends_at or os.time()) - scope.ServerNow()
 				if remaining <= 0 then
-					ctx.request_state("GetState")
-				elseif ctx.render and not ctx.dragging then
-					ctx.render()
+					scope.RequestState("GetState")
+				elseif scope.Render and not scope.dragging then
+					scope.Render()
 				end
 			end
 		end

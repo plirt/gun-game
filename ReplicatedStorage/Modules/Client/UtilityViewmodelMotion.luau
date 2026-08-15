@@ -8,7 +8,7 @@ local GunViewmodelMotion = require(ReplicatedStorage.Modules.Client.GunViewmodel
 
 local UtilityViewmodelMotion = {}
 
-local body_camera_config = WeaponConfig.get_defaults()
+local body_camera_config = WeaponConfig.GetDefaults()
 
 local UTILITY_CONFIG = {
 	procedural_enabled = true,
@@ -38,7 +38,7 @@ local UTILITY_CONFIG = {
 	sprint_bob_roll = 0.38,
 }
 
-function UtilityViewmodelMotion.new(movement_state, camera)
+function UtilityViewmodelMotion.New(movement_state, camera)
 	return {
 		movement_state = movement_state,
 		last_camera_cframe = camera and camera.CFrame or CFrame.identity,
@@ -51,9 +51,9 @@ function UtilityViewmodelMotion.new(movement_state, camera)
 	}
 end
 
-function UtilityViewmodelMotion.update(state, movement_state, camera, delta_time)
+function UtilityViewmodelMotion.Update(state, movement_state, camera, delta_time)
 	state.movement_state = movement_state
-	local camera_cframe = BodyCameraMotion.update(
+	local camera_cframe = BodyCameraMotion.Update(
 		state,
 		body_camera_config,
 		movement_state,
@@ -63,7 +63,7 @@ function UtilityViewmodelMotion.update(state, movement_state, camera, delta_time
 	)
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = camera_cframe
-	local camera_delta = GunMotionMath.get_camera_delta(state.last_camera_cframe, camera_cframe)
+	local camera_delta = GunMotionMath.GetCameraDelta(state.last_camera_cframe, camera_cframe)
 	state.last_camera_cframe = camera_cframe
 	local sway_x = math.clamp(
 		-camera_delta.Y * UTILITY_CONFIG.sway_amount,
@@ -80,13 +80,13 @@ function UtilityViewmodelMotion.update(state, movement_state, camera, delta_time
 		math.clamp(delta_time * UTILITY_CONFIG.sway_speed, 0, 1)
 	)
 	local sway = CFrame.Angles(state.sway_current.X, state.sway_current.Y, 0)
-	local procedural = GunViewmodelMotion.get_procedural_motion(UTILITY_CONFIG, state, delta_time, 0)
-	local viewmodel_camera_cframe = BodyCameraMotion.get_viewmodel_cframe(
+	local procedural = GunViewmodelMotion.GetProceduralMotion(UTILITY_CONFIG, state, delta_time, 0)
+	local viewmodel_camera_cframe = BodyCameraMotion.GetViewmodelCframe(
 		state,
 		body_camera_config,
 		camera_cframe
 	)
-	local viewmodel_lean_cframe = BodyCameraMotion.get_viewmodel_lean_cframe(state)
+	local viewmodel_lean_cframe = BodyCameraMotion.GetViewmodelLeanCframe(state)
 	return viewmodel_camera_cframe * CFrame.new(UTILITY_CONFIG.body_camera_viewmodel_offset) * viewmodel_lean_cframe,
 		sway * procedural
 end

@@ -5,72 +5,72 @@ local GunReloadController = require(ReplicatedStorage.Modules.Client.GunReloadCo
 
 local InputActions = {}
 
-function InputActions.gun_ready_for_actions(ctx)
-	return not ctx.ragdolled and ctx.active_gun and (not ctx.active_gun.is_action_ready or ctx.active_gun:is_action_ready())
+function InputActions.GunReadyForActions(scope)
+	return not scope.ragdolled and scope.active_gun and (not scope.active_gun.IsActionReady or scope.active_gun:IsActionReady())
 end
 
-function InputActions.stop_firing(ctx)
-	ctx.firing = false
-	if ctx.active_gun then
-		ctx.active_gun.trigger_held = false
+function InputActions.StopFiring(scope)
+	scope.firing = false
+	if scope.active_gun then
+		scope.active_gun.trigger_held = false
 	end
 end
 
-function InputActions.reload(ctx)
-	if not ctx.active_gun then
+function InputActions.Reload(scope)
+	if not scope.active_gun then
 		return
 	end
-	InputActions.stop_firing(ctx)
-	if InputActions.gun_ready_for_actions(ctx) then
-		GunReloadController.reload(ctx.active_gun)
+	InputActions.StopFiring(scope)
+	if InputActions.GunReadyForActions(scope) then
+	GunReloadController.Reload(scope.active_gun)
 	end
 end
 
-function InputActions.command_target(ctx)
-	if InputActions.gun_ready_for_actions(ctx) then
-		GunAimController.command_targeted_npc(ctx.active_gun)
+function InputActions.CommandTarget(scope)
+	if InputActions.GunReadyForActions(scope) then
+		GunAimController.CommandTargetedNpc(scope.active_gun)
 	end
 end
 
-function InputActions.begin_fire(ctx)
-	if ctx.pending_utility_slot then
-		ctx.pending_utility_use = true
+function InputActions.BeginFire(scope)
+	if scope.pending_utility_slot then
+		scope.pending_utility_use = true
 		return
 	end
-	if ctx.active_utility_id and ctx.use_active_utility then
-		ctx.use_active_utility()
+	if scope.active_utility_id and scope.UseActiveUtility then
+		scope.UseActiveUtility()
 		return
 	end
-	if not InputActions.gun_ready_for_actions(ctx) then
+	if not InputActions.GunReadyForActions(scope) then
 		return
 	end
-	ctx.firing = true
-	ctx.active_gun.trigger_held = true
-	task.spawn(ctx.run_fire_loop)
+	scope.firing = true
+	scope.active_gun.trigger_held = true
+	task.spawn(scope.RunFireLoop)
 end
 
-function InputActions.end_fire(ctx)
-	ctx.drop_drag()
-	InputActions.stop_firing(ctx)
+function InputActions.EndFire(scope)
+	scope.DropDrag()
+	InputActions.StopFiring(scope)
 end
 
-function InputActions.begin_aim(ctx)
-	if InputActions.gun_ready_for_actions(ctx) then
-		ctx.active_gun:set_aiming(true)
+function InputActions.BeginAim(scope)
+	if InputActions.GunReadyForActions(scope) then
+		scope.active_gun:SetAiming(true)
 	end
 end
 
-function InputActions.end_aim(ctx)
-	if ctx.active_gun then
-		ctx.active_gun:set_aiming(false)
+function InputActions.EndAim(scope)
+	if scope.active_gun then
+		scope.active_gun:SetAiming(false)
 	end
 end
 
-function InputActions.weapon_input_allowed(ctx)
-	if ctx.ui_state_machine and not ctx.ui_state_machine.can_accept_weapon_input(ctx) then
+function InputActions.WeaponInputAllowed(scope)
+	if scope.ui_flow and not scope.ui_flow:CanAcceptWeaponInput() then
 		return false
 	end
-	return not ctx.ragdolled and not ctx.menu_open and not ctx.shop_open and not ctx.attachments_open
+	return not scope.ragdolled and not scope.menu_open and not scope.shop_open and not scope.attachments_open
 end
 
 return InputActions

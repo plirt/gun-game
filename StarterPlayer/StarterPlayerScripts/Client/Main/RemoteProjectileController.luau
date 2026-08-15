@@ -41,7 +41,7 @@ local function get_config(gun_name: string)
 	end
 
 	local ok, config = pcall(function()
-		return WeaponConfig.normalize(require(config_module))
+		return WeaponConfig.Normalize(require(config_module))
 	end)
 
 	if not ok then
@@ -97,11 +97,11 @@ local function get_shooter_exclusion(shooter: Instance): Instance?
 	return nil
 end
 
-local function apply_near_miss_suppression(ctx: Context, shooter: Instance, origin: Vector3, direction: Vector3, config)
-	if not ctx.apply_suppression then
+local function apply_near_miss_suppression(scope: Context, shooter: Instance, origin: Vector3, direction: Vector3, config)
+	if not scope.ApplySuppression then
 		return
 	end
-	local character = ctx.player.Character
+	local character = scope.player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local focus = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
 	if not humanoid or humanoid.Health <= 0 or not focus or not focus:IsA("BasePart") then
@@ -140,7 +140,7 @@ local function apply_near_miss_suppression(ctx: Context, shooter: Instance, orig
 		0,
 		1
 	)
-	ctx.apply_suppression(strength, unit_direction)
+	scope.ApplySuppression(strength, unit_direction)
 end
 
 local function play_shoot_sound(gun: Instance?)
@@ -160,13 +160,13 @@ local function play_shoot_sound(gun: Instance?)
 	end)
 end
 
-local function process_shot(ctx: Context, shot)
-	if ctx.replay_active then
+local function process_shot(scope: Context, shot)
+	if scope.replay_active then
 		return
 	end
 	local shooter = shot[1]
 	local gun_name = shot[2]
-	if shooter == ctx.player then
+	if shooter == scope.player then
 		return
 	end
 	if typeof(shooter) ~= "Instance" or type(gun_name) ~= "string" then
@@ -216,21 +216,21 @@ local function process_shot(ctx: Context, shot)
 		return
 	end
 	for _, direction in directions do
-		if ctx.record_replay_shot then
-			ctx.record_replay_shot(shooter, gun_name, origin, direction.Unit, config)
+		if scope.RecordReplayShot then
+			scope.RecordReplayShot(shooter, gun_name, origin, direction.Unit, config)
 		end
-		apply_near_miss_suppression(ctx, shooter, origin, direction, config)
+		apply_near_miss_suppression(scope, shooter, origin, direction, config)
 	end
-	Visualizer:show_muzzle_flash(muzzle_attachment, config, muzzle_cframe or CFrame.new(origin))
+	Visualizer:ShowMuzzleFlash(muzzle_attachment, config, muzzle_cframe or CFrame.new(origin))
 	if play_sound ~= false then
 		play_shoot_sound(character_gun)
 	end
 	for _, direction in directions do
-		ProjectileHandler.fire(origin, direction.Unit, shooter, config)
+		ProjectileHandler.Fire(origin, direction.Unit, shooter, config)
 	end
 end
 
-function RemoteProjectileController.setup(ctx: Context)
+function RemoteProjectileController.Setup(scope: Context)
 	local pending_shots = {}
 	local next_shot_index = 1
 	local processing_scheduled = false
@@ -258,7 +258,7 @@ function RemoteProjectileController.setup(ctx: Context)
 	process_pending_shots = function()
 		local processed = 0
 		while processed < MAX_SHOTS_PER_FRAME and next_shot_index <= #pending_shots do
-			process_shot(ctx, pending_shots[next_shot_index])
+			process_shot(scope, pending_shots[next_shot_index])
 			next_shot_index += 1
 			processed += 1
 		end
@@ -278,7 +278,7 @@ function RemoteProjectileController.setup(ctx: Context)
 		end
 	end
 
-	ctx.remotes:WaitForChild("WeaponReplicate").OnClientEvent:Connect(function(payload_or_shooter, gun_name, origin, direction_payload, play_sound)
+	scope.remotes:WaitForChild("WeaponReplicate").OnClientEvent:Connect(function(payload_or_shooter, gun_name, origin, direction_payload, play_sound)
 		if type(payload_or_shooter) == "table" then
 			if #payload_or_shooter == 0 or #payload_or_shooter > MAX_NETWORK_BATCH_SIZE then
 				return

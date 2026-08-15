@@ -12,29 +12,26 @@ local function set_player_ragdoll_state(player, ragdolled)
 	end
 end
 
-local function set_ragdoll_state(ctx, character, ragdolled)
-	local player = ctx.Players:GetPlayerFromCharacter(character)
+local function set_ragdoll_state(ragdoll_runtime, character, ragdolled)
+	local player = ragdoll_runtime.Players:GetPlayerFromCharacter(character)
 	if not player then
 		return
 	end
 	set_player_ragdoll_state(player, ragdolled)
 	if ragdolled then
-		local pipeline = ctx.runtime:try_get("CombatPipeline")
-		if pipeline then
-			pipeline:cancel_actor(player, "ragdolled")
-		end
+		ragdoll_runtime.combat_pipeline:CancelActor(player, "ragdolled")
 	end
 end
 
-local function get_hit_data(ctx, character)
-	local hit_data = ctx.npc_hit_data[character]
+local function get_hit_data(ragdoll_runtime, character)
+	local hit_data = ragdoll_runtime.npc_hit_data[character]
 	if not hit_data then
 		return nil, nil, nil
 	end
 	return hit_data.origin, hit_data.direction, hit_data.position
 end
 
-function RagdollService.apply(ctx, character, source_position, hit_direction, hit_position, duration, multiplier)
+function RagdollService.Apply(ragdoll_runtime, character, source_position, hit_direction, hit_position, duration, multiplier)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not humanoid or not ragdoll_handler then
 		return false
@@ -46,7 +43,7 @@ function RagdollService.apply(ctx, character, source_position, hit_direction, hi
 		applied = ragdoll_handler:Knockback(character, source_position, hit_direction, hit_position, multiplier)
 	else
 		applied = ragdoll_handler:Apply(character, source_position, hit_direction, hit_position, multiplier)
-		set_ragdoll_state(ctx, character, true)
+		set_ragdoll_state(ragdoll_runtime, character, true)
 	end
 	if type(duration) ~= "number" or duration <= 0 or humanoid.Health <= 0 then
 		return applied
@@ -56,21 +53,21 @@ function RagdollService.apply(ctx, character, source_position, hit_direction, hi
 			return
 		end
 		local removed = ragdoll_handler:Remove(character)
-		local player = ctx.Players:GetPlayerFromCharacter(character)
+		local player = ragdoll_runtime.Players:GetPlayerFromCharacter(character)
 		if removed and player then
-			ctx.runtime:get("PlayerMovementService").recover_player(player)
+		ragdoll_runtime.player_movement_service.RecoverPlayer(player)
 		end
-		set_ragdoll_state(ctx, character, false)
+		set_ragdoll_state(ragdoll_runtime, character, false)
 	end)
 	return applied
 end
 
-function RagdollService.is_ragdolled(character)
+function RagdollService.IsRagdolled(character)
 	return ragdoll_handler and ragdoll_handler:IsRagdolled(character) or false
 end
 
-local function bind_character(ctx, character)
-	local player = ctx.Players:GetPlayerFromCharacter(character)
+local function bind_character(ragdoll_runtime, character)
+	local player = ragdoll_runtime.Players:GetPlayerFromCharacter(character)
 	if player then
 		set_player_ragdoll_state(player, false)
 	end
@@ -83,34 +80,34 @@ local function bind_character(ctx, character)
 	humanoid.BreakJointsOnDeath = false
 	humanoid.RequiresNeck = false
 	humanoid.Died:Connect(function()
-		local source_position, hit_direction, hit_position = get_hit_data(ctx, character)
-		RagdollService.apply(ctx, character, source_position, hit_direction, hit_position, nil, 1)
+		local source_position, hit_direction, hit_position = get_hit_data(ragdoll_runtime, character)
+		RagdollService.Apply(ragdoll_runtime, character, source_position, hit_direction, hit_position, nil, 1)
 	end)
 end
 
-local function bind_player(ctx, player)
+local function bind_player(ragdoll_runtime, player)
 	if player.Character then
-		bind_character(ctx, player.Character)
+		bind_character(ragdoll_runtime, player.Character)
 	end
 	player.CharacterAdded:Connect(function(character)
-		bind_character(ctx, character)
+		bind_character(ragdoll_runtime, character)
 	end)
 end
 
-function RagdollService.setup(ctx)
-	local modules = ctx.ServerStorage:WaitForChild("Modules", 5)
+function RagdollService.Setup(ragdoll_runtime)
+	local modules = ragdoll_runtime.ServerStorage:WaitForChild("Modules", 5)
 	local packages = modules and modules:WaitForChild("Packages", 5)
 	local ragdoll_module = packages and packages:WaitForChild("RagdollHandler", 5)
 	if not ragdoll_module then
 		return
 	end
 	ragdoll_handler = require(ragdoll_module)
-	ragdoll_state_remote = ctx.remote_map.RagdollState
-	for _, player in ctx.Players:GetPlayers() do
-		bind_player(ctx, player)
+	ragdoll_state_remote = ragdoll_runtime.remote_map.RagdollState
+	for _, player in ragdoll_runtime.Players:GetPlayers() do
+		bind_player(ragdoll_runtime, player)
 	end
-	ctx.Players.PlayerAdded:Connect(function(player)
-		bind_player(ctx, player)
+	ragdoll_runtime.Players.PlayerAdded:Connect(function(player)
+		bind_player(ragdoll_runtime, player)
 	end)
 end
 

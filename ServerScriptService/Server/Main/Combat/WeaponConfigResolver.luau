@@ -26,7 +26,7 @@ local function make_cache_key(item_id, names)
 	return item_id .. "\0" .. table.concat(names, "\0")
 end
 
-function WeaponConfigResolver.resolve(item_id, base_config, attachments)
+function WeaponConfigResolver.Resolve(item_id, base_config, attachments)
 	if type(item_id) ~= "string" or type(base_config) ~= "table" then
 		return nil
 	end
@@ -36,30 +36,29 @@ function WeaponConfigResolver.resolve(item_id, base_config, attachments)
 	if cached then
 		return cached
 	end
-	local resolved = AttachmentEffects.apply(base_config, names)
-	resolved = WeaponConfig.normalize(resolved)
+	local resolved = AttachmentEffects.Apply(base_config, attachments)
+	resolved = WeaponConfig.Normalize(resolved)
 	resolved_cache[cache_key] = table.freeze(resolved)
 	return resolved_cache[cache_key]
 end
 
-function WeaponConfigResolver.get_for_player(player, item_id)
-	local base_config = PlayerState.get_config(item_id)
+function WeaponConfigResolver.GetForPlayer(player, item_id)
+	local base_config = PlayerState.GetConfig(item_id)
 	if not base_config then
 		return nil
 	end
-	local state = PlayerState.ensure_player_state(player)
-	return WeaponConfigResolver.resolve(item_id, base_config, state.attachments[item_id])
+	return WeaponConfigResolver.Resolve(item_id, base_config, PlayerState.GetAttachments(player, item_id))
 end
 
-function WeaponConfigResolver.get_for_actor(actor, item_id)
-	local base_config = PlayerState.get_config(item_id)
+function WeaponConfigResolver.GetForActor(actor, item_id)
+	local base_config = PlayerState.GetConfig(item_id)
 	if not base_config then
 		return nil
 	end
-	return WeaponConfigResolver.resolve(item_id, base_config, actor:get_attachments(item_id))
+	return WeaponConfigResolver.Resolve(item_id, base_config, actor:GetAttachments(item_id))
 end
 
-function WeaponConfigResolver.clear()
+function WeaponConfigResolver.Clear()
 	table.clear(resolved_cache)
 end
 

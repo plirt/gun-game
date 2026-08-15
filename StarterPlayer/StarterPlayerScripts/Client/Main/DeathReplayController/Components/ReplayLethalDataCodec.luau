@@ -81,7 +81,7 @@ local function sanitize_combat_events(payload, max_events)
 	return combat_events
 end
 
-function ReplayLethalDataCodec.sanitize(payload, max_camera_samples, max_combat_events)
+function ReplayLethalDataCodec.Sanitize(payload, max_camera_samples, max_combat_events)
 	if type(payload) ~= "table"
 		or typeof(payload.origin) ~= "Vector3"
 		or typeof(payload.hit_position) ~= "Vector3"

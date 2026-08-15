@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MovementConfig = require(ReplicatedStorage.Modules.Shared.MovementConfig)
+local GunMotionMath = require(ReplicatedStorage.Modules.Client.GunMotionMath)
 
 local GunViewmodelMotion = {}
 
@@ -61,7 +62,7 @@ local function get_sprint_alpha(state, delta_time: number, aim_alpha: number, mo
 	return state.sprint_pose_alpha
 end
 
-function GunViewmodelMotion.get_camera_motion(config, state, delta_time: number, aim_alpha: number): CFrame
+function GunViewmodelMotion.GetCameraMotion(config, state, delta_time: number, aim_alpha: number): CFrame
 	if config.camera_bob_enabled == false then
 		return CFrame.identity
 	end
@@ -139,7 +140,7 @@ function GunViewmodelMotion.get_camera_motion(config, state, delta_time: number,
 	return CFrame.new(x, y, 0) * CFrame.Angles(pitch, 0, roll) * crouch_shake
 end
 
-function GunViewmodelMotion.get_procedural_motion(config, state, delta_time: number, aim_alpha: number): CFrame
+function GunViewmodelMotion.GetProceduralMotion(config, state, delta_time: number, aim_alpha: number): CFrame
 	if config.procedural_enabled == false then
 		return CFrame.identity
 	end
@@ -275,7 +276,7 @@ function GunViewmodelMotion.get_procedural_motion(config, state, delta_time: num
 		* CFrame.identity:Lerp(sprint_pose * sprint_bob, sprint_alpha)
 end
 
-function GunViewmodelMotion.get_ads_locked_motion(config, state, camera_delta: Vector2, aim_alpha: number): CFrame
+function GunViewmodelMotion.GetAdsLockedMotion(config, state, camera_delta: Vector2, aim_alpha: number): CFrame
 	if config.procedural_enabled == false or aim_alpha <= 0 then
 		return CFrame.identity
 	end
@@ -297,6 +298,33 @@ function GunViewmodelMotion.get_ads_locked_motion(config, state, camera_delta: V
 		breath_yaw + turn_yaw,
 		breath_roll + turn_roll + recoil_roll
 	)
+end
+
+function GunViewmodelMotion.GetAdsFrontLead(
+	config,
+	state,
+	camera_delta: Vector2,
+	aim_alpha: number,
+	delta_time: number
+): CFrame
+	local max_angle = math.rad(config.ads_front_lead_max_angle or 1.65)
+	local target = Vector3.zero
+	if aim_alpha > 0.01 and delta_time > 0 then
+		local response_time = config.ads_front_lead_response_time or 0.022
+		local pitch = math.clamp(camera_delta.X / delta_time * response_time, -max_angle, max_angle)
+		local yaw = math.clamp(camera_delta.Y / delta_time * response_time, -max_angle, max_angle)
+		target = Vector3.new(pitch, yaw, -yaw * (config.ads_front_lead_roll or 0.16)) * aim_alpha
+	end
+	state.ads_front_lead, state.ads_front_lead_velocity = GunMotionMath.UpdateSpring(
+		state.ads_front_lead or Vector3.zero,
+		state.ads_front_lead_velocity or Vector3.zero,
+		target,
+		config.ads_front_lead_frequency or 12,
+		config.ads_front_lead_damping or 0.68,
+		delta_time,
+		max_angle
+	)
+	return CFrame.Angles(state.ads_front_lead.X, state.ads_front_lead.Y, state.ads_front_lead.Z)
 end
 
 return GunViewmodelMotion

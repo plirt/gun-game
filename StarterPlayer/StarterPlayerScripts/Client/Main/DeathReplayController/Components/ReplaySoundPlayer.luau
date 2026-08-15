@@ -8,14 +8,14 @@ local SHOT_MATCH_DISTANCE = 16
 local LATE_SOUND_LEAD_SECONDS = 0.2
 local REPLAY_SOUND_ATTRIBUTE = "DeathReplaySound"
 
-function ReplaySoundPlayer.new()
+function ReplaySoundPlayer.New()
 	return setmetatable({
 		events = {},
 		active = {},
 	}, ReplaySoundPlayer)
 end
 
-function ReplaySoundPlayer:prepare(sound_buffer, replay_shots, first_time, last_time, capture_end_time)
+function ReplaySoundPlayer:Prepare(sound_buffer, replay_shots, first_time, last_time, capture_end_time)
 	table.clear(self.events)
 	for _, event in sound_buffer do
 		if event.time >= first_time and event.time <= capture_end_time then
@@ -51,7 +51,7 @@ function ReplaySoundPlayer:prepare(sound_buffer, replay_shots, first_time, last_
 	end)
 end
 
-function ReplaySoundPlayer:start(event, replay_world)
+function ReplaySoundPlayer:Start(event, replay_world)
 	if not event.template then
 		return
 	end
@@ -92,11 +92,11 @@ function ReplaySoundPlayer:start(event, replay_world)
 	end)
 end
 
-function ReplaySoundPlayer:update(replay_time, replay_world)
+function ReplaySoundPlayer:Update(replay_time, replay_world)
 	for _, event in self.events do
 		if not event.started and event.time <= replay_time then
 			event.started = true
-			self:start(event, replay_world)
+			self:Start(event, replay_world)
 		end
 	end
 	for index = #self.active, 1, -1 do
@@ -112,7 +112,7 @@ function ReplaySoundPlayer:update(replay_time, replay_world)
 	end
 end
 
-function ReplaySoundPlayer:clear()
+function ReplaySoundPlayer:Clear()
 	for _, active_sound in self.active do
 		if active_sound.container and active_sound.container.Parent then
 			active_sound.container:Destroy()

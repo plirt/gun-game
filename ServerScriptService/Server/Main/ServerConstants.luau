@@ -2,7 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NetworkProtocol = require(ReplicatedStorage.Modules.Shared.Framework.NetworkProtocol)
 
 local function policy(name: string)
-	return assert(NetworkProtocol.get_spec(name), string.format("missing network policy for %s", name))
+	return assert(NetworkProtocol.GetSpec(name), string.format("missing network policy for %s", name))
 end
 
 local ServerConstants = {

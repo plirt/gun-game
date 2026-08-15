@@ -16,7 +16,7 @@ local teams = {
 	},
 }
 
-function TeamDeathMatch.create(options)
+function TeamDeathMatch.Create(options)
 	return {
 		id = TeamDeathMatch.id,
 		name = TeamDeathMatch.name,
@@ -27,11 +27,11 @@ function TeamDeathMatch.create(options)
 	}
 end
 
-function TeamDeathMatch.get_teams()
+function TeamDeathMatch.GetTeams()
 	return teams
 end
 
-function TeamDeathMatch.assign_teams(players: { Player }): { [Player]: string }
+function TeamDeathMatch.AssignTeams(players: { Player }): { [Player]: string }
 	local assignments = {}
 	local ordered_players = table.clone(players)
 	table.sort(ordered_players, function(a, b)
@@ -44,7 +44,7 @@ function TeamDeathMatch.assign_teams(players: { Player }): { [Player]: string }
 	return assignments
 end
 
-function TeamDeathMatch.score_kill(scores, team_scores, assignments, killer: Player, victim: Player)
+function TeamDeathMatch.ScoreKill(scores, team_scores, assignments, killer: Player, victim: Player)
 	if killer == victim then
 		return
 	end
@@ -63,20 +63,20 @@ function TeamDeathMatch.score_kill(scores, team_scores, assignments, killer: Pla
 	end
 end
 
-function TeamDeathMatch.score_death(scores, victim: Player)
+function TeamDeathMatch.ScoreDeath(scores, victim: Player)
 	local score = scores[victim]
 	if score then
 		score.deaths += 1
 	end
 end
 
-function TeamDeathMatch.can_damage(assignments, attacker: Player, victim: Player): boolean
+function TeamDeathMatch.CanDamage(assignments, attacker: Player, victim: Player): boolean
 	local attacker_team_id = assignments[attacker]
 	local victim_team_id = assignments[victim]
 	return not attacker_team_id or not victim_team_id or attacker_team_id ~= victim_team_id
 end
 
-function TeamDeathMatch.should_end(match, scores, team_scores): boolean
+function TeamDeathMatch.ShouldEnd(match, scores, team_scores): boolean
 	for _, team_score in team_scores do
 		if team_score.score >= match.kill_limit then
 			return true
@@ -85,7 +85,7 @@ function TeamDeathMatch.should_end(match, scores, team_scores): boolean
 	return os.clock() >= match.ends_at
 end
 
-function TeamDeathMatch.get_winners(scores, team_scores)
+function TeamDeathMatch.GetWinners(scores, team_scores)
 	local winners = {}
 	local best_score = -1
 	for _, team_score in team_scores do

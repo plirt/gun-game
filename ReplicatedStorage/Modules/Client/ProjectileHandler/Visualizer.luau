@@ -42,14 +42,14 @@ tracer_template.Material = Enum.Material.Neon
 tracer_template.Color = Visualizer.PROJECTILE_COLOR
 tracer_template.Transparency = 1
 
-local marker_pool = ObjectPool.create({
+local marker_pool = ObjectPool.Create({
 	title = "ProjectileMarkers",
 	count = 120,
 	template = marker_template,
 	parent = impact_folder,
 })
 
-local tracer_pool = ObjectPool.create({
+local tracer_pool = ObjectPool.Create({
 	title = "ProjectileTracers",
 	count = 240,
 	template = tracer_template,
@@ -58,12 +58,12 @@ local tracer_pool = ObjectPool.create({
 
 local function release_later(pool, object, lifetime)
 	task.delay(lifetime, function()
-		ObjectPool.release(pool, object)
+		ObjectPool.Release(pool, object)
 	end)
 end
 
-function Visualizer:show_impact(position, normal, config)
-	local marker = ObjectPool.acquire(marker_pool)
+function Visualizer:ShowImpact(position, normal, config)
+	local marker = ObjectPool.Acquire(marker_pool)
 	if not marker then
 		return
 	end
@@ -76,14 +76,14 @@ function Visualizer:show_impact(position, normal, config)
 	release_later(marker_pool, marker, (config and config.impact_lifetime) or self.MARKER_LIFETIME)
 end
 
-function Visualizer:show_tracer(start_position, end_position, config)
+function Visualizer:ShowTracer(start_position, end_position, config)
 	local delta = end_position - start_position
 	local distance = delta.Magnitude
 	if distance <= 0 then
 		return
 	end
 
-	local tracer = ObjectPool.acquire(tracer_pool)
+	local tracer = ObjectPool.Acquire(tracer_pool)
 	if not tracer then
 		return
 	end
@@ -200,7 +200,7 @@ local function get_muzzle_flash_pool(template)
 	local flash_attachment = template:Clone()
 	flash_attachment.CFrame = CFrame.identity
 	flash_attachment.Parent = holder_template
-	pool = ObjectPool.create({
+	pool = ObjectPool.Create({
 		title = "MuzzleFlash",
 		count = 24,
 		template = holder_template,
@@ -214,14 +214,14 @@ local function get_muzzle_flash_pool(template)
 	return pool
 end
 
-function Visualizer:show_muzzle_flash(attachment, config, world_cframe)
+function Visualizer:ShowMuzzleFlash(attachment, config, world_cframe)
 	local muzzle_cframe = world_cframe or (attachment and attachment.WorldCFrame)
 	if not muzzle_cframe then
 		return
 	end
 	local template = get_muzzle_flash_template(config)
 	local pool = get_muzzle_flash_pool(template)
-	local holder = ObjectPool.acquire(pool, muzzle_flash_folder)
+	local holder = ObjectPool.Acquire(pool, muzzle_flash_folder)
 	if not holder then
 		return
 	end

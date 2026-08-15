@@ -95,10 +95,10 @@ local function record_camera_sample(player, payload)
 
 	local history = camera_histories[player]
 	if not history then
-		history = RingBuffer.new(MAX_CAMERA_SAMPLES)
+		history = RingBuffer.New(MAX_CAMERA_SAMPLES)
 		camera_histories[player] = history
 	end
-	history:push(sample)
+	history:Push(sample)
 end
 
 local function serialize_camera_history(player, lethal_time)
@@ -108,7 +108,7 @@ local function serialize_camera_history(player, lethal_time)
 		return serialized
 	end
 	local oldest_time = lethal_time - CAMERA_HISTORY_SECONDS
-	for _, sample in history:values() do
+	for _, sample in history:Values() do
 		if sample.time >= oldest_time then
 			table.insert(serialized, {
 				offset = sample.time - lethal_time,
@@ -128,9 +128,9 @@ local function get_killer_name(attacker)
 	return attacker.Name
 end
 
-function ReplayService.notify_lethal_shot(ctx, attacker, humanoid, application, gun_name)
+function ReplayService.NotifyLethalShot(replay_runtime, attacker, humanoid, application, gun_name)
 	local victim_character = humanoid.Parent
-	local victim = victim_character and ctx.Players:GetPlayerFromCharacter(victim_character)
+	local victim = victim_character and replay_runtime.Players:GetPlayerFromCharacter(victim_character)
 	if not victim or not victim.Parent or not attacker or attacker == victim then
 		return
 	end
@@ -142,7 +142,7 @@ function ReplayService.notify_lethal_shot(ctx, attacker, humanoid, application, 
 		if not victim.Parent then
 			return
 		end
-		ctx.death_replay_data_remote:FireClient(victim, {
+		replay_runtime.death_replay_data_remote:FireClient(victim, {
 			version = 3,
 			lethal_time = lethal_time,
 			killer_user_id = killer_player and killer_player.UserId or nil,
@@ -152,7 +152,7 @@ function ReplayService.notify_lethal_shot(ctx, attacker, humanoid, application, 
 			hit_position = application.position,
 			direction = application.direction,
 			camera_samples = killer_player and serialize_camera_history(killer_player, lethal_time) or {},
-			combat_events = event_archive and event_archive:serialize(lethal_time) or {},
+			combat_events = event_archive and event_archive:Serialize(lethal_time) or {},
 		})
 	end
 	send_replay_data()
@@ -161,23 +161,23 @@ function ReplayService.notify_lethal_shot(ctx, attacker, humanoid, application, 
 	end
 end
 
-function ReplayService.setup(ctx)
-	ctx.replay_camera_snapshot_remote = ctx.remote_map.ReplayCameraSnapshot
-	ctx.death_replay_data_remote = ctx.remote_map.DeathReplayData
-	local event_stream = ctx.runtime:get("CombatEventStream")
-	event_archive = ReplayEventArchive.new(event_stream, CAMERA_HISTORY_SECONDS, 256)
-	lethal_connection = event_stream:subscribe("lethal_hit", function(event)
-		ReplayService.notify_lethal_shot(ctx, event.actor, event.humanoid, {
+function ReplayService.Setup(replay_runtime)
+	replay_runtime.replay_camera_snapshot_remote = replay_runtime.remote_map.ReplayCameraSnapshot
+	replay_runtime.death_replay_data_remote = replay_runtime.remote_map.DeathReplayData
+	local event_stream = replay_runtime.combat_event_stream
+	event_archive = ReplayEventArchive.New(event_stream, CAMERA_HISTORY_SECONDS, 256)
+	lethal_connection = event_stream:Subscribe("lethal_hit", function(event)
+		ReplayService.NotifyLethalShot(replay_runtime, event.actor, event.humanoid, {
 			origin = event.origin,
 			position = event.position,
 			direction = event.direction,
 		}, event.item_id)
 	end)
 
-	ctx.replay_camera_snapshot_remote.OnServerEvent:Connect(function(player, payload)
+	replay_runtime.replay_camera_snapshot_remote.OnServerEvent:Connect(function(player, payload)
 		record_camera_sample(player, payload)
 	end)
-	ctx.Players.PlayerRemoving:Connect(function(player)
+	replay_runtime.Players.PlayerRemoving:Connect(function(player)
 		camera_histories[player] = nil
 		last_camera_sample_at[player] = nil
 	end)

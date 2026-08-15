@@ -636,7 +636,7 @@ local function find_segment_hit(
 	}
 end
 
-function LagCompensationService.get_snapshot(fire_time): Snapshot?
+function LagCompensationService.GetSnapshot(fire_time): Snapshot?
 	local target_time = clamp_target_time(fire_time)
 	local before, after = find_samples_at(target_time)
 	if not before or not after then
@@ -654,7 +654,7 @@ function LagCompensationService.get_snapshot(fire_time): Snapshot?
 	}
 end
 
-function LagCompensationService.get_shooter_view_delay(player): number
+function LagCompensationService.GetShooterViewDelay(player): number
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then
 		return 0
 	end
@@ -669,9 +669,9 @@ function LagCompensationService.get_shooter_view_delay(player): number
 	return math.clamp(view_delay, 0, ServerConstants.LAG_COMPENSATION_MAX_VIEW_DELAY_SECONDS)
 end
 
-function LagCompensationService.get_projectile_snapshot(fire_time, projectile_elapsed, view_delay)
+function LagCompensationService.GetProjectileSnapshot(fire_time, projectile_elapsed, view_delay)
 	if type(fire_time) ~= "number" then
-		return LagCompensationService.get_snapshot(nil)
+		return LagCompensationService.GetSnapshot(nil)
 	end
 	local target_time = fire_time + math.max(projectile_elapsed or 0, 0) - math.max(view_delay or 0, 0)
 	local now = workspace:GetServerTimeNow()
@@ -681,7 +681,7 @@ function LagCompensationService.get_projectile_snapshot(fire_time, projectile_el
 	if target_time < now - ServerConstants.LAG_COMPENSATION_HISTORY_SECONDS then
 		return nil
 	end
-	local snapshot = LagCompensationService.get_snapshot(target_time)
+	local snapshot = LagCompensationService.GetSnapshot(target_time)
 	if snapshot then
 		snapshot.projectile_elapsed = math.max(projectile_elapsed or 0, 0)
 		snapshot.view_delay = math.max(view_delay or 0, 0)
@@ -689,7 +689,7 @@ function LagCompensationService.get_projectile_snapshot(fire_time, projectile_el
 	return snapshot
 end
 
-function LagCompensationService.find_segment_hit(snapshot, shooter, segment_origin, segment, hitbox_padding)
+function LagCompensationService.FindSegmentHit(snapshot, shooter, segment_origin, segment, hitbox_padding)
 	if not snapshot then
 		return nil
 	end
@@ -704,8 +704,8 @@ local function track_existing_humanoids()
 	end
 end
 
-function LagCompensationService.setup(ctx)
-	local players: Players = ctx.Players
+function LagCompensationService.Setup(player_history)
+	local players: Players = player_history.Players
 	track_existing_humanoids()
 	workspace.DescendantAdded:Connect(function(descendant)
 		if descendant:IsA("Humanoid") then

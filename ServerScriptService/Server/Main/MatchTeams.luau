@@ -1,6 +1,6 @@
 local Teams = game:GetService("Teams")
 
-local NpcValues = require(script.Parent.Npc.NpcValues)
+local NpcRegistry = require(script.Parent.Npc.NpcRegistry)
 
 local MatchTeams = {}
 
@@ -22,13 +22,8 @@ local function clear_round_teams(players: Players, state)
 		player.Neutral = true
 		player.Team = nil
 	end
-	local npcs = workspace:FindFirstChild("Npcs")
-	if npcs then
-		for _, npc in npcs:GetChildren() do
-			if npc:IsA("Model") then
-				NpcValues.clear(npc, "team_id")
-			end
-		end
+	for _, npc in NpcRegistry.GetAll() do
+		NpcRegistry.ClearTeam(npc)
 	end
 	table.clear(state.team_assignments)
 	table.clear(state.team_scores)
@@ -75,14 +70,14 @@ local function find_mode(mode_rotation, mode_id)
 	return nil
 end
 
-function MatchTeams.assign_round_teams(players: Players, state, mode, match_mode_registry)
+function MatchTeams.AssignRoundTeams(players: Players, state, mode, match_mode_registry)
 	clear_round_teams(players, state)
 	build_team_scores(state, mode)
-	local mode_module = match_mode_registry.get_module(mode.id)
-	if not mode_module.assign_teams then
+	local mode_module = match_mode_registry.GetModule(mode.id)
+	if not mode_module.AssignTeams then
 		return
 	end
-	state.team_assignments = mode_module.assign_teams(players:GetPlayers())
+	state.team_assignments = mode_module.AssignTeams(players:GetPlayers())
 	local team_lookup = {}
 	for _, team_info in mode.teams or {} do
 		team_lookup[team_info.id] = get_team_instance(team_info)
@@ -96,16 +91,16 @@ function MatchTeams.assign_round_teams(players: Players, state, mode, match_mode
 	end
 end
 
-function MatchTeams.assign_npc_to_round(state, mode_rotation, npc: Model)
+function MatchTeams.AssignNpcToRound(state, mode_rotation, npc: Model)
 	local match = state.current_match
 	if state.phase ~= "round" or not match then
-		NpcValues.clear(npc, "team_id")
+		NpcRegistry.ClearTeam(npc)
 		return
 	end
 	local mode = find_mode(mode_rotation, match.id)
 	if not mode or not mode.teams then
 		state.team_assignments[npc] = nil
-		NpcValues.clear(npc, "team_id")
+		NpcRegistry.ClearTeam(npc)
 		return
 	end
 	local team_id = get_smallest_team_id(state, mode)
@@ -113,10 +108,10 @@ function MatchTeams.assign_npc_to_round(state, mode_rotation, npc: Model)
 		return
 	end
 	state.team_assignments[npc] = team_id
-	NpcValues.write_string(npc, "team_id", team_id)
+	NpcRegistry.SetTeam(npc, team_id)
 end
 
-function MatchTeams.assign_joining_player(state, mode_rotation, player: Player)
+function MatchTeams.AssignJoiningPlayer(state, mode_rotation, player: Player)
 	local match = state.current_match
 	if state.phase ~= "round" or not match then
 		player.Neutral = true

@@ -8,7 +8,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local GunReloadController = {}
 
-function GunReloadController.get_recoil_settle_time(manager): number
+function GunReloadController.GetRecoilSettleTime(manager): number
 	local max_delay = manager.config.reload_recoil_settle_time or 0.16
 	if max_delay <= 0 then
 		return 0
@@ -35,20 +35,20 @@ local function finish_reload(manager, reload_token: number, reload_plan: WeaponR
 		return
 	end
 	if reload_plan.start_animation then
-		manager:stop_animation(reload_plan.start_animation)
+		manager:StopAnimation(reload_plan.start_animation)
 	end
 	if reload_plan.insert_animation then
-		manager:stop_animation(reload_plan.insert_animation)
+		manager:StopAnimation(reload_plan.insert_animation)
 	end
 	if reload_plan.end_animation then
-		manager:stop_animation(reload_plan.end_animation)
+		manager:StopAnimation(reload_plan.end_animation)
 	end
 	if reload_plan.magazine_animation then
-		manager:stop_animation(reload_plan.magazine_animation)
+		manager:StopAnimation(reload_plan.magazine_animation)
 	end
 	manager.reloading = false
-	GunStateMachine.set(manager, "idle")
-	manager:resume_idle(manager.config.idle_resume_fade_time or manager.config.idle_fade_time or 0.15)
+	GunStateMachine.Set(manager, "idle")
+	manager:ResumeIdle(manager.config.idle_resume_fade_time or manager.config.idle_fade_time or 0.15)
 end
 
 local function run_per_round_reload(manager, reload_token: number, reload_plan: WeaponReloadPlan.ReloadPlan, round_index: number)
@@ -57,7 +57,7 @@ local function run_per_round_reload(manager, reload_token: number, reload_plan: 
 	end
 	if round_index > reload_plan.round_count then
 		if reload_plan.end_animation then
-			manager:play_animation(reload_plan.end_animation, nil, reload_plan.animation_speed)
+			manager:PlayAnimation(reload_plan.end_animation, nil, reload_plan.animation_speed)
 		end
 		task.delay(reload_plan.end_time, function()
 			finish_reload(manager, reload_token, reload_plan)
@@ -65,7 +65,7 @@ local function run_per_round_reload(manager, reload_token: number, reload_plan: 
 		return
 	end
 	if reload_plan.insert_animation then
-		manager:play_animation(reload_plan.insert_animation, nil, reload_plan.animation_speed)
+		manager:PlayAnimation(reload_plan.insert_animation, nil, reload_plan.animation_speed)
 	end
 	task.delay(reload_plan.insert_time, function()
 		if not is_reload_active(manager, reload_token) then
@@ -84,7 +84,7 @@ end
 
 local function begin_per_round_reload(manager, reload_token: number, reload_plan: WeaponReloadPlan.ReloadPlan)
 	if reload_plan.start_animation then
-		manager:play_animation(reload_plan.start_animation, nil, reload_plan.animation_speed)
+		manager:PlayAnimation(reload_plan.start_animation, nil, reload_plan.animation_speed)
 	end
 	task.delay(reload_plan.start_time, function()
 		run_per_round_reload(manager, reload_token, reload_plan, 1)
@@ -93,16 +93,16 @@ end
 
 local function begin_magazine_reload(manager, reload_token: number, reload_plan: WeaponReloadPlan.ReloadPlan)
 	local animation_name = reload_plan.magazine_animation
-	local animation_track = animation_name and manager:get_animation_track(animation_name)
+	local animation_track = animation_name and manager:GetAnimationTrack(animation_name)
 	if animation_name == "TacticalReload" and not animation_track then
 		animation_name = "Reload"
-		animation_track = manager:get_animation_track(animation_name)
+		animation_track = manager:GetAnimationTrack(animation_name)
 	end
 	reload_plan.magazine_animation = animation_name
-	local animation_duration = GunAnimationController.get_duration(animation_track, 1.5, reload_plan.animation_speed)
+	local animation_duration = GunAnimationController.GetDuration(animation_track, 1.5, reload_plan.animation_speed)
 	local reload_time = math.max(reload_plan.total_time, animation_duration)
 	if animation_name then
-		local active_reload_track = manager:play_animation(animation_name, nil, reload_plan.animation_speed)
+		local active_reload_track = manager:PlayAnimation(animation_name, nil, reload_plan.animation_speed)
 		if active_reload_track then
 			if animation_name == "Reload" and manager.aiming then
 				local blend_lead_time = math.min(
@@ -111,8 +111,8 @@ local function begin_magazine_reload(manager, reload_token: number, reload_plan:
 				)
 				task.delay(math.max(animation_duration - blend_lead_time, 0), function()
 					if is_reload_active(manager, reload_token) and manager.aiming then
-						manager:stop_animation(animation_name, blend_lead_time)
-						manager:resume_idle(blend_lead_time)
+						manager:StopAnimation(animation_name, blend_lead_time)
+						manager:ResumeIdle(blend_lead_time)
 					end
 				end)
 			end
@@ -129,27 +129,27 @@ local function begin_magazine_reload(manager, reload_token: number, reload_plan:
 	end)
 end
 
-function GunReloadController.reload(manager): boolean
-	if not manager:is_action_ready() or manager.reloading then
+function GunReloadController.Reload(manager): boolean
+	if not manager:IsActionReady() or manager.reloading then
 		return false
 	end
 	if manager.magazine >= manager.config.magazine_size or manager.reserve <= 0 then
 		return false
 	end
-	local reload_plan = WeaponReloadPlan.build(manager.config, manager.magazine, manager.reserve)
-	if reload_plan.round_count <= 0 or not GunStateMachine.set(manager, "reloading") then
+	local reload_plan = WeaponReloadPlan.Build(manager.config, manager.magazine, manager.reserve)
+	if reload_plan.round_count <= 0 or not GunStateMachine.Set(manager, "reloading") then
 		return false
 	end
 	manager.reloading = true
 	manager.reload_token += 1
 	local reload_token = manager.reload_token
 	manager.trigger_held = false
-	task.delay(GunReloadController.get_recoil_settle_time(manager), function()
+	task.delay(GunReloadController.GetRecoilSettleTime(manager), function()
 		if not is_reload_active(manager, reload_token) then
 			return
 		end
-		manager:stop_animation("Equip", manager.config.equip_fade_time or 0.05)
-		manager:resume_idle(0)
+		manager:StopAnimation("Equip", manager.config.equip_fade_time or 0.05)
+		manager:ResumeIdle(0)
 		remotes.WeaponReload:FireServer(manager.gun_name)
 		if reload_plan.style == "per_round" then
 			begin_per_round_reload(manager, reload_token, reload_plan)

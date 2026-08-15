@@ -1,9 +1,32 @@
 local GunCatalog = {}
 
-GunCatalog.ROTATION_SECONDS = 300
-GunCatalog.SHOP_SIZE = 3
+local ROTATION_SECONDS = 300
+local SHOP_SIZE = 3
 
-GunCatalog.WEAPONS = {
+export type WeaponDefinition = {
+	id: string,
+	display_name: string,
+	category: string,
+	price: number,
+	rarity: string,
+	tagline: string,
+	width: number,
+	height: number,
+	shop_enabled: boolean?,
+}
+
+export type PublicWeaponDefinition = {
+	id: string,
+	display_name: string,
+	category: string,
+	price: number,
+	rarity: string,
+	tagline: string,
+	width: number,
+	height: number,
+}
+
+local WEAPONS: { WeaponDefinition } = {
 	{
 		id = "GLOCK",
 		display_name = "Glock",
@@ -44,57 +67,73 @@ GunCatalog.WEAPONS = {
 		width = 1,
 		height = 1,
 		shop_enabled = false,
-	}
+	},
 }
 
-local by_id = {}
-for _, weapon in GunCatalog.WEAPONS do
+local by_id: { [string]: WeaponDefinition } = {}
+local public_catalog: { PublicWeaponDefinition } = {}
+
+for _, weapon in WEAPONS do
+	table.freeze(weapon)
 	by_id[weapon.id] = weapon
+	table.insert(public_catalog, table.freeze({
+		id = weapon.id,
+		display_name = weapon.display_name,
+		category = weapon.category,
+		price = weapon.price,
+		rarity = weapon.rarity,
+		tagline = weapon.tagline,
+		width = weapon.width,
+		height = weapon.height,
+	}))
 end
 
-function GunCatalog.get_weapon(gun_id)
+table.freeze(WEAPONS)
+table.freeze(public_catalog)
+
+function GunCatalog.GetWeapon(gun_id: string): WeaponDefinition?
 	return by_id[gun_id]
 end
 
-function GunCatalog.get_all()
-	return GunCatalog.WEAPONS
+function GunCatalog.GetAll(): { WeaponDefinition }
+	return WEAPONS
 end
 
-function GunCatalog.get_rotation_index(now)
-	return math.floor((now or os.time()) / GunCatalog.ROTATION_SECONDS)
+function GunCatalog.SerializePublic(): { PublicWeaponDefinition }
+	return public_catalog
 end
 
-function GunCatalog.get_rotation_ends_at(now)
-	local rotation_index = GunCatalog.get_rotation_index(now)
-
-	return (rotation_index + 1) * GunCatalog.ROTATION_SECONDS
+function GunCatalog.GetRotationIndex(now: number?): number
+	return math.floor((now or os.time()) / ROTATION_SECONDS)
 end
 
-function GunCatalog.get_shop(now)
-	local weapons = {}
-	for _, weapon in GunCatalog.WEAPONS do
+function GunCatalog.GetRotationEndsAt(now: number?): number
+	return (GunCatalog.GetRotationIndex(now) + 1) * ROTATION_SECONDS
+end
+
+function GunCatalog.GetShop(now: number?): { string }
+	local available = {}
+	for _, weapon in WEAPONS do
 		if weapon.shop_enabled ~= false then
-			table.insert(weapons, weapon)
+			table.insert(available, weapon)
 		end
 	end
-	local rotation_index = GunCatalog.get_rotation_index(now)
-	local start_index = rotation_index % #weapons + 1
+
+	local start_index = GunCatalog.GetRotationIndex(now) % #available + 1
 	local shop = {}
-	for offset = 0, math.min(GunCatalog.SHOP_SIZE, #weapons) - 1 do
-		local index = (start_index + offset - 1) % #weapons + 1
-		table.insert(shop, weapons[index].id)
+	for offset = 0, math.min(SHOP_SIZE, #available) - 1 do
+		local index = (start_index + offset - 1) % #available + 1
+		table.insert(shop, available[index].id)
 	end
 	return shop
 end
 
-function GunCatalog.is_in_shop(gun_id, now)
-	for _, shop_gun_id in GunCatalog.get_shop(now) do
+function GunCatalog.IsInShop(gun_id: string, now: number?): boolean
+	for _, shop_gun_id in GunCatalog.GetShop(now) do
 		if shop_gun_id == gun_id then
-
 			return true
 		end
 	end
-
 	return false
 end
 

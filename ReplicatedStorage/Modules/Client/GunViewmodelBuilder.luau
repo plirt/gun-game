@@ -16,7 +16,7 @@ local function is_managed_viewmodel(model)
 	return model:FindFirstChild("ManagedByGunManager") ~= nil
 end
 
-function GunViewmodelBuilder.set_hidden(viewmodel, hidden)
+function GunViewmodelBuilder.SetHidden(viewmodel, hidden)
 	local saved = hidden and {} or nil
 	for _, descendant in viewmodel:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -31,7 +31,7 @@ function GunViewmodelBuilder.set_hidden(viewmodel, hidden)
 	return saved
 end
 
-function GunViewmodelBuilder.restore_visibility(saved)
+function GunViewmodelBuilder.RestoreVisibility(saved)
 	if not saved then
 		return
 	end
@@ -42,7 +42,7 @@ function GunViewmodelBuilder.restore_visibility(saved)
 	end
 end
 
-function GunViewmodelBuilder.weld(viewmodel)
+function GunViewmodelBuilder.Weld(viewmodel)
 	local root = viewmodel:FindFirstChild("HumanoidRootPart") or viewmodel.PrimaryPart
 	assert(root and root:IsA("BasePart"), "Viewmodel needs HumanoidRootPart or PrimaryPart")
 	viewmodel.PrimaryPart = root
@@ -54,7 +54,7 @@ function GunViewmodelBuilder.weld(viewmodel)
 	root.Anchored = true
 end
 
-function GunViewmodelBuilder.read_string_value(parent, name)
+function GunViewmodelBuilder.ReadStringValue(parent, name)
 	local value = parent:FindFirstChild(name)
 	if value and value:IsA("StringValue") then
 		return value.Value
@@ -62,7 +62,7 @@ function GunViewmodelBuilder.read_string_value(parent, name)
 	return nil
 end
 
-function GunViewmodelBuilder.write_string_value(parent, name, text)
+function GunViewmodelBuilder.WriteStringValue(parent, name, text)
 	local value = parent:FindFirstChild(name)
 	if not value then
 		value = Instance.new("StringValue")
@@ -72,7 +72,7 @@ function GunViewmodelBuilder.write_string_value(parent, name, text)
 	value.Value = text
 end
 
-function GunViewmodelBuilder.cleanup_camera_viewmodels(camera, keep_viewmodel)
+function GunViewmodelBuilder.CleanupCameraViewmodels(camera, keep_viewmodel)
 	if not camera then
 		return
 	end
@@ -87,7 +87,7 @@ function GunViewmodelBuilder.cleanup_camera_viewmodels(camera, keep_viewmodel)
 	end
 end
 
-function GunViewmodelBuilder.attach_gun(gun_model, root, config)
+function GunViewmodelBuilder.AttachGun(gun_model, root, config)
 	local main = gun_model.PrimaryPart or gun_model:FindFirstChild("MAIN", true)
 	assert(main and main:IsA("BasePart"), "Gun needs a BasePart named MAIN or PrimaryPart")
 	local existing_grip = root:FindFirstChild("MAIN")
@@ -103,8 +103,8 @@ function GunViewmodelBuilder.attach_gun(gun_model, root, config)
 	grip.Parent = root
 end
 
-function GunViewmodelBuilder.find_ads_point(gun_model)
-	local mounted_ads_point = AttachmentModifier.find_mounted_ads_point(gun_model)
+function GunViewmodelBuilder.FindAdsPoint(gun_model)
+	local mounted_ads_point = AttachmentModifier.FindMountedAdsPoint(gun_model)
 	if mounted_ads_point then
 		return mounted_ads_point
 	end
@@ -118,17 +118,17 @@ function GunViewmodelBuilder.find_ads_point(gun_model)
 	return nil
 end
 
-function GunViewmodelBuilder.find_sight_part(gun_model)
+function GunViewmodelBuilder.FindSightPart(gun_model)
 	return gun_model:FindFirstChild("IronSight", true)
 		or gun_model:FindFirstChild("Ironsight", true)
 		or gun_model:FindFirstChild("AdjustableScope", true)
 		or gun_model:FindFirstChild("Muzzle", true)
 end
 
-function GunViewmodelBuilder.get_supported_attachments(gun_model, attachments)
+function GunViewmodelBuilder.GetSupportedAttachments(gun_model, attachments)
 	local supported = {}
 	for attachment_type, attachment_name in attachments or {} do
-		if attachment_name and attachment_name ~= "" and AttachmentModifier.can_attach(gun_model, attachment_name) then
+		if attachment_name and attachment_name ~= "" and AttachmentModifier.CanAttach(gun_model, attachment_name) then
 			supported[attachment_type] = attachment_name
 		end
 	end

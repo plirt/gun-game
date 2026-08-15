@@ -1,7 +1,7 @@
 local StateStore = {}
 StateStore.__index = StateStore
 
-function StateStore.new(initial_values: { [string]: any }?, declared_keys: { string }?)
+function StateStore.New(initial_values: { [string]: any }?, declared_keys: { string }?)
 	local declared = {}
 	for _, key in declared_keys or {} do
 		assert(type(key) == "string" and key ~= "", "state keys must be non-empty strings")
@@ -18,17 +18,17 @@ function StateStore.new(initial_values: { [string]: any }?, declared_keys: { str
 	}, StateStore)
 end
 
-function StateStore:has(key: string): boolean
+function StateStore:Has(key: string): boolean
 	return self.declared[key] == true
 end
 
-function StateStore:get(key: string)
-	assert(self:has(key), string.format("undeclared state key %s", key))
+function StateStore:Get(key: string)
+	assert(self:Has(key), string.format("undeclared state key %s", key))
 	return self.values[key]
 end
 
-function StateStore:set(key: string, value: any)
-	assert(self:has(key), string.format("undeclared state key %s", key))
+function StateStore:Set(key: string, value: any)
+	assert(self:Has(key), string.format("undeclared state key %s", key))
 	local previous = self.values[key]
 	if previous == value then
 		return false
@@ -44,12 +44,12 @@ function StateStore:set(key: string, value: any)
 	return true
 end
 
-function StateStore:update(key: string, transform: (any) -> any)
-	return self:set(key, transform(self:get(key)))
+function StateStore:Update(key: string, transform: (any) -> any)
+	return self:Set(key, transform(self:Get(key)))
 end
 
-function StateStore:subscribe(key: string, callback: (any, any, number) -> ())
-	assert(self:has(key), string.format("undeclared state key %s", key))
+function StateStore:Subscribe(key: string, callback: (any, any, number) -> ())
+	assert(self:Has(key), string.format("undeclared state key %s", key))
 	assert(type(callback) == "function", "listener must be a function")
 	local listeners = self.listeners[key]
 	if not listeners then
@@ -66,25 +66,53 @@ function StateStore:subscribe(key: string, callback: (any, any, number) -> ())
 	end
 end
 
-function StateStore:snapshot()
+function StateStore:Snapshot()
 	return table.clone(self.values)
 end
 
-function StateStore.bind_facade(store, facade: { [any]: any })
+function StateStore.BindFacade(store, facade: { [any]: any })
 	return setmetatable(facade, {
 		__index = function(_, key)
-			if type(key) == "string" and store:has(key) then
-				return store:get(key)
+			if type(key) == "string" and store:Has(key) then
+				return store:Get(key)
 			end
 			return nil
 		end,
 		__newindex = function(target, key, value)
-			if type(key) == "string" and store:has(key) then
-				store:set(key, value)
+			if type(key) == "string" and store:Has(key) then
+				store:Set(key, value)
 			else
 				rawset(target, key, value)
 			end
 		end,
+	})
+end
+
+function StateStore.BindScope(store, facade: { [any]: any }, scope_name: string, allowed_keys: { string })
+	local allowed = {}
+	for _, key in allowed_keys do
+		assert(type(key) == "string" and key ~= "", "scope keys must be non-empty strings")
+		allowed[key] = true
+	end
+	table.freeze(allowed)
+
+	return setmetatable({}, {
+		__index = function(_, key)
+			assert(allowed[key] == true, string.format("%s cannot read undeclared capability %s", scope_name, tostring(key)))
+			if store:Has(key) then
+				return store:Get(key)
+			end
+			return facade[key]
+		end,
+		__newindex = function(_, key, value)
+			assert(allowed[key] == true, string.format("%s cannot write undeclared capability %s", scope_name, tostring(key)))
+			if store:Has(key) then
+				store:Set(key, value)
+			else
+				facade[key] = value
+			end
+		end,
+		__metatable = "locked capability scope",
 	})
 end
 

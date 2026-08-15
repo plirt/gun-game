@@ -10,7 +10,7 @@ local ALLOWED: { [WeaponState]: { [WeaponState]: boolean } } = {
 	blocked = { idle = true },
 }
 
-function GunStateMachine.set(manager, next_state: WeaponState): boolean
+function GunStateMachine.Set(manager, next_state: WeaponState): boolean
 	local current_state = manager.weapon_state or "idle"
 	if current_state == next_state then
 		return true
@@ -22,11 +22,11 @@ function GunStateMachine.set(manager, next_state: WeaponState): boolean
 	return true
 end
 
-function GunStateMachine.is_busy(manager): boolean
+function GunStateMachine.IsBusy(manager): boolean
 	return manager.weapon_state == "equipping" or manager.weapon_state == "reloading" or manager.weapon_state == "unequipping" or manager.weapon_state == "blocked"
 end
 
-function GunStateMachine.can_fire(manager): boolean
+function GunStateMachine.CanFire(manager): boolean
 	return manager.weapon_state == "idle" and manager.equipped and not manager.reloading and not manager.equipping and not manager.unequipping
 end
 

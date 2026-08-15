@@ -1,5 +1,7 @@
 local KingOfTheHill = {}
 
+local NpcRegistry = require(script.Parent.Parent.Npc.NpcRegistry)
+
 KingOfTheHill.id = "king_of_the_hill"
 KingOfTheHill.name = "King of the Hill"
 
@@ -63,21 +65,18 @@ local function is_inside(hill, root)
 		and math.abs(local_position.Y) <= math.max(half_size.Y, 8)
 end
 
-local function count_occupants(ctx, hill, assignments)
+local function count_occupants(team_runtime, hill, assignments)
 	local counts = {}
-	for _, player in ctx.Players:GetPlayers() do
+	for _, player in team_runtime.Players:GetPlayers() do
 		local team_id = assignments[player]
 		if team_id and is_alive(player) and is_inside(hill, get_root(player)) then
 			counts[team_id] = (counts[team_id] or 0) + 1
 		end
 	end
-	local npcs = workspace:FindFirstChild("Npcs")
-	if npcs then
-		for _, npc in npcs:GetChildren() do
-			local team_id = assignments[npc]
-			if team_id and npc:IsA("Model") and is_alive(npc) and is_inside(hill, get_root(npc)) then
-				counts[team_id] = (counts[team_id] or 0) + 1
-			end
+	for _, npc in NpcRegistry.GetAll() do
+		local team_id = assignments[npc]
+		if team_id and is_alive(npc) and is_inside(hill, get_root(npc)) then
+			counts[team_id] = (counts[team_id] or 0) + 1
 		end
 	end
 	return counts
@@ -104,7 +103,7 @@ local function get_team_name(team_id)
 	return ""
 end
 
-function KingOfTheHill.create(options)
+function KingOfTheHill.Create(options)
 	return {
 		id = KingOfTheHill.id,
 		name = KingOfTheHill.name,
@@ -117,19 +116,19 @@ function KingOfTheHill.create(options)
 	}
 end
 
-function KingOfTheHill.get_teams()
+function KingOfTheHill.GetTeams()
 	return teams
 end
 
-function KingOfTheHill.start()
+function KingOfTheHill.Start()
 	set_hill_active(true)
 end
 
-function KingOfTheHill.stop()
+function KingOfTheHill.Stop()
 	set_hill_active(false)
 end
 
-function KingOfTheHill.assign_teams(players)
+function KingOfTheHill.AssignTeams(players)
 	local assignments = {}
 	local ordered_players = table.clone(players)
 	table.sort(ordered_players, function(a, b)
@@ -141,7 +140,7 @@ function KingOfTheHill.assign_teams(players)
 	return assignments
 end
 
-function KingOfTheHill.score_kill(scores, team_scores, assignments, killer, victim)
+function KingOfTheHill.ScoreKill(scores, team_scores, assignments, killer, victim)
 	if killer == victim then
 		return
 	end
@@ -151,20 +150,20 @@ function KingOfTheHill.score_kill(scores, team_scores, assignments, killer, vict
 	end
 end
 
-function KingOfTheHill.score_death(scores, victim)
+function KingOfTheHill.ScoreDeath(scores, victim)
 	local score = scores[victim]
 	if score then
 		score.deaths += 1
 	end
 end
 
-function KingOfTheHill.can_damage(assignments, attacker, victim)
+function KingOfTheHill.CanDamage(assignments, attacker, victim)
 	local attacker_team_id = assignments[attacker]
 	local victim_team_id = assignments[victim]
 	return not attacker_team_id or not victim_team_id or attacker_team_id ~= victim_team_id
 end
 
-function KingOfTheHill.update(ctx, match, scores, team_scores, assignments, delta_time)
+function KingOfTheHill.Update(team_runtime, match, scores, team_scores, assignments, delta_time)
 	local hill = get_hill()
 	if not hill then
 		return {
@@ -173,7 +172,7 @@ function KingOfTheHill.update(ctx, match, scores, team_scores, assignments, delt
 			score_limit = match.score_limit,
 		}
 	end
-	local counts = count_occupants(ctx, hill, assignments)
+	local counts = count_occupants(team_runtime, hill, assignments)
 	local holder, contested = get_holder(counts)
 	if holder and team_scores[holder] then
 		team_scores[holder].score = math.min(team_scores[holder].score + delta_time, match.score_limit)
@@ -201,7 +200,7 @@ function KingOfTheHill.update(ctx, match, scores, team_scores, assignments, delt
 	}
 end
 
-function KingOfTheHill.should_end(match, scores, team_scores)
+function KingOfTheHill.ShouldEnd(match, scores, team_scores)
 	for _, team_score in team_scores do
 		if team_score.score >= match.score_limit then
 			return true
@@ -210,7 +209,7 @@ function KingOfTheHill.should_end(match, scores, team_scores)
 	return os.clock() >= match.ends_at
 end
 
-function KingOfTheHill.get_winners(scores, team_scores)
+function KingOfTheHill.GetWinners(scores, team_scores)
 	local winners = {}
 	local best_score = -1
 	for _, team_score in team_scores do

@@ -12,8 +12,8 @@ local EXTERNAL_IDLE_BLEND_FADE = 0.12
 
 local animation_cache = {}
 
-local function find_animation_folder(ctx)
-	local animations = ctx.ReplicatedStorage:FindFirstChild("Animations")
+local function find_animation_folder(animation_assets)
+	local animations = animation_assets.ReplicatedStorage:FindFirstChild("Animations")
 	return animations and animations:FindFirstChild("Npc")
 end
 
@@ -28,7 +28,7 @@ local function set_external_idle_weight(agent, weight)
 	track:AdjustWeight(weight, EXTERNAL_IDLE_BLEND_FADE)
 end
 
-local function get_animation(ctx, state_name)
+local function get_animation(animation_assets, state_name)
 	local cached = animation_cache[state_name]
 	if cached and cached.Parent then
 		return cached
@@ -39,7 +39,7 @@ local function get_animation(ctx, state_name)
 		return nil
 	end
 
-	local npc_animations = find_animation_folder(ctx)
+	local npc_animations = find_animation_folder(animation_assets)
 	local animation = npc_animations and npc_animations:FindFirstChild(animation_name)
 
 	if animation and animation:IsA("Animation") then
@@ -49,15 +49,15 @@ local function get_animation(ctx, state_name)
 	return nil
 end
 
-function NpcAnimationController.preload_agent(ctx, agent)
-	local animator = agent.animator or NpcValues.get_or_create_animator(agent.humanoid)
+function NpcAnimationController.PreloadAgent(animation_assets, agent)
+	local animator = agent.animator or NpcValues.GetOrCreateAnimator(agent.humanoid)
 
 	agent.animator = animator
 	agent.compliance_tracks = agent.compliance_tracks or {}
 
 	for state_name in COMPLIANCE_ANIMATIONS do
 		if not agent.compliance_tracks[state_name] then
-			local animation = get_animation(ctx, state_name)
+			local animation = get_animation(animation_assets, state_name)
 
 			if animation then
 				local loaded, track = pcall(function()
@@ -77,7 +77,7 @@ function NpcAnimationController.preload_agent(ctx, agent)
 	end
 end
 
-function NpcAnimationController.stop(agent)
+function NpcAnimationController.Stop(agent)
 	if agent.compliance_track then
 		agent.compliance_track:Stop(0.15)
 		agent.compliance_track = nil
@@ -87,16 +87,16 @@ function NpcAnimationController.stop(agent)
 	set_external_idle_weight(agent, 1)
 end
 
-function NpcAnimationController.update(ctx, agent, state_name)
+function NpcAnimationController.Update(animation_assets, agent, state_name)
 	if not COMPLIANCE_ANIMATIONS[state_name] then
-		NpcAnimationController.stop(agent)
+		NpcAnimationController.Stop(agent)
 		return
 	end
 
 	agent.compliance_tracks = agent.compliance_tracks or {}
 
 	if not agent.compliance_tracks[state_name] then
-		NpcAnimationController.preload_agent(ctx, agent)
+		NpcAnimationController.PreloadAgent(animation_assets, agent)
 	end
 
 	if agent.compliance_animation_state == state_name and agent.compliance_track then
@@ -104,7 +104,7 @@ function NpcAnimationController.update(ctx, agent, state_name)
 		return
 	end
 
-	NpcAnimationController.stop(agent)
+	NpcAnimationController.Stop(agent)
 
 	local track = agent.compliance_tracks[state_name]
 
@@ -119,8 +119,8 @@ function NpcAnimationController.update(ctx, agent, state_name)
 	agent.compliance_animation_state = state_name
 end
 
-function NpcAnimationController.destroy_agent(agent)
-	NpcAnimationController.stop(agent)
+function NpcAnimationController.DestroyAgent(agent)
+	NpcAnimationController.Stop(agent)
 
 	if agent.compliance_tracks then
 		for _, track in agent.compliance_tracks do

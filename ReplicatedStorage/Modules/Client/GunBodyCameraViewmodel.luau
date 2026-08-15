@@ -9,7 +9,7 @@ local GunBodyCameraViewmodel = {}
 
 local local_player = Players.LocalPlayer
 
-function GunBodyCameraViewmodel.get_deadzone(self, mouse_delta: Vector2, delta_time: number, aim_alpha: number): CFrame
+function GunBodyCameraViewmodel.GetDeadzone(self, mouse_delta: Vector2, delta_time: number, aim_alpha: number): CFrame
 	if self.config.body_camera_enabled == false then
 		self.body_camera_deadzone = Vector3.zero
 		self.body_camera_deadzone_velocity = Vector3.zero
@@ -40,7 +40,7 @@ function GunBodyCameraViewmodel.get_deadzone(self, mouse_delta: Vector2, delta_t
 		math.clamp(-smoothed_mouse_delta.X * (self.config.body_camera_weapon_yaw_response or 0.0065), -yaw_limit, yaw_limit),
 		math.clamp(-smoothed_mouse_delta.X * (self.config.body_camera_weapon_roll_response or 0.0035), -roll_limit, roll_limit)
 	) * follow_weight
-	self.body_camera_deadzone, self.body_camera_deadzone_velocity = GunMotionMath.update_spring(
+	self.body_camera_deadzone, self.body_camera_deadzone_velocity = GunMotionMath.UpdateSpring(
 		self.body_camera_deadzone,
 		self.body_camera_deadzone_velocity,
 		target,
@@ -49,7 +49,7 @@ function GunBodyCameraViewmodel.get_deadzone(self, mouse_delta: Vector2, delta_t
 		delta_time,
 		self.config.body_camera_weapon_limit or 0.18
 	)
-	self.body_camera_weapon_rotation, self.body_camera_weapon_rotation_velocity = GunMotionMath.update_spring(
+	self.body_camera_weapon_rotation, self.body_camera_weapon_rotation_velocity = GunMotionMath.UpdateSpring(
 		self.body_camera_weapon_rotation,
 		self.body_camera_weapon_rotation_velocity,
 		rotation_target,
@@ -82,7 +82,7 @@ function GunBodyCameraViewmodel.get_deadzone(self, mouse_delta: Vector2, delta_t
 		)
 end
 
-function GunBodyCameraViewmodel.apply_camera_offset(self)
+function GunBodyCameraViewmodel.ApplyCameraOffset(self)
 	local movement_state = self.movement_state
 	if not movement_state then
 		return
@@ -99,7 +99,7 @@ function GunBodyCameraViewmodel.apply_camera_offset(self)
 	humanoid.CameraOffset = (movement_state.base_camera_offset or Vector3.zero) + crouch_offset
 end
 
-function GunBodyCameraViewmodel.get_viewmodel_offset(self, aim_alpha: number): CFrame
+function GunBodyCameraViewmodel.GetViewmodelOffset(self, aim_alpha: number): CFrame
 	if self.config.body_camera_enabled == false then
 		return CFrame.identity
 	end
@@ -134,18 +134,18 @@ local function get_laser_dot(self): BasePart
 	return dot
 end
 
-function GunBodyCameraViewmodel.update_laser_dot(self)
+function GunBodyCameraViewmodel.UpdateLaserDot(self)
 	if self.config.body_camera_laser_enabled == false or not self.gun_model then
 		if self.laser_dot then
 			self.laser_dot.Transparency = 1
 		end
 		return
 	end
-	local muzzle_cframe = GunFireController.get_muzzle_cframe(self.gun_model)
+	local muzzle_cframe = GunFireController.GetMuzzleCframe(self.gun_model)
 	if not muzzle_cframe then
 		return
 	end
-	local direction = GunFireController.get_preview_direction(self, muzzle_cframe)
+	local direction = GunFireController.GetPreviewDirection(self, muzzle_cframe)
 	local excluded = { self.viewmodel }
 	if local_player.Character then
 		table.insert(excluded, local_player.Character)
@@ -167,7 +167,7 @@ function GunBodyCameraViewmodel.update_laser_dot(self)
 	dot.CFrame = CFrame.new(position)
 end
 
-function GunBodyCameraViewmodel.use_ads(self): boolean
+function GunBodyCameraViewmodel.UseAds(self): boolean
 	return self.config.body_camera_enabled ~= false and self.config.body_camera_ads_lock == false
 end
 

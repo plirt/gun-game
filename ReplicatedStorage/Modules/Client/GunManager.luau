@@ -11,6 +11,7 @@ local GunFrameController = require(ReplicatedStorage.Modules.Client.GunFrameCont
 local GunMotionState = require(ReplicatedStorage.Modules.Client.GunMotionState)
 local GunRecoilController = require(ReplicatedStorage.Modules.Client.GunRecoilController)
 local GunReloadController = require(ReplicatedStorage.Modules.Client.GunReloadController)
+local GunReticleController = require(ReplicatedStorage.Modules.Client.GunReticleController)
 local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
 local GunViewmodelBuilder = require(ReplicatedStorage.Modules.Client.GunViewmodelBuilder)
 local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
@@ -20,7 +21,7 @@ local WeaponMath = require(ReplicatedStorage.Modules.Shared.WeaponMath)
 local GunManager = {}
 GunManager.__index = GunManager
 
-function GunManager.new(gun_name, attachments, options)
+function GunManager.New(gun_name, attachments, options)
 	options = options or {}
 	local camera = workspace.CurrentCamera
 	assert(camera, "GunManager needs workspace.CurrentCamera")
@@ -28,7 +29,7 @@ function GunManager.new(gun_name, attachments, options)
 	local viewmodel_template = ReplicatedStorage:WaitForChild("Viewmodel")
 	local gun_template = ReplicatedStorage:WaitForChild("Guns"):WaitForChild(gun_name)
 	local config_module = ReplicatedStorage:WaitForChild("GunConfigs"):WaitForChild(gun_name)
-	local base_config = WeaponConfig.normalize(require(config_module))
+	local base_config = WeaponConfig.Normalize(require(config_module))
 
 	local viewmodel = viewmodel_template:Clone()
 	local gun_model = gun_template:Clone()
@@ -37,15 +38,15 @@ function GunManager.new(gun_name, attachments, options)
 	managed_marker.Name = "ManagedByGunManager"
 	managed_marker.Value = true
 	managed_marker.Parent = viewmodel
-	GunViewmodelBuilder.write_string_value(viewmodel, "GunName", gun_name)
+	GunViewmodelBuilder.WriteStringValue(viewmodel, "GunName", gun_name)
 	gun_model.Name = gun_name
 	gun_model.Parent = viewmodel
 
-	local supported_attachments = GunViewmodelBuilder.get_supported_attachments(gun_model, attachments)
-	local config = AttachmentEffects.apply(base_config, supported_attachments)
+	local supported_attachments = GunViewmodelBuilder.GetSupportedAttachments(gun_model, attachments)
+	local config = AttachmentEffects.Apply(base_config, supported_attachments)
 
-	GunViewmodelBuilder.weld(viewmodel)
-	GunViewmodelBuilder.attach_gun(gun_model, viewmodel.HumanoidRootPart, config)
+	GunViewmodelBuilder.Weld(viewmodel)
+	GunViewmodelBuilder.AttachGun(gun_model, viewmodel.HumanoidRootPart, config)
 
 	local self = setmetatable({}, GunManager)
 
@@ -62,8 +63,8 @@ function GunManager.new(gun_name, attachments, options)
 	self.left_arm_motor = left_arm_motor and left_arm_motor:IsA("Motor6D") and left_arm_motor or nil
 	self.right_arm_base_c0 = self.right_arm_motor and self.right_arm_motor.C0 or CFrame.identity
 	self.left_arm_base_c0 = self.left_arm_motor and self.left_arm_motor.C0 or CFrame.identity
-	self.ads_point = GunViewmodelBuilder.find_ads_point(gun_model)
-	self.sight_part = GunViewmodelBuilder.find_sight_part(gun_model)
+	self.ads_point = GunViewmodelBuilder.FindAdsPoint(gun_model)
+	self.sight_part = GunViewmodelBuilder.FindSightPart(gun_model)
 	self.base_config = base_config
 	self.config = config
 	self.attachments = table.clone(supported_attachments)
@@ -90,7 +91,7 @@ function GunManager.new(gun_name, attachments, options)
 	self.procedural_move_alpha = 0
 	self.camera_move_alpha = 0
 
-	GunMotionState.reset(self)
+	GunMotionState.Reset(self)
 	self.last_recoil_time = 0
 	self.last_camera_cframe = camera.CFrame
 
@@ -106,49 +107,50 @@ function GunManager.new(gun_name, attachments, options)
 	self.next_aim_report_time = 0
 	self.last_aim_reported = false
 
-	self:preload_animations()
+	self:PreloadAnimations()
 	return self
 end
 
-function GunManager:sync_attachment_effects()
-	self.attachments = GunViewmodelBuilder.get_supported_attachments(self.gun_model, self.attachments)
-	self.config = AttachmentEffects.apply(self.base_config, self.attachments)
+function GunManager:SyncAttachmentEffects()
+	self.attachments = GunViewmodelBuilder.GetSupportedAttachments(self.gun_model, self.attachments)
+	self.config = AttachmentEffects.Apply(self.base_config, self.attachments)
 end
 
-function GunManager:sync_attachments()
-	self:sync_attachment_effects()
-	AttachmentModifier.clear_all(self.gun_model)
-	AttachmentModifier.apply_loadout(self.gun_model, self.attachments)
-	self.ads_point = GunViewmodelBuilder.find_ads_point(self.gun_model)
-	self.sight_part = GunViewmodelBuilder.find_sight_part(self.gun_model)
+function GunManager:SyncAttachments()
+	self:SyncAttachmentEffects()
+	AttachmentModifier.ClearAll(self.gun_model)
+	AttachmentModifier.ApplyLoadout(self.gun_model, self.attachments)
+	self.ads_point = GunViewmodelBuilder.FindAdsPoint(self.gun_model)
+	self.sight_part = GunViewmodelBuilder.FindSightPart(self.gun_model)
+	GunReticleController.Refresh(self)
 	self.ads_alignment_position = nil
 end
 
-function GunManager:set_attachment(attachment_type, attachment_name)
-	if not AttachmentModifier.can_attach(self.gun_model, attachment_name) then
+function GunManager:SetAttachment(attachment_type, attachment_name)
+	if not AttachmentModifier.CanAttach(self.gun_model, attachment_name) then
 		return false
 	end
 	self.attachments[attachment_type] = attachment_name
-	self:sync_attachment_effects()
+	self:SyncAttachmentEffects()
 	if self.equipped then
-		self:sync_attachments()
+		self:SyncAttachments()
 	end
 	return true
 end
 
-function GunManager:remove_attachment(attachment_type)
+function GunManager:RemoveAttachment(attachment_type)
 	self.attachments[attachment_type] = nil
-	self:sync_attachment_effects()
+	self:SyncAttachmentEffects()
 	if self.equipped then
-		self:sync_attachments()
+		self:SyncAttachments()
 	end
 end
 
-function GunManager:get_attachments()
+function GunManager:GetAttachments()
 	return table.clone(self.attachments)
 end
 
-function GunManager:get_status()
+function GunManager:GetStatus()
 	return {
 		equipped = self.equipped,
 		aiming = self.aiming,
@@ -159,45 +161,45 @@ function GunManager:get_status()
 	}
 end
 
-function GunManager:get_animation_track(animation_name)
-	return self.animation_controller and self.animation_controller:get_track(animation_name) or nil
+function GunManager:GetAnimationTrack(animation_name)
+	return self.animation_controller and self.animation_controller:GetTrack(animation_name) or nil
 end
 
-function GunManager:play_animation(animation_name, fade_time, speed, looped)
+function GunManager:PlayAnimation(animation_name, fade_time, speed, looped)
 	if not self.animation_controller then
 		return nil
 	end
-	return self.animation_controller:play(animation_name, fade_time, speed, looped)
+	return self.animation_controller:Play(animation_name, fade_time, speed, looped)
 end
 
-function GunManager:stop_animation(animation_name, fade_time)
+function GunManager:StopAnimation(animation_name, fade_time)
 	if self.animation_controller then
-		self.animation_controller:stop(
+		self.animation_controller:Stop(
 			animation_name,
 			fade_time or self.config.animation_fade_time or 0.12
 		)
 	end
 end
 
-function GunManager:stop_all_animations(fade_time)
+function GunManager:StopAllAnimations(fade_time)
 	if self.animation_controller then
-		self.animation_controller:stop_all(fade_time)
+		self.animation_controller:StopAll(fade_time)
 	end
 	self.idle_track = nil
 end
 
-function GunManager:resume_idle(fade_time)
+function GunManager:ResumeIdle(fade_time)
 	if (not self.equipped and not self.unequipping) or not self.animation_controller then
 		return nil
 	end
-	self.idle_track = self.animation_controller:play_idle(
+	self.idle_track = self.animation_controller:PlayIdle(
 		fade_time or self.config.idle_resume_fade_time or self.config.idle_fade_time or 0.15,
 		self.config.idle_speed or 1
 	)
 	return self.idle_track
 end
 
-function GunManager:preload_animations()
+function GunManager:PreloadAnimations()
 	local original_parent = self.viewmodel.Parent
 	local temporary_parent = nil
 	local hidden_parts = nil
@@ -214,7 +216,7 @@ function GunManager:preload_animations()
 		self.viewmodel.Parent = temporary_parent
 	end
 
-	self.animation_controller = GunAnimationController.new(self.viewmodel, self.gun_model)
+	self.animation_controller = GunAnimationController.New(self.viewmodel, self.gun_model)
 
 	if hidden_parts then
 		for part, local_transparency in hidden_parts do
@@ -229,52 +231,52 @@ function GunManager:preload_animations()
 	end
 end
 
-function GunManager:is_action_ready()
-	return self.equipped and not self.equipping and not self.unequipping and not GunStateMachine.is_busy(self)
+function GunManager:IsActionReady()
+	return self.equipped and not self.equipping and not self.unequipping and not GunStateMachine.IsBusy(self)
 end
 
-function GunManager:add_recoil()
-	GunRecoilController.add_recoil(self)
+function GunManager:AddRecoil()
+	GunRecoilController.AddRecoil(self)
 end
 
-function GunManager:report_aim_state(force)
-	GunAimController.report(self, force)
+function GunManager:ReportAimState(force)
+	GunAimController.Report(self, force)
 end
 
-function GunManager:set_aiming(value)
-	GunAimController.set_aiming(self, value)
+function GunManager:SetAiming(value)
+	GunAimController.SetAiming(self, value)
 end
 
-function GunManager:update(delta_time)
-	GunFrameController.update(self, delta_time)
+function GunManager:Update(delta_time)
+	GunFrameController.Update(self, delta_time)
 end
 
 local function get_equip_deps()
 	return {
-		cleanup_camera_viewmodels = GunViewmodelBuilder.cleanup_camera_viewmodels,
-		set_viewmodel_hidden = GunViewmodelBuilder.set_hidden,
-		restore_viewmodel_visibility = GunViewmodelBuilder.restore_visibility,
-		reset_motion_state = GunMotionState.reset,
+		cleanup_camera_viewmodels = GunViewmodelBuilder.CleanupCameraViewmodels,
+		set_viewmodel_hidden = GunViewmodelBuilder.SetHidden,
+		restore_viewmodel_visibility = GunViewmodelBuilder.RestoreVisibility,
+		reset_motion_state = GunMotionState.Reset,
 	}
 end
 
-function GunManager.cleanup_camera_viewmodels(keep_viewmodel)
-	GunViewmodelBuilder.cleanup_camera_viewmodels(workspace.CurrentCamera, keep_viewmodel)
+function GunManager.CleanupCameraViewmodels(keep_viewmodel)
+	GunViewmodelBuilder.CleanupCameraViewmodels(workspace.CurrentCamera, keep_viewmodel)
 end
 
-function GunManager:equip()
-	return GunEquipController.equip(self, get_equip_deps())
+function GunManager:Equip()
+	return GunEquipController.Equip(self, get_equip_deps())
 end
 
-function GunManager:finish_unequip()
-	GunEquipController.finish_unequip(self, get_equip_deps())
+function GunManager:FinishUnequip()
+	GunEquipController.FinishUnequip(self, get_equip_deps())
 end
 
-function GunManager:unequip()
-	return GunEquipController.unequip(self, get_equip_deps())
+function GunManager:Unequip()
+	return GunEquipController.Unequip(self, get_equip_deps())
 end
 
-function GunManager:destroy()
-	GunEquipController.destroy(self)
+function GunManager:Destroy()
+	GunEquipController.Destroy(self)
 end
 return GunManager

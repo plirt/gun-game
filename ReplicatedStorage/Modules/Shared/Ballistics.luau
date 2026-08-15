@@ -1,14 +1,14 @@
 local Ballistics = {}
 
-function Ballistics.position_at_time(origin, initial_velocity, acceleration, time)
+function Ballistics.PositionAtTime(origin, initial_velocity, acceleration, time)
 	return origin + initial_velocity * time + 0.5 * acceleration * time * time
 end
 
-function Ballistics.velocity_at_time(initial_velocity, acceleration, time)
+function Ballistics.VelocityAtTime(initial_velocity, acceleration, time)
 	return initial_velocity + acceleration * time
 end
 
-function Ballistics.cast(origin, direction, config, raycast_params, on_step)
+function Ballistics.Cast(origin, direction, config, raycast_params, on_step)
 	local initial_velocity = direction.Unit * config.muzzle_velocity
 	local acceleration = config.gravity
 	local previous_position = origin
@@ -21,7 +21,7 @@ function Ballistics.cast(origin, direction, config, raycast_params, on_step)
 
 	for _ = 1, max_steps do
 		elapsed += step_time
-		local position = Ballistics.position_at_time(origin, initial_velocity, acceleration, elapsed)
+		local position = Ballistics.PositionAtTime(origin, initial_velocity, acceleration, elapsed)
 		local segment = position - previous_position
 		local segment_length = segment.Magnitude
 
@@ -46,7 +46,7 @@ function Ballistics.cast(origin, direction, config, raycast_params, on_step)
 				distance = traveled - segment_length + segment_hit_distance,
 				position = result.Position,
 				time = hit_time,
-				velocity = Ballistics.velocity_at_time(initial_velocity, acceleration, hit_time),
+				velocity = Ballistics.VelocityAtTime(initial_velocity, acceleration, hit_time),
 			}
 		end
 
@@ -61,7 +61,7 @@ function Ballistics.cast(origin, direction, config, raycast_params, on_step)
 		distance = traveled,
 		position = previous_position,
 		time = elapsed,
-		velocity = Ballistics.velocity_at_time(initial_velocity, acceleration, elapsed),
+		velocity = Ballistics.VelocityAtTime(initial_velocity, acceleration, elapsed),
 	}
 end
 return Ballistics

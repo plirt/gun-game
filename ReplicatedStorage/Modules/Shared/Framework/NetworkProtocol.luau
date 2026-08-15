@@ -39,15 +39,15 @@ for _, spec in SPECS do
 end
 table.freeze(SPECS)
 
-function NetworkProtocol.get_spec(name: string): RemoteSpec?
+function NetworkProtocol.GetSpec(name: string): RemoteSpec?
 	return SPECS[name]
 end
 
-function NetworkProtocol.get_specs(): { [string]: RemoteSpec }
+function NetworkProtocol.GetSpecs(): { [string]: RemoteSpec }
 	return SPECS
 end
 
-function NetworkProtocol.ensure_server(remotes: Folder): { [string]: Instance }
+function NetworkProtocol.EnsureServer(remotes: Folder): { [string]: Instance }
 	local resolved = {}
 	for name, spec in SPECS do
 		local remote = remotes:FindFirstChild(name)
@@ -65,7 +65,7 @@ function NetworkProtocol.ensure_server(remotes: Folder): { [string]: Instance }
 	return resolved
 end
 
-function NetworkProtocol.wait_for_client(remotes: Folder, timeout: number?): { [string]: Instance }
+function NetworkProtocol.WaitForClient(remotes: Folder, timeout: number?): { [string]: Instance }
 	local resolved = {}
 	for name, spec in SPECS do
 		local remote = remotes:WaitForChild(name, timeout)
@@ -76,7 +76,7 @@ function NetworkProtocol.wait_for_client(remotes: Folder, timeout: number?): { [
 	return resolved
 end
 
-function NetworkProtocol.audit(remotes: Folder): { string }
+function NetworkProtocol.Audit(remotes: Folder): { string }
 	local issues = {}
 	for name, spec in SPECS do
 		local remote = remotes:FindFirstChild(name)

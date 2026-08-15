@@ -7,7 +7,7 @@ local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
 
 local PlayerMovementService = {}
 
-local movement_remote_limiter = RemoteRateLimiter.new(
+local movement_remote_limiter = RemoteRateLimiter.New(
 	ServerConstants.MOVEMENT_REMOTE_RATE,
 	ServerConstants.MOVEMENT_REMOTE_BURST
 )
@@ -58,7 +58,7 @@ local function get_state(player: Player)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local base_hip_height = humanoid and math.max(0, humanoid.HipHeight) or nil
 	local base_ground_clearance = character and root and root:IsA("BasePart")
-		and MovementSimulation.get_ground_clearance(character, root)
+		and MovementSimulation.GetGroundClearance(character, root)
 		or nil
 	state = new_state(next_generation(player), base_hip_height, base_ground_clearance, root and root:IsA("BasePart") and root.CFrame or nil)
 	movement_states[player] = state
@@ -191,7 +191,7 @@ local function claim_network_ownership(root: BasePart, player: Player)
 	end)
 end
 
-local function configure_character(ctx, player: Player, character: Model)
+local function configure_character(movement_runtime, player: Player, character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
 	local root = character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 5)
 	if not humanoid or not root or not root:IsA("BasePart") then
@@ -211,10 +211,10 @@ local function configure_character(ctx, player: Player, character: Model)
 	end)
 	character:SetAttribute("Crouching", false)
 	character:SetAttribute("LeanDirection", 0)
-	PlayerMovementService.resync_player(player)
+	PlayerMovementService.ResyncPlayer(player)
 end
 
-function PlayerMovementService.resync_player(player: Player): boolean
+function PlayerMovementService.ResyncPlayer(player: Player): boolean
 	local character, humanoid, root = get_character_parts(player)
 	if not character then
 		return false
@@ -223,7 +223,7 @@ function PlayerMovementService.resync_player(player: Player): boolean
 	local base_hip_height = previous_state and previous_state.base_hip_height
 		or math.max(0, humanoid.HipHeight)
 	local base_ground_clearance = previous_state and previous_state.base_ground_clearance
-		or MovementSimulation.get_ground_clearance(character, root)
+		or MovementSimulation.GetGroundClearance(character, root)
 	humanoid.HipHeight = base_hip_height
 	character:SetAttribute("Crouching", false)
 	character:SetAttribute("LeanDirection", 0)
@@ -238,14 +238,14 @@ function PlayerMovementService.resync_player(player: Player): boolean
 	return true
 end
 
-function PlayerMovementService.recover_player(player: Player): boolean
+function PlayerMovementService.RecoverPlayer(player: Player): boolean
 	local character, _, root = get_character_parts(player)
 	if not character then
 		return false
 	end
 	local previous_state = movement_states[player]
 	local ground_clearance = previous_state and previous_state.base_ground_clearance
-		or MovementSimulation.get_ground_clearance(character, root)
+		or MovementSimulation.GetGroundClearance(character, root)
 	local look_direction = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 	if look_direction.Magnitude <= 0.01 then
 		look_direction = Vector3.zAxis
@@ -274,7 +274,7 @@ function PlayerMovementService.recover_player(player: Player): boolean
 		end
 	end
 	root.Anchored = false
-	return PlayerMovementService.resync_player(player)
+	return PlayerMovementService.ResyncPlayer(player)
 end
 
 local function is_finite_number(value): boolean
@@ -378,13 +378,13 @@ local function process_command(snapshot_remote, player, sequence, delta_time, mo
 		state.last_humanoid_move_direction = command.move_direction
 		humanoid:Move(command.move_direction, false)
 	end
-	local speed = MovementConfig.get_speed(state.crouching, state.sprinting, state.aiming)
+	local speed = MovementConfig.GetSpeed(state.crouching, state.sprinting, state.aiming)
 	state.base_ground_clearance = state.base_ground_clearance
-		or MovementSimulation.get_ground_clearance(character, root)
+		or MovementSimulation.GetGroundClearance(character, root)
 	local ground_clearance = state.base_ground_clearance
 		+ (state.crouching and MovementConfig.CROUCH_HIP_HEIGHT_OFFSET or 0)
 	local authoritative_cframe = state.authoritative_cframe or root.CFrame
-	local next_cframe, vertical_velocity, grounded = MovementSimulation.step(
+	local next_cframe, vertical_velocity, grounded = MovementSimulation.Step(
 		authoritative_cframe,
 		root.Size,
 		command.move_direction,
@@ -409,27 +409,27 @@ local function process_command(snapshot_remote, player, sequence, delta_time, mo
 	end
 end
 
-local function setup_player(ctx, player: Player)
+local function setup_player(movement_runtime, player: Player)
 	if player.Character then
-		task.defer(configure_character, ctx, player, player.Character)
+		task.defer(configure_character, movement_runtime, player, player.Character)
 	end
 	player.CharacterAdded:Connect(function(character)
-		configure_character(ctx, player, character)
+		configure_character(movement_runtime, player, character)
 	end)
 end
 
-function PlayerMovementService.is_aiming(player: Player, stale_seconds: number): boolean
+function PlayerMovementService.IsAiming(player: Player, stale_seconds: number): boolean
 	local state = movement_states[player]
 	return state ~= nil
 		and state.aiming == true
 		and os.clock() - state.last_command_at <= stale_seconds
 end
 
-function PlayerMovementService.setup(ctx)
-	local command_remote = ctx.remote_map.MovementCommand
-	local snapshot_remote = ctx.remote_map.MovementSnapshot
+function PlayerMovementService.Setup(movement_runtime)
+	local command_remote = movement_runtime.remote_map.MovementCommand
+	local snapshot_remote = movement_runtime.remote_map.MovementSnapshot
 	command_remote.OnServerEvent:Connect(function(player, payload_or_sequence, delta_time, move_direction, crouching, sprinting, aiming)
-		if not RemoteRateLimiter.allow(movement_remote_limiter, player) then
+		if not RemoteRateLimiter.Allow(movement_remote_limiter, player) then
 			return
 		end
 		if type(payload_or_sequence) == "table" then
@@ -457,16 +457,16 @@ function PlayerMovementService.setup(ctx)
 		process_command(snapshot_remote, player, payload_or_sequence, delta_time, move_direction, crouching, sprinting, aiming, 0)
 	end)
 
-	for _, player in ctx.Players:GetPlayers() do
-		setup_player(ctx, player)
+	for _, player in movement_runtime.Players:GetPlayers() do
+		setup_player(movement_runtime, player)
 	end
-	ctx.Players.PlayerAdded:Connect(function(player)
-		setup_player(ctx, player)
+	movement_runtime.Players.PlayerAdded:Connect(function(player)
+		setup_player(movement_runtime, player)
 	end)
-	ctx.Players.PlayerRemoving:Connect(function(player)
+	movement_runtime.Players.PlayerRemoving:Connect(function(player)
 		movement_states[player] = nil
 		movement_generations[player] = nil
-		RemoteRateLimiter.clear(movement_remote_limiter, player)
+		RemoteRateLimiter.Clear(movement_remote_limiter, player)
 	end)
 end
 

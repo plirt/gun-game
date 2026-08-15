@@ -2,6 +2,8 @@ local AttachmentEffects = {}
 
 local EFFECTS = {
 	ACOG = {
+		attachment_type = "Sight",
+		reticle_key = "ACOG",
 		display_name = "ACOG",
 		description = "Heavy optic with slower ADS handling.",
 		modifiers = {
@@ -9,6 +11,8 @@ local EFFECTS = {
 		},
 	},
 	HolographicA = {
+		attachment_type = "Sight",
+		reticle_key = "Holographic_A",
 		display_name = "Holographic A",
 		description = "Light optic with faster ADS handling.",
 		modifiers = {
@@ -16,6 +20,7 @@ local EFFECTS = {
 		},
 	},
 	VerticalGrip = {
+		attachment_type = "Grip",
 		display_name = "Vertical Grip",
 		description = "Improves recoil control and steadies spread.",
 		modifiers = {
@@ -43,15 +48,20 @@ local function apply_modifier(config, key, value)
 	end
 end
 
-function AttachmentEffects.get(attachment_name)
+function AttachmentEffects.Get(attachment_name)
 	return EFFECTS[attachment_name]
 end
 
-function AttachmentEffects.apply(config, attachments)
+function AttachmentEffects.IsValidForSlot(attachment_type: string, attachment_name: string): boolean
+	local effect = EFFECTS[attachment_name]
+	return effect ~= nil and effect.attachment_type == attachment_type
+end
+
+function AttachmentEffects.Apply(config, attachments)
 	local result = table.clone(config)
-	for _, attachment_name in attachments or {} do
+	for attachment_type, attachment_name in attachments or {} do
 		local effect = EFFECTS[attachment_name]
-		if effect and effect.modifiers then
+		if effect and effect.attachment_type == attachment_type and effect.modifiers then
 			for key, value in effect.modifiers do
 				apply_modifier(result, key, value)
 			end
@@ -61,7 +71,7 @@ function AttachmentEffects.apply(config, attachments)
 	return result
 end
 
-function AttachmentEffects.describe(attachment_name)
+function AttachmentEffects.Describe(attachment_name)
 	local effect = EFFECTS[attachment_name]
 	if not effect then
 		return nil
@@ -70,6 +80,7 @@ function AttachmentEffects.describe(attachment_name)
 	return {
 		display_name = effect.display_name,
 		description = effect.description,
+		reticle_key = effect.reticle_key,
 		modifiers = table.clone(effect.modifiers or {}),
 	}
 end

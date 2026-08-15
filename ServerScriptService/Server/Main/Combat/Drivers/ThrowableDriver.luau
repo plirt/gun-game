@@ -1,13 +1,13 @@
 local ThrowableDriver = {}
 ThrowableDriver.__index = ThrowableDriver
 
-function ThrowableDriver.new(event_stream)
+function ThrowableDriver.New(event_stream)
 	return setmetatable({
 		event_stream = event_stream,
 	}, ThrowableDriver)
 end
 
-function ThrowableDriver:validate(actor, action)
+function ThrowableDriver:Validate(actor, action)
 	if type(action.execute) ~= "function" or typeof(action.direction) ~= "Vector3" then
 		return false, "bad_throwable_action"
 	end
@@ -18,9 +18,9 @@ function ThrowableDriver:validate(actor, action)
 	return true, action
 end
 
-function ThrowableDriver:activate(actor, action)
-	local entity = actor:get_entity()
-	self.event_stream:emit("throwable_activated", {
+function ThrowableDriver:Activate(actor, action)
+	local entity = actor:GetEntity()
+	self.event_stream:Emit("throwable_activated", {
 		actor = entity,
 		item_id = action.item_id,
 		direction = action.direction,

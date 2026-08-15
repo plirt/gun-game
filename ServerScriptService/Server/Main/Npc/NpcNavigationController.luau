@@ -128,7 +128,7 @@ local function follow_route(agent, destination)
 	agent.humanoid:MoveTo(waypoint.Position)
 end
 
-function NpcNavigationController.move_to(agent, destination: Vector3, now: number, combat_movement: boolean?)
+function NpcNavigationController.MoveTo(agent, destination: Vector3, now: number, combat_movement: boolean?)
 	if typeof(destination) ~= "Vector3" then
 		return
 	end
@@ -145,7 +145,7 @@ function NpcNavigationController.move_to(agent, destination: Vector3, now: numbe
 	follow_route(agent, destination)
 end
 
-function NpcNavigationController.stop(agent)
+function NpcNavigationController.Stop(agent)
 	agent.navigation_version = (agent.navigation_version or 0) + 1
 	agent.navigation_pending = false
 	agent.navigation_destination = nil
@@ -156,8 +156,8 @@ function NpcNavigationController.stop(agent)
 	agent.humanoid:MoveTo(agent.root.Position)
 end
 
-function NpcNavigationController.cleanup(agent)
-	NpcNavigationController.stop(agent)
+function NpcNavigationController.Cleanup(agent)
+	NpcNavigationController.Stop(agent)
 end
 
 return NpcNavigationController

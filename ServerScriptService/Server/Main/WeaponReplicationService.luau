@@ -7,7 +7,7 @@ local MAX_SHOTS_PER_BATCH = 10
 local MAX_PENDING_SHOTS_PER_PLAYER = 16
 local REPLICATION_FLUSH_INTERVAL = 1 / 20
 
-export type Dependencies = {
+export type ReplicationAudience = {
 	Players: Players,
 	weapon_replicate_remote: UnreliableRemoteEvent,
 }
@@ -28,9 +28,9 @@ local function get_visual_directions(directions: { Vector3 }, limit: number): { 
 	return visual_directions
 end
 
-local function flush(dependencies, state)
+local function flush(audience, state)
 	state.scheduled = false
-	local remote = dependencies.weapon_replicate_remote
+	local remote = audience.weapon_replicate_remote
 	for player, shots in state.by_player do
 		state.by_player[player] = nil
 		if player.Parent and #shots > 0 then
@@ -44,8 +44,8 @@ local function flush(dependencies, state)
 	end
 end
 
-local function get_state(dependencies)
-	local state = pending_states[dependencies]
+local function get_state(audience)
+	local state = pending_states[audience]
 	if state then
 		return state
 	end
@@ -53,12 +53,12 @@ local function get_state(dependencies)
 		by_player = setmetatable({}, { __mode = "k" }),
 		scheduled = false,
 	}
-	pending_states[dependencies] = state
+	pending_states[audience] = state
 	return state
 end
 
-function WeaponReplicationService.queue_fire(
-	dependencies: Dependencies,
+function WeaponReplicationService.QueueFire(
+	audience: ReplicationAudience,
 	shooter: Instance,
 	gun_name: string,
 	origin: Vector3,
@@ -68,11 +68,11 @@ function WeaponReplicationService.queue_fire(
 	if #directions == 0 then
 		return
 	end
-	local state = get_state(dependencies)
+	local state = get_state(audience)
 	local direction_limit = shooter:IsA("Player") and MAX_VISUAL_DIRECTIONS or 1
 	local visual_directions = get_visual_directions(directions, direction_limit)
 	local queued_for_recipient = false
-	for _, player in dependencies.Players:GetPlayers() do
+	for _, player in audience.Players:GetPlayers() do
 		if player ~= shooter then
 			local root = get_player_root(player)
 			local offset = root and root.Position - origin
@@ -92,18 +92,18 @@ function WeaponReplicationService.queue_fire(
 	end
 	if queued_for_recipient and not state.scheduled then
 		state.scheduled = true
-		task.delay(REPLICATION_FLUSH_INTERVAL, flush, dependencies, state)
+		task.delay(REPLICATION_FLUSH_INTERVAL, flush, audience, state)
 	end
 end
 
-function WeaponReplicationService.replicate_fire(
-	dependencies: Dependencies,
+function WeaponReplicationService.ReplicateFire(
+	audience: ReplicationAudience,
 	player: Player,
 	gun_name: string,
 	origin: Vector3,
 	directions: { Vector3 }
 )
-	WeaponReplicationService.queue_fire(dependencies, player, gun_name, origin, directions, true)
+	WeaponReplicationService.QueueFire(audience, player, gun_name, origin, directions, true)
 end
 
 return WeaponReplicationService

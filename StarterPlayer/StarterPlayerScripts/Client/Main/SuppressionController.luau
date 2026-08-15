@@ -45,8 +45,8 @@ local function create_indicator(player_gui: PlayerGui)
 	return gui, label, bar
 end
 
-function SuppressionController.setup(ctx)
-	local _, label, bar = create_indicator(ctx.player:WaitForChild("PlayerGui"))
+function SuppressionController.Setup(scope)
+	local _, label, bar = create_indicator(scope.player:WaitForChild("PlayerGui"))
 	local intensity = 0
 	local last_event_time = 0
 	local random = Random.new()
@@ -54,7 +54,7 @@ function SuppressionController.setup(ctx)
 
 	local function update_suppression(delta_time)
 		intensity = math.max(0, intensity - delta_time / SUPPRESSION_DECAY_SECONDS)
-		ctx.suppression_intensity = intensity
+		scope.suppression_intensity = intensity
 		local visible_alpha = intensity * intensity
 		label.TextTransparency = 1 - visible_alpha * 0.82
 		bar.Size = UDim2.new(0, 150 * visible_alpha, 0, 2)
@@ -72,9 +72,9 @@ function SuppressionController.setup(ctx)
 		render_connection = RunService.RenderStepped:Connect(update_suppression)
 	end
 
-	ctx.suppression_intensity = 0
-	ctx.apply_suppression = function(strength: number, incoming_direction: Vector3?)
-		if ctx.menu_open or ctx.replay_active or strength <= 0 then
+	scope.suppression_intensity = 0
+	scope.ApplySuppression = function(strength: number, incoming_direction: Vector3?)
+		if scope.menu_open or scope.replay_active or strength <= 0 then
 			return
 		end
 		local now = os.clock()
@@ -87,7 +87,7 @@ function SuppressionController.setup(ctx)
 		intensity = math.clamp(math.max(intensity, strength * 0.85) + strength * 0.2, 0, 1)
 		ensure_rendering()
 
-		local manager = ctx.active_gun
+		local manager = scope.active_gun
 		if manager and manager.equipped then
 			local direction_sign = incoming_direction and math.sign(incoming_direction:Dot(manager.camera.CFrame.RightVector)) or 0
 			local pitch = random:NextNumber(-CAMERA_SHAKE_MAX_ANGLE, CAMERA_SHAKE_MAX_ANGLE) * strength

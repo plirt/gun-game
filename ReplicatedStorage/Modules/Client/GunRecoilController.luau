@@ -11,7 +11,7 @@ local function get_random_sign(random_source: Random): number
 	return random_source:NextInteger(0, 1) == 0 and -1 or 1
 end
 
-function GunRecoilController.add_recoil(manager)
+function GunRecoilController.AddRecoil(manager)
 	local config = manager.config
 	local recoil_strength = config.recoil_strength_multiplier or 1
 	local aim_multiplier = (manager.aiming and config.recoil_aim_multiplier or 1) * recoil_strength

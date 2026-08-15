@@ -37,7 +37,7 @@ local function get_tip_pivot_recoil(viewmodel, gun_model, rotation, multiplier)
 	if not multiplier or multiplier <= 0 or rotation.Magnitude <= 0 then
 		return CFrame.identity
 	end
-	local muzzle_cframe = GunFireController.get_muzzle_cframe(gun_model)
+	local muzzle_cframe = GunFireController.GetMuzzleCframe(gun_model)
 	if not muzzle_cframe then
 		return CFrame.identity
 	end
@@ -82,7 +82,7 @@ local function cleanup_duplicate_camera_viewmodels(self)
 	end
 end
 
-function GunFrameController.update(self, delta_time)
+function GunFrameController.Update(self, delta_time)
 	self.camera = workspace.CurrentCamera
 	if not self.camera then
 		return
@@ -99,11 +99,11 @@ function GunFrameController.update(self, delta_time)
 	end
 	cleanup_duplicate_camera_viewmodels(self)
 	self.spread_heat = math.max(0, self.spread_heat - self.config.spread_recovery * delta_time)
-	GunMotionState.ensure(self)
+	GunMotionState.Ensure(self)
 	self.procedural_time = (self.procedural_time or 0) + delta_time
 	local mouse_delta = UserInputService:GetMouseDelta()
 	local camera_cframe = self.camera.CFrame * self.camera_effect_cframe:Inverse()
-	camera_cframe = BodyCameraMotion.update(
+	camera_cframe = BodyCameraMotion.Update(
 		self,
 		self.config,
 		self.movement_state,
@@ -111,7 +111,7 @@ function GunFrameController.update(self, delta_time)
 		mouse_delta,
 		delta_time
 	)
-	local camera_delta = GunMotionMath.get_camera_delta(self.last_camera_cframe, camera_cframe)
+	local camera_delta = GunMotionMath.GetCameraDelta(self.last_camera_cframe, camera_cframe)
 	local look_y_delta = camera_cframe.LookVector.Y - self.last_camera_cframe.LookVector.Y
 	local has_manual_camera_input = mouse_delta.Magnitude > (self.config.recoil_manual_pull_deadzone or 0.35)
 	if has_manual_camera_input and look_y_delta < 0 and self.camera_recoil_rotation.X > 0 then
@@ -136,7 +136,7 @@ function GunFrameController.update(self, delta_time)
 	self.viewmodel_recoil_rotation += viewmodel_rotation_step
 	self.viewmodel_recoil_rotation_queued -= viewmodel_rotation_step
 	local camera_recoil_max_angle = math.rad(self.config.recoil_camera_max_angle or 2)
-	self.camera_recoil_rotation, self.camera_recoil_velocity = GunMotionMath.update_spring(
+	self.camera_recoil_rotation, self.camera_recoil_velocity = GunMotionMath.UpdateSpring(
 		self.camera_recoil_rotation,
 		self.camera_recoil_velocity,
 		Vector3.zero,
@@ -152,16 +152,16 @@ function GunFrameController.update(self, delta_time)
 			self.camera_recoil_rotation.Z
 		)
 	end
-	self.camera_recoil_rotation = GunMotionMath.clamp_vector(self.camera_recoil_rotation, camera_recoil_max_angle)
-	self.viewmodel_recoil_position = GunMotionMath.clamp_vector(self.viewmodel_recoil_position, self.config.recoil_viewmodel_max_offset or 0.45)
-	self.viewmodel_recoil_rotation = GunMotionMath.clamp_vector(self.viewmodel_recoil_rotation, math.rad(self.config.recoil_viewmodel_max_angle or 14))
+	self.camera_recoil_rotation = GunMotionMath.ClampVector(self.camera_recoil_rotation, camera_recoil_max_angle)
+	self.viewmodel_recoil_position = GunMotionMath.ClampVector(self.viewmodel_recoil_position, self.config.recoil_viewmodel_max_offset or 0.45)
+	self.viewmodel_recoil_rotation = GunMotionMath.ClampVector(self.viewmodel_recoil_rotation, math.rad(self.config.recoil_viewmodel_max_angle or 14))
 	local recoil_still_applying =
 		self.viewmodel_recoil_position_queued.Magnitude > 0.025
 		or self.viewmodel_recoil_rotation_queued.Magnitude > 0.0025
 		or math.abs(self.camera_recoil_yaw_queued or 0) > 0.001
-	local recoil_settled = GunMotionState.is_recoil_settled(self)
+	local recoil_settled = GunMotionState.IsRecoilSettled(self)
 	if recoil_settled then
-		self.gun_rotation_kick, self.gun_rotation_kick_velocity = GunMotionMath.update_spring(
+		self.gun_rotation_kick, self.gun_rotation_kick_velocity = GunMotionMath.UpdateSpring(
 			self.gun_rotation_kick,
 			self.gun_rotation_kick_velocity,
 			Vector3.zero,
@@ -174,7 +174,7 @@ function GunFrameController.update(self, delta_time)
 		self.gun_rotation_kick_velocity = Vector3.zero
 	end
 	if not recoil_still_applying then
-		self.viewmodel_recoil_rotation, self.viewmodel_recoil_rotation_velocity = GunMotionMath.update_spring(
+		self.viewmodel_recoil_rotation, self.viewmodel_recoil_rotation_velocity = GunMotionMath.UpdateSpring(
 			self.viewmodel_recoil_rotation,
 			self.viewmodel_recoil_rotation_velocity,
 			Vector3.zero,
@@ -183,7 +183,7 @@ function GunFrameController.update(self, delta_time)
 			delta_time,
 			math.rad(self.config.recoil_viewmodel_max_angle or 14)
 		)
-		self.viewmodel_recoil_position, self.viewmodel_recoil_position_velocity = GunMotionMath.update_spring(
+		self.viewmodel_recoil_position, self.viewmodel_recoil_position_velocity = GunMotionMath.UpdateSpring(
 			self.viewmodel_recoil_position,
 			self.viewmodel_recoil_position_velocity,
 			Vector3.zero,
@@ -192,7 +192,7 @@ function GunFrameController.update(self, delta_time)
 			delta_time,
 			self.config.recoil_viewmodel_max_offset or 0.45
 		)
-		self.arms_push_out, self.arms_push_out_velocity = GunMotionMath.update_number_spring(
+		self.arms_push_out, self.arms_push_out_velocity = GunMotionMath.UpdateNumberSpring(
 			self.arms_push_out,
 			self.arms_push_out_velocity,
 			0,
@@ -209,7 +209,7 @@ function GunFrameController.update(self, delta_time)
 	end
 	self.viewmodel_recoil_position_velocity = Vector3.zero
 	self.arms_push_out_velocity = 0
-	self.screen_shake_rotation, self.screen_shake_velocity = GunMotionMath.update_spring(
+	self.screen_shake_rotation, self.screen_shake_velocity = GunMotionMath.UpdateSpring(
 		self.screen_shake_rotation,
 		self.screen_shake_velocity,
 		Vector3.zero,
@@ -227,8 +227,8 @@ function GunFrameController.update(self, delta_time)
 		self.camera_recoil_velocity = Vector3.zero
 	end
 	local visible_aim_for_effects = math.clamp(self.aim_alpha or 0, 0, 1)
-	GunBodyCameraViewmodel.apply_camera_offset(self)
-	local movement_camera_motion = GunViewmodelMotion.get_camera_motion(
+	GunBodyCameraViewmodel.ApplyCameraOffset(self)
+	local movement_camera_motion = GunViewmodelMotion.GetCameraMotion(
 		self.config,
 		self,
 		delta_time,
@@ -243,7 +243,7 @@ function GunFrameController.update(self, delta_time)
 	camera_cframe = self.camera.CFrame
 	self.arms_push_out = math.clamp(self.arms_push_out, 0, self.config.recoil_arms_push_out_max or 0.18)
 	local aim_target = self.aiming and 1 or 0
-	self.aim_alpha, self.aim_velocity = GunMotionMath.update_spring(
+	self.aim_alpha, self.aim_velocity = GunMotionMath.UpdateSpring(
 		self.aim_alpha,
 		self.aim_velocity,
 		aim_target,
@@ -257,14 +257,14 @@ function GunFrameController.update(self, delta_time)
 		self.aim_velocity = 0
 	end
 	local visible_aim_alpha = math.clamp(self.aim_alpha, 0, 1)
-	local aim_curve = GunMotionMath.smoothstep(visible_aim_alpha)
-	local aim_path_curve = GunMotionMath.smootherstep(visible_aim_alpha)
+	local aim_curve = GunMotionMath.Smoothstep(visible_aim_alpha)
+	local aim_path_curve = GunMotionMath.Smootherstep(visible_aim_alpha)
 	local target_fov = self.config.aim_fov
-	local sight_data = GunReticleController.get_sight_data(self)
+	local sight_data = GunReticleController.GetSightData(self)
 	if self.aiming and sight_data then
 		target_fov = self.config.default_fov / sight_data.zoom
 	end
-	self.recoil_fov_offset, self.recoil_fov_velocity = GunMotionMath.update_number_spring(
+	self.recoil_fov_offset, self.recoil_fov_velocity = GunMotionMath.UpdateNumberSpring(
 		self.recoil_fov_offset,
 		self.recoil_fov_velocity,
 		0,
@@ -289,21 +289,21 @@ function GunFrameController.update(self, delta_time)
 	local sway_y = math.clamp(-camera_delta.X * hip_horizontal_sway * sway_multiplier, -math.rad(self.config.sway_limit), math.rad(self.config.sway_limit))
 	self.sway_current = self.sway_current:Lerp(Vector2.new(sway_x, sway_y), math.clamp(delta_time * self.config.sway_speed, 0, 1))
 	local view_offset = self.config.position_offset:Lerp(self.config.aim_position_offset, aim_curve)
-	local position_offset = CFrame.new(view_offset) * GunBodyCameraViewmodel.get_viewmodel_offset(self, aim_curve)
+	local position_offset = CFrame.new(view_offset) * GunBodyCameraViewmodel.GetViewmodelOffset(self, aim_curve)
 	local rotation_offset = CFrame.Angles(
 		math.rad(self.config.rotation_offset.X),
 		math.rad(self.config.rotation_offset.Y),
 		math.rad(self.config.rotation_offset.Z)
 	)
 	local sway = CFrame.Angles(self.sway_current.X, self.sway_current.Y, 0)
-	local procedural = GunViewmodelMotion.get_procedural_motion(self.config, self, delta_time, aim_curve)
-	local body_camera_deadzone = GunBodyCameraViewmodel.get_deadzone(self, mouse_delta, delta_time, visible_aim_alpha)
-	local viewmodel_camera_cframe = BodyCameraMotion.get_viewmodel_cframe(
+	local procedural = GunViewmodelMotion.GetProceduralMotion(self.config, self, delta_time, aim_curve)
+	local body_camera_deadzone = GunBodyCameraViewmodel.GetDeadzone(self, mouse_delta, delta_time, visible_aim_alpha)
+	local viewmodel_camera_cframe = BodyCameraMotion.GetViewmodelCframe(
 		self,
 		self.config,
 		camera_cframe
 	)
-	local viewmodel_lean_cframe = BodyCameraMotion.get_viewmodel_lean_cframe(self)
+	local viewmodel_lean_cframe = BodyCameraMotion.GetViewmodelLeanCframe(self)
 	local arms_push_out = CFrame.new(0, 0, -(self.arms_push_out or 0))
 	local gun_visual_rotation = self.viewmodel_recoil_rotation + self.gun_rotation_kick
 	apply_arm_recoil(self, gun_visual_rotation)
@@ -321,7 +321,7 @@ function GunFrameController.update(self, delta_time)
 	local viewmodel_recoil = tip_pivot_recoil * arms_push_out * CFrame.new(self.viewmodel_recoil_position) * recoil_rotation_cframe
 	local unequip_motion = CFrame.identity
 	if self.unequipping then
-		unequip_motion = GunMotionMath.get_unequip_motion(self.config, os.clock() - (self.unequip_started_at or os.clock()))
+		unequip_motion = GunMotionMath.GetUnequipMotion(self.config, os.clock() - (self.unequip_started_at or os.clock()))
 	end
 	local base_camera_part_cframe = viewmodel_camera_cframe
 		* position_offset
@@ -330,8 +330,15 @@ function GunFrameController.update(self, delta_time)
 		* sway
 		* procedural
 		* unequip_motion
-	if aim_curve > 0 and self.ads_point and GunBodyCameraViewmodel.use_ads(self) then
-		local ads_locked_motion = GunViewmodelMotion.get_ads_locked_motion(self.config, self, camera_delta, aim_curve)
+	local ads_front_lead_motion = GunViewmodelMotion.GetAdsFrontLead(
+		self.config,
+		self,
+		camera_delta,
+		visible_aim_alpha,
+		delta_time
+	)
+	if aim_curve > 0 and self.ads_point and GunBodyCameraViewmodel.UseAds(self) and not self.scope_reticle_gui then
+		local ads_locked_motion = GunViewmodelMotion.GetAdsLockedMotion(self.config, self, camera_delta, aim_curve)
 		local target_camera_part_cframe = base_camera_part_cframe * ads_locked_motion * viewmodel_recoil
 		local target_pivot = get_anchor_pivot(self.viewmodel, self.camera_anchor, target_camera_part_cframe)
 		self.viewmodel:PivotTo(apply_viewmodel_lean(self.viewmodel, self.gun_model, target_pivot, viewmodel_lean_cframe))
@@ -352,7 +359,8 @@ function GunFrameController.update(self, delta_time)
 			math.rad(-settle_amount * (self.config.aim_transition_roll or 0.7))
 		)
 		local current_pivot = self.viewmodel:GetPivot()
-		local ads_local_cframe = current_pivot:ToObjectSpace(self.ads_point.WorldCFrame)
+		local camera_aim_cframe = GunReticleController.GetCameraCframe(self.ads_point)
+		local ads_local_cframe = current_pivot:ToObjectSpace(camera_aim_cframe)
 		local ads_recoil_multiplier = self.config.recoil_ads_visual_multiplier or 0.25
 		local ads_tip_pivot_multiplier = self.config.recoil_ads_tip_pivot_multiplier
 			or ((self.config.recoil_tip_pivot_multiplier or 0.42) * 0.38)
@@ -372,16 +380,18 @@ function GunFrameController.update(self, delta_time)
 				ads_recoil_rotation.Y,
 				ads_recoil_rotation.Z
 			)
-		local recoiled_pivot = current_pivot * ads_viewmodel_recoil
-		local recoiled_ads_position = (recoiled_pivot * ads_local_cframe).Position
 		local target_ads_cframe = camera_cframe * ads_offset * ads_curve_offset
-		local ads_position_delta = target_ads_cframe.Position - recoiled_ads_position
-		local corrected_pivot = recoiled_pivot + ads_position_delta
-		local ads_locked_motion = GunViewmodelMotion.get_ads_locked_motion(self.config, self, camera_delta, aim_curve)
-		corrected_pivot = target_ads_cframe * ads_locked_motion * target_ads_cframe:ToObjectSpace(corrected_pivot)
+		local corrected_pivot = target_ads_cframe * ads_local_cframe:Inverse() * ads_viewmodel_recoil
+		local ads_locked_motion = GunViewmodelMotion.GetAdsLockedMotion(self.config, self, camera_delta, aim_curve)
+		corrected_pivot = target_ads_cframe
+			* ads_locked_motion
+			* ads_front_lead_motion
+			* target_ads_cframe:ToObjectSpace(corrected_pivot)
 		local final_pivot = current_pivot:Lerp(corrected_pivot, aim_path_curve)
-		self.viewmodel:PivotTo(apply_viewmodel_lean(self.viewmodel, self.gun_model, final_pivot, viewmodel_lean_cframe))
-	elseif aim_curve > 0 and self.sight_part and self.sight_part:IsA("BasePart") and not GunBodyCameraViewmodel.use_ads(self) then
+		-- The camera already contains the body lean transform. Keeping the optic on that
+		-- camera-space target prevents a second visual lean from pulling the eye off-axis.
+		self.viewmodel:PivotTo(final_pivot)
+	elseif aim_curve > 0 and self.sight_part and self.sight_part:IsA("BasePart") and not GunBodyCameraViewmodel.UseAds(self) then
 		self.viewmodel:PivotTo(get_anchor_pivot(self.viewmodel, self.camera_anchor, base_camera_part_cframe))
 		local sight_local = camera_cframe:PointToObjectSpace(self.sight_part.Position)
 		local ads_y_offset = self.config.ads_sight_y_offset or 0
@@ -394,8 +404,9 @@ function GunFrameController.update(self, delta_time)
 		local target_pivot = get_anchor_pivot(self.viewmodel, self.camera_anchor, target_camera_part_cframe)
 		self.viewmodel:PivotTo(apply_viewmodel_lean(self.viewmodel, self.gun_model, target_pivot, viewmodel_lean_cframe))
 	end
-	GunBodyCameraViewmodel.update_laser_dot(self)
-	self:report_aim_state(false)
+	GunReticleController.Update(self, visible_aim_alpha)
+	GunBodyCameraViewmodel.UpdateLaserDot(self)
+	self:ReportAimState(false)
 end
 
 return GunFrameController

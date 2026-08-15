@@ -46,7 +46,7 @@ local function try_step(
 	return with_position(advanced, position)
 end
 
-function MovementSimulation.get_ground_clearance(character: Model, root: BasePart): number
+function MovementSimulation.GetGroundClearance(character: Model, root: BasePart): number
 	local lowest_local_y = -root.Size.Y * 0.5
 	for _, child in character:GetChildren() do
 		if child:IsA("BasePart") and child ~= root then
@@ -57,7 +57,7 @@ function MovementSimulation.get_ground_clearance(character: Model, root: BasePar
 	return math.max(-lowest_local_y, root.Size.Y * 0.5 + COLLISION_SKIN)
 end
 
-function MovementSimulation.step(
+function MovementSimulation.Step(
 	start_cframe: CFrame,
 	root_size: Vector3,
 	move_direction: Vector3,

@@ -1,6 +1,6 @@
 local RemoteRateLimiter = {}
 
-function RemoteRateLimiter.new(rate_per_second: number, burst_capacity: number)
+function RemoteRateLimiter.New(rate_per_second: number, burst_capacity: number)
 	assert(rate_per_second > 0, "rate_per_second must be positive")
 	assert(burst_capacity > 0, "burst_capacity must be positive")
 	return {
@@ -10,7 +10,7 @@ function RemoteRateLimiter.new(rate_per_second: number, burst_capacity: number)
 	}
 end
 
-function RemoteRateLimiter.allow(limiter, key: Instance, cost: number?): boolean
+function RemoteRateLimiter.Allow(limiter, key: Instance, cost: number?): boolean
 	local now = os.clock()
 	local bucket = limiter.buckets[key]
 	if not bucket then
@@ -36,7 +36,7 @@ function RemoteRateLimiter.allow(limiter, key: Instance, cost: number?): boolean
 	return true
 end
 
-function RemoteRateLimiter.clear(limiter, key: Instance)
+function RemoteRateLimiter.Clear(limiter, key: Instance)
 	limiter.buckets[key] = nil
 end
 

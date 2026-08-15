@@ -39,7 +39,7 @@ local function clear_velocity(character: Model)
 	end
 end
 
-function PseudoSpawnService.get_random_spawn(): BasePart?
+function PseudoSpawnService.GetRandomSpawn(): BasePart?
 	local spawns = get_spawn_parts()
 	if #spawns == 0 then
 		return nil
@@ -47,8 +47,8 @@ function PseudoSpawnService.get_random_spawn(): BasePart?
 	return spawns[random:NextInteger(1, #spawns)]
 end
 
-function PseudoSpawnService.teleport_character(character: Model): boolean
-	local spawn_part = PseudoSpawnService.get_random_spawn()
+function PseudoSpawnService.TeleportCharacter(character: Model): boolean
+	local spawn_part = PseudoSpawnService.GetRandomSpawn()
 	if not spawn_part then
 		return false
 	end
@@ -64,12 +64,12 @@ function PseudoSpawnService.teleport_character(character: Model): boolean
 	return true
 end
 
-function PseudoSpawnService.teleport_player(player: Player): boolean
+function PseudoSpawnService.TeleportPlayer(player: Player): boolean
 	local character = player.Character or player.CharacterAdded:Wait()
-	return PseudoSpawnService.teleport_character(character)
+	return PseudoSpawnService.TeleportCharacter(character)
 end
 
-function PseudoSpawnService.setup(ctx)
+function PseudoSpawnService.Setup()
 end
 
 return PseudoSpawnService

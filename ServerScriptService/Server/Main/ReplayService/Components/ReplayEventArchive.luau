@@ -9,7 +9,7 @@ local INCLUDED_TYPES = {
 	damage_applied = true,
 }
 
-function ReplayEventArchive.new(event_stream, history_seconds, max_events)
+function ReplayEventArchive.New(event_stream, history_seconds, max_events)
 	return setmetatable({
 		event_stream = event_stream,
 		history_seconds = history_seconds,
@@ -27,8 +27,8 @@ local function get_actor_fields(actor)
 	return nil, actor.Name
 end
 
-function ReplayEventArchive:serialize(lethal_time)
-	local events = self.event_stream:get_since(lethal_time - self.history_seconds, function(event)
+function ReplayEventArchive:Serialize(lethal_time)
+	local events = self.event_stream:GetSince(lethal_time - self.history_seconds, function(event)
 		return INCLUDED_TYPES[event.type] == true
 	end)
 	local first_index = math.max(#events - self.max_events + 1, 1)

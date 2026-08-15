@@ -1,40 +1,41 @@
 local NpcCombatActor = {}
 NpcCombatActor.__index = NpcCombatActor
 
-function NpcCombatActor.new(agent, dependencies)
+function NpcCombatActor.New(agent, is_stunned, get_state)
 	return setmetatable({
 		entity = agent.npc,
 		agent = agent,
-		dependencies = dependencies,
+		is_stunned = is_stunned,
+		get_state = get_state,
 	}, NpcCombatActor)
 end
 
-function NpcCombatActor:get_entity()
+function NpcCombatActor:GetEntity()
 	return self.entity
 end
 
-function NpcCombatActor:get_character()
+function NpcCombatActor:GetCharacter()
 	return self.agent.npc
 end
 
-function NpcCombatActor:get_humanoid()
+function NpcCombatActor:GetHumanoid()
 	return self.agent.humanoid
 end
 
-function NpcCombatActor:is_alive()
+function NpcCombatActor:IsAlive()
 	return self.entity.Parent ~= nil and self.agent.humanoid.Health > 0
 end
 
-function NpcCombatActor:is_blocked()
-	return self.dependencies.is_stunned(self.entity)
-		or self.dependencies.get_state(self.entity) == "ragdolled"
+function NpcCombatActor:IsBlocked()
+	return self.is_stunned(self.entity)
+		or self.get_state(self.entity) == "ragdolled"
 end
 
-function NpcCombatActor:get_equipped_item()
+function NpcCombatActor:GetEquippedItem()
 	return self.agent.gun_name or self.agent.gun_id
 end
 
-function NpcCombatActor:get_attachments(item_id)
+function NpcCombatActor:GetAttachments(item_id)
 	local attachments = self.agent.attachments
 	if type(attachments) == "table" then
 		return attachments
@@ -42,7 +43,7 @@ function NpcCombatActor:get_attachments(item_id)
 	return {}
 end
 
-function NpcCombatActor:get_origin_part()
+function NpcCombatActor:GetOriginPart()
 	local head = self.entity:FindFirstChild("Head")
 	return head and head:IsA("BasePart") and head or self.agent.root
 end

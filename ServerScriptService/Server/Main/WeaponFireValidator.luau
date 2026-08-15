@@ -82,7 +82,7 @@ local function validate_fire_time(fire_time: any): number?
 	return fire_time
 end
 
-function WeaponFireValidator.validate(player: Player, gun_name: any, origin: any, base_direction_payload: any, fire_time: any): FireValidationResult
+function WeaponFireValidator.Validate(player: Player, gun_name: any, origin: any, base_direction_payload: any, fire_time: any): FireValidationResult
 	if player:GetAttribute("ragdolled") == true then
 		return reject("ragdolled")
 	end
@@ -93,7 +93,7 @@ function WeaponFireValidator.validate(player: Player, gun_name: any, origin: any
 	if not validated_fire_time then
 		return reject("bad_fire_time")
 	end
-	local bundle = WeaponRuntimeStore.get_bundle(player, gun_name)
+	local bundle = WeaponRuntimeStore.GetBundle(player, gun_name)
 	if not bundle then
 		return reject("weapon_unavailable")
 	end
@@ -112,13 +112,13 @@ function WeaponFireValidator.validate(player: Player, gun_name: any, origin: any
 		return reject("origin_occluded")
 	end
 	local now = os.clock()
-	local can_fire, reason = WeaponRuntimeStore.can_consume_fire(bundle.weapon_state, bundle.config, now, ServerConstants.WEAPON_FIRE_RATE_GRACE_MULTIPLIER)
+	local can_fire, reason = WeaponRuntimeStore.CanConsumeFire(bundle.weapon_state, bundle.config, now, ServerConstants.WEAPON_FIRE_RATE_GRACE_MULTIPLIER)
 	if not can_fire then
 		return reject(reason or "fire_rejected")
 	end
-	local spread_heat = WeaponRuntimeStore.get_next_spread_heat(bundle.weapon_state, bundle.config, now)
-	local aiming = PlayerMovementService.is_aiming(player, ServerConstants.WEAPON_AIM_STALE_SECONDS)
-	local directions = ShotPattern.build_weapon_directions(
+	local spread_heat = WeaponRuntimeStore.GetNextSpreadHeat(bundle.weapon_state, bundle.config, now)
+	local aiming = PlayerMovementService.IsAiming(player, ServerConstants.WEAPON_AIM_STALE_SECONDS)
+	local directions = ShotPattern.BuildWeaponDirections(
 		base_direction,
 		bundle.config,
 		aiming,

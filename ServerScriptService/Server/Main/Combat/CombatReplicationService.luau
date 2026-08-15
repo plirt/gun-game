@@ -3,13 +3,13 @@ local WeaponReplicationService = require(script.Parent.Parent.WeaponReplicationS
 local CombatReplicationService = {}
 CombatReplicationService.__index = CombatReplicationService
 
-function CombatReplicationService.new(event_stream, dependencies)
+function CombatReplicationService.New(event_stream, replication_audience)
 	local self = setmetatable({
 		connections = {},
 	}, CombatReplicationService)
-	self.connections.weapon_activated = event_stream:subscribe("weapon_activated", function(event)
-		WeaponReplicationService.queue_fire(
-			dependencies,
+	self.connections.weapon_activated = event_stream:Subscribe("weapon_activated", function(event)
+		WeaponReplicationService.QueueFire(
+			replication_audience,
 			event.actor,
 			event.item_id,
 			event.origin,
@@ -20,9 +20,9 @@ function CombatReplicationService.new(event_stream, dependencies)
 	return self
 end
 
-function CombatReplicationService:destroy()
+function CombatReplicationService:Destroy()
 	for _, connection in self.connections do
-		connection.disconnect()
+		connection.Disconnect()
 	end
 	table.clear(self.connections)
 end

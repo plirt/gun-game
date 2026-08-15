@@ -2,7 +2,7 @@ local NpcValues = {}
 
 local metadata_by_instance = {}
 
-function NpcValues.get_metadata(parent)
+function NpcValues.GetMetadata(parent)
 	if not parent then
 		return nil
 	end
@@ -13,7 +13,7 @@ function NpcValues.get_metadata(parent)
 	return metadata_by_instance[parent]
 end
 
-function NpcValues.set_metadata(parent, metadata)
+function NpcValues.SetMetadata(parent, metadata)
 	if not parent then
 		return nil
 	end
@@ -22,13 +22,13 @@ function NpcValues.set_metadata(parent, metadata)
 	return metadata_by_instance[parent]
 end
 
-function NpcValues.clear_metadata(parent)
+function NpcValues.ClearMetadata(parent)
 	if parent then
 		metadata_by_instance[parent] = nil
 	end
 end
 
-function NpcValues.read_string(parent, name, fallback)
+function NpcValues.ReadString(parent, name, fallback)
 	local metadata = metadata_by_instance[parent]
 	local value = metadata and metadata[name] or parent and parent:GetAttribute(name)
 
@@ -38,7 +38,7 @@ function NpcValues.read_string(parent, name, fallback)
 	return fallback or ""
 end
 
-function NpcValues.read_number(parent, name, fallback)
+function NpcValues.ReadNumber(parent, name, fallback)
 	local metadata = metadata_by_instance[parent]
 	local value = metadata and metadata[name] or parent and parent:GetAttribute(name)
 
@@ -48,7 +48,7 @@ function NpcValues.read_number(parent, name, fallback)
 	return fallback
 end
 
-function NpcValues.read_bool(parent, name, fallback)
+function NpcValues.ReadBool(parent, name, fallback)
 	local metadata = metadata_by_instance[parent]
 	local value = metadata and metadata[name] or parent and parent:GetAttribute(name)
 
@@ -58,8 +58,8 @@ function NpcValues.read_bool(parent, name, fallback)
 	return fallback
 end
 
-function NpcValues.write_string(parent, name, text)
-	local metadata = NpcValues.get_metadata(parent)
+function NpcValues.WriteString(parent, name, text)
+	local metadata = NpcValues.GetMetadata(parent)
 
 	if not metadata then
 		return nil
@@ -70,8 +70,8 @@ function NpcValues.write_string(parent, name, text)
 	return metadata[name]
 end
 
-function NpcValues.write_number(parent, name, number)
-	local metadata = NpcValues.get_metadata(parent)
+function NpcValues.WriteNumber(parent, name, number)
+	local metadata = NpcValues.GetMetadata(parent)
 
 	if not metadata then
 		return nil
@@ -82,8 +82,8 @@ function NpcValues.write_number(parent, name, number)
 	return metadata[name]
 end
 
-function NpcValues.write_bool(parent, name, bool)
-	local metadata = NpcValues.get_metadata(parent)
+function NpcValues.WriteBool(parent, name, bool)
+	local metadata = NpcValues.GetMetadata(parent)
 
 	if not metadata then
 		return nil
@@ -94,7 +94,7 @@ function NpcValues.write_bool(parent, name, bool)
 	return metadata[name]
 end
 
-function NpcValues.clear(parent, name)
+function NpcValues.Clear(parent, name)
 	local metadata = metadata_by_instance[parent]
 	if metadata then
 		metadata[name] = nil
@@ -104,7 +104,7 @@ function NpcValues.clear(parent, name)
 	end
 end
 
-function NpcValues.get_part(model, names)
+function NpcValues.GetPart(model, names)
 	for _, name in names do
 		local part = model:FindFirstChild(name, true)
 
@@ -115,7 +115,7 @@ function NpcValues.get_part(model, names)
 	return model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 end
 
-function NpcValues.get_or_create_animator(humanoid)
+function NpcValues.GetOrCreateAnimator(humanoid)
 	local animator = humanoid:FindFirstChildWhichIsA("Animator")
 
 	if not animator then

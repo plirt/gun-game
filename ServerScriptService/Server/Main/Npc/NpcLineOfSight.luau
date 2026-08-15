@@ -1,5 +1,7 @@
 local NpcLineOfSight = {}
 
+local NpcRegistry = require(script.Parent.NpcRegistry)
+
 local TARGET_OFFSETS = {
 	Vector3.new(0, 1.45, 0),
 	Vector3.new(0, 0.55, 0),
@@ -48,29 +50,28 @@ local function get_target_points(model)
 	return points
 end
 
-function NpcLineOfSight.is_npc_model(model)
+function NpcLineOfSight.IsNpcModel(model)
 	if not model or not model:IsA("Model") then
 		return false
 	end
 
-	local npcs_folder = workspace:FindFirstChild("Npcs")
-	return npcs_folder ~= nil and get_alive_humanoid(model) ~= nil and model:IsDescendantOf(npcs_folder)
+	return get_alive_humanoid(model) ~= nil and NpcRegistry.IsManaged(model)
 end
 
-function NpcLineOfSight.find_npc_from_instance(ctx, instance)
+function NpcLineOfSight.FindNpcFromInstance(sight_math, instance)
 	if not instance then
 		return nil, nil
 	end
 
-	local humanoid = ctx.weapon_math.find_humanoid(instance)
+	local humanoid = sight_math.weapon_math.FindHumanoid(instance)
 	local model = humanoid and humanoid.Parent
-	if NpcLineOfSight.is_npc_model(model) then
+	if NpcLineOfSight.IsNpcModel(model) then
 		return model, humanoid
 	end
 	return nil, nil
 end
 
-function NpcLineOfSight.first_npc_in_direction(ctx, origin, direction, range, exclude_instances)
+function NpcLineOfSight.FirstNpcInDirection(sight_math, origin, direction, range, exclude_instances)
 	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or type(range) ~= "number" then
 		return nil, nil, nil
 	end
@@ -83,11 +84,11 @@ function NpcLineOfSight.first_npc_in_direction(ctx, origin, direction, range, ex
 		return nil, nil, nil
 	end
 
-	local npc, humanoid = NpcLineOfSight.find_npc_from_instance(ctx, result.Instance)
+	local npc, humanoid = NpcLineOfSight.FindNpcFromInstance(sight_math, result.Instance)
 	return npc, humanoid, result
 end
 
-function NpcLineOfSight.can_see_model(origin, target_model, exclude_instances, max_distance)
+function NpcLineOfSight.CanSeeModel(origin, target_model, exclude_instances, max_distance)
 	if typeof(origin) ~= "Vector3" or not target_model or not target_model:IsA("Model") then
 		return false, nil
 	end
@@ -111,5 +112,4 @@ function NpcLineOfSight.can_see_model(origin, target_model, exclude_instances, m
 	return false, best_result
 end
 return NpcLineOfSight
-
 

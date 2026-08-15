@@ -1,5 +1,5 @@
 local UiElements = require(script.Parent.UiElements)
-local h = UiElements.h
+local h = UiElements.H
 
 local UiPreviews = {}
 
@@ -14,7 +14,7 @@ local function anchor_preview_model(model)
 	end
 end
 
-function UiPreviews.gun_preview(ctx, gun_id, preview_attachments, options)
+function UiPreviews.GunPreview(scope, gun_id, preview_attachments, options)
 	options = options or {}
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "GunPreview"
@@ -33,14 +33,14 @@ function UiPreviews.gun_preview(ctx, gun_id, preview_attachments, options)
 	camera.FieldOfView = 34
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
-	local guns_folder = ctx.ReplicatedStorage:FindFirstChild("Guns")
+	local guns_folder = scope.ReplicatedStorage:FindFirstChild("Guns")
 	local template = guns_folder and guns_folder:FindFirstChild(gun_id)
 	local model = template and template:Clone()
 	if model then
 		anchor_preview_model(model)
 		model.Parent = world
-		if preview_attachments and ctx.attachment_modifier then
-			ctx.attachment_modifier.apply_loadout(model, preview_attachments)
+		if preview_attachments and scope.attachment_modifier then
+			scope.attachment_modifier.ApplyLoadout(model, preview_attachments)
 			anchor_preview_model(model)
 		end
 		local _, size = model:GetBoundingBox()

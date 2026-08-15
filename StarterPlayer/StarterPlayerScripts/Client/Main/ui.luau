@@ -5,12 +5,12 @@ local LoadoutSlots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
 local UiElements = require(script.Parent.UiElements)
 local UiShopInventory = require(script.Parent.UiShopInventory)
 
-local h = UiElements.h
-local mount = UiElements.mount
-local label = UiElements.label
-local button = UiElements.button
-local micro_label = UiElements.micro_label
-local panel = UiElements.panel
+local h = UiElements.H
+local mount = UiElements.Mount
+local label = UiElements.Label
+local button = UiElements.Button
+local micro_label = UiElements.MicroLabel
+local panel = UiElements.Panel
 
 local Ui = {}
 
@@ -42,11 +42,11 @@ local function scaled_root(child)
 	})
 end
 
-local function slot_card(ctx, slot_id)
-	local slot = LoadoutSlots.get(slot_id)
-	local item_id = ctx.shop_state and ctx.shop_state.loadout and ctx.shop_state.loadout[slot_id] or ""
-	local is_active = (ctx.equipped or ctx.active_utility_id ~= nil) and ctx.active_slot == slot_id
-	local item_name = item_id ~= "" and ctx.weapon_name(item_id) or "Empty"
+local function slot_card(scope, slot_id)
+	local slot = LoadoutSlots.Get(slot_id)
+	local item_id = scope.shop_state and scope.shop_state.loadout and scope.shop_state.loadout[slot_id] or ""
+	local is_active = (scope.equipped or scope.active_utility_id ~= nil) and scope.active_slot == slot_id
+	local item_name = item_id ~= "" and scope.WeaponName(item_id) or "Empty"
 	local children = {
 		h("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -55,11 +55,11 @@ local function slot_card(ctx, slot_id)
 	}
 	if slot.category == "firearm" then
 		table.insert(children, button(is_active and "Equipped" or "Equip", function()
-			ctx.equip_slot(slot_id)
+			scope.EquipSlot(slot_id)
 		end, 108))
 	elseif slot.category == "utility" and item_id ~= "" then
 		table.insert(children, button(is_active and "Held" or "Hold", function()
-			ctx.equip_slot(slot_id)
+			scope.EquipSlot(slot_id)
 		end, 108))
 	else
 		table.insert(children, label("Reserved", 11, Color3.fromRGB(125, 125, 125), true))
@@ -71,7 +71,7 @@ local function slot_card(ctx, slot_id)
 	}, children)
 end
 
-function Ui.setup(_) end
+function Ui.Setup(_) end
 
 local function menu_action(text, subtext, selected, on_click, order)
 	return h("TextButton", {
@@ -93,8 +93,8 @@ local function menu_action(text, subtext, selected, on_click, order)
 	})
 end
 
-local function start_button(ctx)
-	local can_start = not ctx.can_start_match or ctx.can_start_match()
+local function start_button(scope)
+	local can_start = not scope.CanStartMatch or scope.CanStartMatch()
 	return h("TextButton", {
 		Name = "StartButton",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -111,8 +111,8 @@ local function start_button(ctx)
 		Position = UDim2.new(0.5, 0, 1, -56),
 		Size = UDim2.new(0, 320, 0, 68),
 		Activated = function()
-			if can_start and ctx.start_match then
-				ctx.start_match()
+			if can_start and scope.StartMatch then
+				scope.StartMatch()
 			end
 		end,
 	}, {
@@ -120,24 +120,24 @@ local function start_button(ctx)
 	})
 end
 
-local function menu_stats(ctx)
-	local cash = ctx.shop_state and ctx.shop_state.cash or 0
-	local inventory_count = ctx.shop_state and #(ctx.shop_state.inventory or {}) or 0
+local function menu_stats(scope)
+	local cash = scope.shop_state and scope.shop_state.cash or 0
+	local inventory_count = scope.shop_state and #(scope.shop_state.inventory or {}) or 0
 	return h("Frame", { Name = "MenuStats", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -34, 0, 34), Size = UDim2.new(0, 360, 0, 120) }, {
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 		label("GUN  ALPHA", 16, Color3.fromRGB(160, 160, 160), true),
-		label("USER  " .. ctx.player.Name, 13, Color3.fromRGB(135, 135, 135), true),
+		label("USER  " .. scope.player.Name, 13, Color3.fromRGB(135, 135, 135), true),
 		label("CASH  $" .. tostring(cash), 13, Color3.fromRGB(245, 245, 245), true),
 		label("INVENTORY  " .. tostring(inventory_count), 13, Color3.fromRGB(135, 135, 135), true),
 	})
 end
 
-local function loadout_strip(ctx)
+local function loadout_strip(scope)
 	local children = {
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	}
-	for _, slot in LoadoutSlots.get_all() do
-		table.insert(children, slot_card(ctx, slot.id))
+	for _, slot in LoadoutSlots.GetAll() do
+		table.insert(children, slot_card(scope, slot.id))
 	end
 	return h("Frame", {
 		Name = "LoadoutStrip",
@@ -147,8 +147,8 @@ local function loadout_strip(ctx)
 	}, children)
 end
 
-local function death_fade_overlay(ctx)
-	local alpha = math.clamp(ctx.death_fade_alpha or 0, 0, 1)
+local function death_fade_overlay(scope)
+	local alpha = math.clamp(scope.death_fade_alpha or 0, 0, 1)
 	if alpha <= 0 then
 		return nil
 	end
@@ -177,14 +177,14 @@ local function get_match_time_left(payload)
 	return math.max(0, (target_time or 0) - get_estimated_server_time(payload))
 end
 
-local function get_bounty_text(ctx, payload)
+local function get_bounty_text(scope, payload)
 	local bounty = payload.bounty
 	if payload.phase ~= "round" or type(bounty) ~= "table" then
 		return nil
 	end
 	local target_name = string.upper(bounty.target_display_name or bounty.target_name or "UNKNOWN")
 	local remaining = math.max(0, (bounty.expires_at or 0) - get_estimated_server_time(payload))
-	if bounty.target_user_id == ctx.player.UserId then
+	if bounty.target_user_id == scope.player.UserId then
 		return string.format(
 			"YOU ARE HVT  //  SURVIVE %s  //  CASH OUT $%d",
 			format_match_time(remaining),
@@ -235,7 +235,7 @@ local function get_team_score_text(payload)
 	return table.concat(parts, "   ") .. " / " .. tostring(payload.score_limit or payload.kill_limit or 0)
 end
 
-local function vote_option(ctx, option, order)
+local function vote_option(scope, option, order)
 	return h("TextButton", {
 		Name = option.id .. "Vote",
 		AutoButtonColor = true,
@@ -250,14 +250,14 @@ local function vote_option(ctx, option, order)
 		TextSize = 12,
 		Size = UDim2.new(1, 0, 0, 28),
 		Activated = function()
-			if ctx.vote_match_mode then
-				ctx.vote_match_mode(option.id)
+			if scope.VoteMatchMode then
+				scope.VoteMatchMode(option.id)
 			end
 		end,
 	})
 end
 
-local function match_vote_list(ctx, payload)
+local function match_vote_list(scope, payload)
 	local options = payload.vote_options
 	if payload.phase ~= "intermission" or type(options) ~= "table" or not options[1] then
 		return nil
@@ -266,21 +266,21 @@ local function match_vote_list(ctx, payload)
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 	}
 	for index, option in options do
-		table.insert(children, vote_option(ctx, option, index))
+		table.insert(children, vote_option(scope, option, index))
 	end
 	return h("Frame", { Name = "MatchVotes", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 78), Size = UDim2.new(1, -24, 1, -88) }, children)
 end
 
-local function match_hud(ctx)
-	if ctx.menu_open
-		or ctx.shop_open
-		or ctx.attachments_open
-		or ctx.replay_capture_pending
-		or ctx.replay_active
+local function match_hud(scope)
+	if scope.menu_open
+		or scope.shop_open
+		or scope.attachments_open
+		or scope.replay_capture_pending
+		or scope.replay_active
 	then
 		return nil
 	end
-	local payload = ctx.match_payload
+	local payload = scope.match_payload
 	if type(payload) ~= "table" then
 		return nil
 	end
@@ -290,9 +290,9 @@ local function match_hud(ctx)
 	local team_score_text = get_team_score_text(payload)
 	local objective_state = payload.objective_state
 	local objective_text = type(objective_state) == "table" and objective_state.status or nil
-	local bounty_text = get_bounty_text(ctx, payload)
+	local bounty_text = get_bounty_text(scope, payload)
 	local bounty_color = type(payload.bounty) == "table"
-		and payload.bounty.target_user_id == ctx.player.UserId
+		and payload.bounty.target_user_id == scope.player.UserId
 		and Color3.fromRGB(255, 80, 45)
 		or Color3.fromRGB(235, 190, 70)
 	local score_text = team_score_text or "FIRST TO " .. tostring(payload.kill_limit or 0)
@@ -310,13 +310,13 @@ local function match_hud(ctx)
 		h("TextLabel", { Name = "Score", BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = score_text, TextColor3 = Color3.fromRGB(170, 170, 170), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12, 0, 40), Size = UDim2.new(1, -24, 0, 18), ZIndex = 41 }),
 		bounty_text and h("TextLabel", { Name = "Bounty", BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = bounty_text, TextColor3 = bounty_color, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12, 0, 61), Size = UDim2.new(1, -24, 0, 18), ZIndex = 41 }) or nil,
 		objective_text and h("TextLabel", { Name = "Objective", BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, Text = objective_text, TextColor3 = Color3.fromRGB(235, 235, 235), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 12, 0, bounty_text and 83 or 61), Size = UDim2.new(1, -24, 0, 18), ZIndex = 41 }) or nil,
-		match_vote_list(ctx, payload),
+		match_vote_list(scope, payload),
 	})
 end
 
-local function root_with_overlay(ctx, child)
-	local overlay = death_fade_overlay(ctx)
-	local match = match_hud(ctx)
+local function root_with_overlay(scope, child)
+	local overlay = death_fade_overlay(scope)
+	local match = match_hud(scope)
 	if not overlay and not match then
 		return scaled_root(child)
 	end
@@ -330,15 +330,15 @@ local function root_with_overlay(ctx, child)
 	return scaled_root(h("Frame", { Name = "RootLayer", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, children))
 end
 
-local function content_view(ctx)
-	if ctx.menu_view == "attachments" then
+local function content_view(scope, attachment_scope, inventory_scope)
+	if scope.menu_view == "attachments" then
 		return panel({ Name = "AttachmentMenuView", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(4, 4, 4) }, {
-			UiAttachments.panel(ctx),
+			UiAttachments.Panel(attachment_scope),
 		})
-	elseif ctx.menu_view == "shop" then
-		return UiShopInventory.shop_view(ctx)
-	elseif ctx.menu_view == "inventory" then
-		return UiShopInventory.inventory_view(ctx)
+	elseif scope.menu_view == "shop" then
+		return UiShopInventory.ShopView(inventory_scope)
+	elseif scope.menu_view == "inventory" then
+		return UiShopInventory.InventoryView(inventory_scope)
 	end
 	return nil
 end
@@ -354,21 +354,21 @@ local function get_menu_content_layout(view)
 	return UDim2.new(0.5, 0, 0, 82), UDim2.new(0, 760, 1, -257)
 end
 
-local function main_menu(ctx)
-	local selected_view = ctx.menu_view
-	local content = content_view(ctx)
+local function main_menu(scope, attachment_scope, inventory_scope)
+	local selected_view = scope.menu_view
+	local content = content_view(scope, attachment_scope, inventory_scope)
 	local content_position, content_size = get_menu_content_layout(selected_view)
 	local children = {
 		h("Frame", { Name = "MenuShade", BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.24, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }),
-		menu_stats(ctx),
+		menu_stats(scope),
 		h("Frame", { Name = "MenuActions", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0.5, -142), Size = UDim2.new(0, 360, 0, 228) }, {
 			h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 18), SortOrder = Enum.SortOrder.LayoutOrder }),
-			menu_action("Shop", "Daily weapons", selected_view == "shop", function() ctx.open_menu_view("shop") end, 1),
-			menu_action("Arsenal", "Attachments", selected_view == "attachments", function() ctx.open_menu_view("attachments") end, 2),
-			menu_action("Inventory", "Backpack and loadout", selected_view == "inventory", function() ctx.open_menu_view("inventory") end, 3),
+			menu_action("Shop", "Daily weapons", selected_view == "shop", function() scope.OpenMenuView("shop") end, 1),
+			menu_action("Arsenal", "Attachments", selected_view == "attachments", function() scope.OpenMenuView("attachments") end, 2),
+			menu_action("Inventory", "Backpack and loadout", selected_view == "inventory", function() scope.OpenMenuView("inventory") end, 3),
 		}),
-		loadout_strip(ctx),
-		start_button(ctx),
+		loadout_strip(scope),
+		start_button(scope),
 	}
 
 	if content then
@@ -379,23 +379,23 @@ local function main_menu(ctx)
 	return h("Frame", { Name = "MainMenu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, children)
 end
 
-function Ui.render(ctx)
-	ctx.gui:ClearAllChildren()
-	if not ctx.shop_state then
-		mount(ctx.gui, root_with_overlay(ctx, panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 300, 0, 96) }, {
+function Ui.Render(scope, attachment_scope, inventory_scope)
+	scope.gui:ClearAllChildren()
+	if not scope.shop_state then
+		mount(scope.gui, root_with_overlay(scope, panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 300, 0, 96) }, {
 			h("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }),
 			label("Loading shop...", 18, Color3.fromRGB(245, 245, 245), true),
 		})))
 		return
 	end
 
-	if ctx.menu_open then
-		mount(ctx.gui, root_with_overlay(ctx, main_menu(ctx)))
+	if scope.menu_open then
+		mount(scope.gui, root_with_overlay(scope, main_menu(scope, attachment_scope, inventory_scope)))
 		return
 	end
 
-	local overlay = death_fade_overlay(ctx)
-	local match = match_hud(ctx)
+	local overlay = death_fade_overlay(scope)
+	local match = match_hud(scope)
 	if overlay or match then
 		local children = {}
 		if match then
@@ -404,7 +404,7 @@ function Ui.render(ctx)
 		if overlay then
 			table.insert(children, overlay)
 		end
-		mount(ctx.gui, scaled_root(h("Frame", { Name = "HudLayer", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, children)))
+		mount(scope.gui, scaled_root(h("Frame", { Name = "HudLayer", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, children)))
 	end
 end
 return Ui

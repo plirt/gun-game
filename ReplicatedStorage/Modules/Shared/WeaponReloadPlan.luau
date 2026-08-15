@@ -29,7 +29,7 @@ export type ReloadPlan = {
 	animation_speed: number,
 }
 
-function WeaponReloadPlan.build(config: ReloadConfig, magazine: number, reserve: number): ReloadPlan
+function WeaponReloadPlan.Build(config: ReloadConfig, magazine: number, reserve: number): ReloadPlan
 	local round_count = math.min(math.max(config.magazine_size - magazine, 0), math.max(reserve, 0))
 	local animation_speed = math.max(config.reload_animation_speed or 1, 0.01)
 	if config.reload_style == "per_round" then

@@ -1,7 +1,7 @@
 local ReplayVisibilityController = {}
 ReplayVisibilityController.__index = ReplayVisibilityController
 
-function ReplayVisibilityController.is_visual_instance(instance)
+function ReplayVisibilityController.IsVisualInstance(instance)
 	return instance:IsA("BasePart")
 		or instance:IsA("Decal")
 		or instance:IsA("DataModelMesh")
@@ -22,7 +22,7 @@ local function is_effect(instance)
 		or instance:IsA("BillboardGui")
 end
 
-function ReplayVisibilityController.new(clone_attribute, decal_attribute)
+function ReplayVisibilityController.New(clone_attribute, decal_attribute)
 	return setmetatable({
 		clone_attribute = clone_attribute,
 		decal_attribute = decal_attribute,
@@ -91,7 +91,7 @@ local function remove_instance(self, record, instance)
 	record.effects[instance] = nil
 end
 
-function ReplayVisibilityController:register(model, force_decals_visible)
+function ReplayVisibilityController:Register(model, force_decals_visible)
 	if not model or not model:IsA("Model") or model:GetAttribute(self.clone_attribute) then
 		return nil
 	end
@@ -123,12 +123,12 @@ function ReplayVisibilityController:register(model, force_decals_visible)
 		remove_instance(self, record, descendant)
 	end))
 	table.insert(record.connections, model.Destroying:Connect(function()
-		self:unregister(model)
+		self:Unregister(model)
 	end))
 	return record
 end
 
-function ReplayVisibilityController:hide(model)
+function ReplayVisibilityController:Hide(model)
 	local record = self.records[model]
 	if not record or record.hidden or not model.Parent then
 		return
@@ -145,13 +145,13 @@ function ReplayVisibilityController:hide(model)
 	end
 end
 
-function ReplayVisibilityController:hide_all()
+function ReplayVisibilityController:HideAll()
 	for model in self.records do
-		self:hide(model)
+		self:Hide(model)
 	end
 end
 
-function ReplayVisibilityController:restore(model)
+function ReplayVisibilityController:Restore(model)
 	local record = self.records[model]
 	if not record then
 		return
@@ -179,18 +179,18 @@ function ReplayVisibilityController:restore(model)
 	end
 end
 
-function ReplayVisibilityController:restore_all()
+function ReplayVisibilityController:RestoreAll()
 	for model in self.records do
-		self:restore(model)
+		self:Restore(model)
 	end
 end
 
-function ReplayVisibilityController:unregister(model)
+function ReplayVisibilityController:Unregister(model)
 	local record = self.records[model]
 	if not record then
 		return
 	end
-	self:restore(model)
+	self:Restore(model)
 	self.records[model] = nil
 	for _, connection in record.connections do
 		connection:Disconnect()
@@ -198,13 +198,13 @@ function ReplayVisibilityController:unregister(model)
 	table.clear(record.connections)
 end
 
-function ReplayVisibilityController:clear()
+function ReplayVisibilityController:Clear()
 	local models = {}
 	for model in self.records do
 		table.insert(models, model)
 	end
 	for _, model in models do
-		self:unregister(model)
+		self:Unregister(model)
 	end
 end
 

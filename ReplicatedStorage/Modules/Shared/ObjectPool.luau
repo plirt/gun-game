@@ -102,7 +102,7 @@ local function clone_to_pool<T>(pool: ObjectPoolRecord<T>): T?
 	return object
 end
 
-function ObjectPool.create<T>(params: CreatePoolParams<T>): ObjectPoolRecord<T>
+function ObjectPool.Create<T>(params: CreatePoolParams<T>): ObjectPoolRecord<T>
 	assert(params ~= nil, "object_pool.Create requires params")
 	assert(type(params.count) == "number" and params.count > 0, "object_pool count must be greater than 0")
 	assert(params.template ~= nil, "object_pool requires a template")
@@ -136,7 +136,7 @@ function ObjectPool.create<T>(params: CreatePoolParams<T>): ObjectPoolRecord<T>
 	return pool
 end
 
-function ObjectPool.acquire<T>(pool: ObjectPoolRecord<T>, parent: Instance?): T?
+function ObjectPool.Acquire<T>(pool: ObjectPoolRecord<T>, parent: Instance?): T?
 	if pool.destroyed then
 		warn("cannot acquire from a destroyed object pool")
 		return nil
@@ -164,7 +164,7 @@ function ObjectPool.acquire<T>(pool: ObjectPoolRecord<T>, parent: Instance?): T?
 	return object
 end
 
-function ObjectPool.release<T>(pool: ObjectPoolRecord<T>, object: T?)
+function ObjectPool.Release<T>(pool: ObjectPoolRecord<T>, object: T?)
 	if object == nil or pool.destroyed then
 		return
 	end
@@ -194,7 +194,7 @@ function ObjectPool.release<T>(pool: ObjectPoolRecord<T>, object: T?)
 	table.insert(pool.available, object)
 end
 
-function ObjectPool.release_all<T>(pool: ObjectPoolRecord<T>)
+function ObjectPool.ReleaseAll<T>(pool: ObjectPoolRecord<T>)
 	local active_objects = {}
 
 	for _, object in pool.active_lookup do
@@ -202,11 +202,11 @@ function ObjectPool.release_all<T>(pool: ObjectPoolRecord<T>)
 	end
 
 	for _, object in active_objects do
-		ObjectPool.release(pool, object)
+		ObjectPool.Release(pool, object)
 	end
 end
 
-function ObjectPool.resize<T>(pool: ObjectPoolRecord<T>, capacity: number, growth_limit: number?)
+function ObjectPool.Resize<T>(pool: ObjectPoolRecord<T>, capacity: number, growth_limit: number?)
 	assert(type(capacity) == "number" and capacity > 0, "object_pool capacity must be greater than 0")
 
 	pool.capacity = capacity
@@ -222,7 +222,7 @@ function ObjectPool.resize<T>(pool: ObjectPoolRecord<T>, capacity: number, growt
 	end
 end
 
-function ObjectPool.get_stats<T>(pool: ObjectPoolRecord<T>): PoolStats
+function ObjectPool.GetStats<T>(pool: ObjectPoolRecord<T>): PoolStats
 	return {
 		capacity = pool.capacity,
 		allocated = pool.allocated_count,
@@ -233,7 +233,7 @@ function ObjectPool.get_stats<T>(pool: ObjectPoolRecord<T>): PoolStats
 	}
 end
 
-function ObjectPool.delete<T>(pool: ObjectPoolRecord<T>)
+function ObjectPool.Delete<T>(pool: ObjectPoolRecord<T>)
 	if pool.destroyed then
 		return
 	end
@@ -256,16 +256,16 @@ function ObjectPool.delete<T>(pool: ObjectPoolRecord<T>)
 	pool.active_count = 0
 end
 
-function ObjectPool.create_pool<T>(params: CreatePoolParams<T>): ObjectPoolRecord<T>
-	return ObjectPool.create(params)
+function ObjectPool.CreatePool<T>(params: CreatePoolParams<T>): ObjectPoolRecord<T>
+	return ObjectPool.Create(params)
 end
 
-function ObjectPool.get_object<T>(pool: ObjectPoolRecord<T>, overwritten_parent: Instance?): T?
-	return ObjectPool.acquire(pool, overwritten_parent)
+function ObjectPool.GetObject<T>(pool: ObjectPoolRecord<T>, overwritten_parent: Instance?): T?
+	return ObjectPool.Acquire(pool, overwritten_parent)
 end
 
-function ObjectPool.release_object<T>(pool: ObjectPoolRecord<T>, object: T?)
-	ObjectPool.release(pool, object)
+function ObjectPool.ReleaseObject<T>(pool: ObjectPoolRecord<T>, object: T?)
+	ObjectPool.Release(pool, object)
 end
 return ObjectPool
 

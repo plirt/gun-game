@@ -1,6 +1,6 @@
 local ReplaySnapshotCodec = {}
 
-function ReplaySnapshotCodec.index_model(root: Instance)
+function ReplaySnapshotCodec.IndexModel(root: Instance)
 	local by_key = {}
 	local keys = {}
 	local parts = {}
@@ -21,8 +21,8 @@ function ReplaySnapshotCodec.index_model(root: Instance)
 	return by_key, keys, parts
 end
 
-function ReplaySnapshotCodec.tag_clone(clone: Model, source_by_key, key_attribute: string)
-	local clone_by_key = ReplaySnapshotCodec.index_model(clone)
+function ReplaySnapshotCodec.TagClone(clone: Model, source_by_key, key_attribute: string)
+	local clone_by_key = ReplaySnapshotCodec.IndexModel(clone)
 	for key, clone_part in clone_by_key do
 		if source_by_key[key] then
 			clone_part:SetAttribute(key_attribute, key)
@@ -30,7 +30,7 @@ function ReplaySnapshotCodec.tag_clone(clone: Model, source_by_key, key_attribut
 	end
 end
 
-function ReplaySnapshotCodec.collect_clone_parts(root: Model, keys: { string }, key_attribute: string)
+function ReplaySnapshotCodec.CollectCloneParts(root: Model, keys: { string }, key_attribute: string)
 	local by_key = {}
 	for _, descendant in root:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -47,7 +47,7 @@ function ReplaySnapshotCodec.collect_clone_parts(root: Model, keys: { string }, 
 	return by_key, ordered
 end
 
-function ReplaySnapshotCodec.prepare_clone(model: Model, clone_attribute: string)
+function ReplaySnapshotCodec.PrepareClone(model: Model, clone_attribute: string)
 	model:SetAttribute(clone_attribute, true)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BaseScript")
@@ -81,7 +81,7 @@ function ReplaySnapshotCodec.prepare_clone(model: Model, clone_attribute: string
 	end
 end
 
-function ReplaySnapshotCodec.capture(template, source: Model)
+function ReplaySnapshotCodec.Capture(template, source: Model)
 	local cframes = table.create(#template.source_parts)
 	local transparencies = table.create(#template.source_parts)
 	local captured = 0
@@ -101,7 +101,7 @@ function ReplaySnapshotCodec.capture(template, source: Model)
 	}
 end
 
-function ReplaySnapshotCodec.set_visible(replay_model, visible: boolean)
+function ReplaySnapshotCodec.SetVisible(replay_model, visible: boolean)
 	for _, part in replay_model.ordered_parts do
 		if part then
 			part.LocalTransparencyModifier = if visible then 0 else 1
@@ -109,11 +109,11 @@ function ReplaySnapshotCodec.set_visible(replay_model, visible: boolean)
 	end
 end
 
-function ReplaySnapshotCodec.apply(replay_model, first_state, second_state, alpha: number)
+function ReplaySnapshotCodec.Apply(replay_model, first_state, second_state, alpha: number)
 	if not replay_model or not first_state then
 		return
 	end
-	ReplaySnapshotCodec.set_visible(replay_model, true)
+	ReplaySnapshotCodec.SetVisible(replay_model, true)
 	local second_cframes = second_state and second_state.cframes
 	local second_transparencies = second_state and second_state.transparencies
 	for index, first_cframe in first_state.cframes do

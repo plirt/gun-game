@@ -31,7 +31,7 @@ local MovementConfig = {
 	COMMAND_TIME_GRACE = 0.2,
 }
 
-function MovementConfig.get_speed(crouching: boolean, sprinting: boolean, aiming: boolean): number
+function MovementConfig.GetSpeed(crouching: boolean, sprinting: boolean, aiming: boolean): number
 	if crouching then
 		return aiming and MovementConfig.ADS_CROUCH_SPEED or MovementConfig.CROUCH_SPEED
 	end

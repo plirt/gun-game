@@ -19,7 +19,7 @@ local function get_estimated_server_time(payload)
 	return (payload.server_time or 0) + elapsed
 end
 
-function HvtController.setup(ctx)
+function HvtController.Setup(scope)
 	local active_bounty = nil
 	local target_player = nil
 	local character_connection = nil
@@ -55,10 +55,10 @@ function HvtController.setup(ctx)
 		end
 		local remaining = math.max(
 			0,
-			(active_bounty.expires_at or 0) - get_estimated_server_time(ctx.match_payload)
+			(active_bounty.expires_at or 0) - get_estimated_server_time(scope.match_payload)
 		)
 		local reward = math.max(0, math.floor(active_bounty.reward or 0))
-		local prefix = target_player == ctx.player and "YOU ARE HVT" or "HVT TARGET"
+		local prefix = target_player == scope.player and "YOU ARE HVT" or "HVT TARGET"
 		label.Text = string.format("%s  //  $%d  //  %ds", prefix, reward, math.ceil(remaining))
 	end
 
@@ -77,7 +77,7 @@ function HvtController.setup(ctx)
 			return
 		end
 
-		local is_local_target = target_player == ctx.player
+		local is_local_target = target_player == scope.player
 		local accent = is_local_target
 			and Color3.fromRGB(255, 75, 45)
 			or Color3.fromRGB(255, 190, 45)
@@ -139,12 +139,12 @@ function HvtController.setup(ctx)
 		end
 	end
 
-	ctx.update_hvt_marker = function(bounty)
+	scope.UpdateHvtMarker = function(bounty)
 		if type(bounty) ~= "table" or type(bounty.target_user_id) ~= "number" then
 			clear_target()
 			return
 		end
-		local player = find_player_by_user_id(ctx.Players, bounty.target_user_id)
+		local player = find_player_by_user_id(scope.Players, bounty.target_user_id)
 		if not player then
 			clear_target()
 			return

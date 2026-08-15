@@ -2,6 +2,7 @@ local NpcFillService = {}
 
 local NpcAgentService = require(script.Parent.Npc.NpcAgentService)
 local NpcRagdollService = require(script.Parent.Npc.NpcRagdollService)
+local NpcRegistry = require(script.Parent.Npc.NpcRegistry)
 local NpcSpawnController = require(script.Parent.Npc.NpcSpawnController)
 local NpcThreatService = require(script.Parent.Npc.NpcThreatService)
 
@@ -9,50 +10,35 @@ local DEFAULT_MAP_ID = "Default"
 local TARGET_COMBATANT_COUNT = 5
 local NPC_RESPAWN_SECONDS = 4
 local NPC_RESPAWN_INTERVAL = 0.5
+
 local round_active = false
+local active_map_id = DEFAULT_MAP_ID
 local pending_respawns = 0
 local respawn_worker_running = false
+local runtime_context
 
-local function get_npcs_folder()
-	local npcs = workspace:FindFirstChild("Npcs")
-
-	if npcs and npcs:IsA("Folder") then
-		return npcs
-	end
-
-	npcs = Instance.new("Folder")
-	npcs.Name = "Npcs"
-	npcs.Parent = workspace
-
-	return npcs
+local function get_desired_npc_count()
+	return math.max(TARGET_COMBATANT_COUNT - #runtime_context.Players:GetPlayers(), 0)
 end
 
-local function get_desired_npc_count(ctx)
-	return math.max(TARGET_COMBATANT_COUNT - #ctx.Players:GetPlayers(), 0)
-end
-
-function NpcFillService.refresh_round(ctx, max_spawn_count)
+function NpcFillService.RefreshRound(max_spawn_count: number?)
 	if not round_active then
 		return
 	end
-	local npcs_folder = get_npcs_folder()
-	local desired_count = get_desired_npc_count(ctx)
-	NpcSpawnController.trim(npcs_folder, desired_count)
-	NpcSpawnController.ensure(ctx, npcs_folder, desired_count, max_spawn_count)
+	local desired_count = get_desired_npc_count()
+	NpcSpawnController.Trim(desired_count)
+	NpcSpawnController.Ensure(runtime_context.ReplicatedStorage, active_map_id, desired_count, max_spawn_count)
 end
 
-function NpcFillService.start_round(ctx, map_id)
-	local npcs_folder = get_npcs_folder()
-	local resolved_map_id = map_id or DEFAULT_MAP_ID
-	ctx.active_map_id = resolved_map_id
+function NpcFillService.StartRound(map_id: string?): string
+	active_map_id = map_id or DEFAULT_MAP_ID
 	round_active = true
 	pending_respawns = 0
-	NpcSpawnController.clear(npcs_folder)
-	local active_map_id = NpcSpawnController.start(ctx, npcs_folder, resolved_map_id, get_desired_npc_count(ctx))
-	return active_map_id
+	NpcSpawnController.Clear()
+	return NpcSpawnController.Ensure(runtime_context.ReplicatedStorage, active_map_id, get_desired_npc_count())
 end
 
-local function start_respawn_worker(ctx)
+local function start_respawn_worker()
 	if respawn_worker_running then
 		return
 	end
@@ -60,52 +46,51 @@ local function start_respawn_worker(ctx)
 	task.spawn(function()
 		while round_active and pending_respawns > 0 do
 			pending_respawns -= 1
-			NpcFillService.refresh_round(ctx, 1)
+			NpcFillService.RefreshRound(1)
 			if pending_respawns > 0 then
 				task.wait(NPC_RESPAWN_INTERVAL)
 			end
 		end
 		respawn_worker_running = false
 		if round_active and pending_respawns > 0 then
-			start_respawn_worker(ctx)
+			start_respawn_worker()
 		end
 	end)
 end
 
-function NpcFillService.queue_respawn(ctx, npc)
-	if not NpcSpawnController.is_generated(npc) then
+function NpcFillService.QueueRespawn(npc: Model)
+	if not NpcRegistry.IsManaged(npc) then
 		return
 	end
 	task.delay(NPC_RESPAWN_SECONDS, function()
-		if npc.Parent then
-			npc:Destroy()
+		if NpcRegistry.IsManaged(npc) then
+			NpcRegistry.Remove(npc)
 		end
 		if not round_active then
 			return
 		end
 		pending_respawns += 1
-		start_respawn_worker(ctx)
+		start_respawn_worker()
 	end)
 end
 
-function NpcFillService.end_round(ctx)
+function NpcFillService.EndRound()
 	round_active = false
 	pending_respawns = 0
-	local npcs_folder = get_npcs_folder()
-	NpcSpawnController.clear(npcs_folder)
+	NpcSpawnController.Clear()
 end
 
-function NpcFillService.setup(ctx)
-	get_npcs_folder()
-
-	NpcThreatService.setup(ctx)
-	NpcAgentService.setup(ctx)
-	NpcRagdollService.setup(ctx)
-	ctx.Players.PlayerAdded:Connect(function()
-		task.defer(NpcFillService.refresh_round, ctx)
+function NpcFillService.Setup(npc_runtime)
+	runtime_context = npc_runtime
+	NpcRegistry.Start()
+	NpcThreatService.Setup(npc_runtime)
+	NpcRagdollService.Setup(npc_runtime)
+	NpcAgentService.Setup(npc_runtime)
+	npc_runtime.Players.PlayerAdded:Connect(function()
+		task.defer(NpcFillService.RefreshRound)
 	end)
-	ctx.Players.PlayerRemoving:Connect(function()
-		task.delay(0.1, NpcFillService.refresh_round, ctx)
+	npc_runtime.Players.PlayerRemoving:Connect(function()
+		task.delay(0.1, NpcFillService.RefreshRound)
 	end)
 end
 

@@ -89,32 +89,32 @@ local function payload_signature(payload)
 	}, "#")
 end
 
-function MatchController.setup(ctx)
-	ctx.match_payload = nil
+function MatchController.Setup(scope)
+	scope.match_payload = nil
 	local last_signature = ""
 	local last_timer_second = nil
 
-	ctx.vote_match_mode = function(mode_id: string)
-		ctx.remotes.MatchVote:FireServer(mode_id)
+	scope.VoteMatchMode = function(mode_id: string)
+		scope.remotes.MatchVote:FireServer(mode_id)
 	end
 
-	ctx.remotes:WaitForChild("MatchState").OnClientEvent:Connect(function(payload)
+	scope.remotes:WaitForChild("MatchState").OnClientEvent:Connect(function(payload)
 		payload.received_at = os.clock()
-		ctx.match_payload = payload
-		if ctx.update_hvt_marker then
-			ctx.update_hvt_marker(payload.bounty)
+		scope.match_payload = payload
+		if scope.UpdateHvtMarker then
+			scope.UpdateHvtMarker(payload.bounty)
 		end
 		local signature = payload_signature(payload)
-		if signature ~= last_signature and ctx.render then
+		if signature ~= last_signature and scope.Render then
 			last_signature = signature
-			ctx.render()
+			scope.Render()
 		end
 	end)
 
 	task.spawn(function()
 		while true do
 			task.wait(0.1)
-			local payload = ctx.match_payload
+			local payload = scope.match_payload
 			if type(payload) ~= "table" then
 				continue
 			end
@@ -124,8 +124,8 @@ function MatchController.setup(ctx)
 			local timer_second = math.max(0, math.ceil((target_time or 0) - estimated_server_time))
 			if timer_second ~= last_timer_second then
 				last_timer_second = timer_second
-				if ctx.render then
-					ctx.render()
+				if scope.Render then
+					scope.Render()
 				end
 			end
 		end

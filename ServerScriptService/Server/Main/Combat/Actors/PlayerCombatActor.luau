@@ -1,46 +1,46 @@
 local PlayerCombatActor = {}
 PlayerCombatActor.__index = PlayerCombatActor
 
-function PlayerCombatActor.new(player, dependencies)
+function PlayerCombatActor.New(player, get_equipped_gun, get_attachments)
 	return setmetatable({
 		entity = player,
-		dependencies = dependencies,
+		get_equipped_gun = get_equipped_gun,
+		get_attachments_for_player = get_attachments,
 	}, PlayerCombatActor)
 end
 
-function PlayerCombatActor:get_entity()
+function PlayerCombatActor:GetEntity()
 	return self.entity
 end
 
-function PlayerCombatActor:get_character()
+function PlayerCombatActor:GetCharacter()
 	return self.entity.Character
 end
 
-function PlayerCombatActor:get_humanoid()
-	local character = self:get_character()
+function PlayerCombatActor:GetHumanoid()
+	local character = self:GetCharacter()
 	return character and character:FindFirstChildOfClass("Humanoid") or nil
 end
 
-function PlayerCombatActor:is_alive()
-	local humanoid = self:get_humanoid()
+function PlayerCombatActor:IsAlive()
+	local humanoid = self:GetHumanoid()
 	return humanoid ~= nil and humanoid.Health > 0
 end
 
-function PlayerCombatActor:is_blocked()
+function PlayerCombatActor:IsBlocked()
 	return self.entity:GetAttribute("ragdolled") == true
 end
 
-function PlayerCombatActor:get_equipped_item()
-	return self.dependencies.player_character_weapon_service.get_equipped_gun(self.entity)
+function PlayerCombatActor:GetEquippedItem()
+	return self.get_equipped_gun(self.entity)
 end
 
-function PlayerCombatActor:get_attachments(item_id)
-	local state = self.dependencies.player_state.ensure_player_state(self.entity)
-	return state.attachments[item_id] or {}
+function PlayerCombatActor:GetAttachments(item_id)
+	return self.get_attachments_for_player(self.entity, item_id)
 end
 
-function PlayerCombatActor:get_origin_part()
-	local character = self:get_character()
+function PlayerCombatActor:GetOriginPart()
+	local character = self:GetCharacter()
 	if not character then
 		return nil
 	end

@@ -46,7 +46,7 @@ local function hide_local_character(manager)
 	end
 end
 
-function GunEquipController.equip(manager, deps): boolean?
+function GunEquipController.Equip(manager, deps): boolean?
 	local current_camera = workspace.CurrentCamera
 	if manager.destroyed or not manager.viewmodel or manager.viewmodel:GetAttribute("destroyed") == true then
 		return false
@@ -64,7 +64,7 @@ function GunEquipController.equip(manager, deps): boolean?
 	manager.unequip_token += 1
 	manager.equip_token += 1
 	local equip_token = manager.equip_token
-	GunStateMachine.set(manager, "equipping")
+	GunStateMachine.Set(manager, "equipping")
 	manager.unequipping = false
 	manager.equipping = true
 	manager.equipped = true
@@ -93,12 +93,12 @@ function GunEquipController.equip(manager, deps): boolean?
 	manager.active_camera_owner = manager.render_step_name
 	local hidden_parts = deps.set_viewmodel_hidden(manager.viewmodel, true)
 	manager.viewmodel.Parent = manager.camera
-	manager.idle_track = manager:resume_idle(0)
+	manager.idle_track = manager:ResumeIdle(0)
 	local equip_speed = manager.config.equip_speed or 1
-	local equip_track = manager:play_animation("Equip", 0, equip_speed, false)
-	manager:update(1 / 60)
-	manager:sync_attachments()
-	manager:update(1 / 60)
+	local equip_track = manager:PlayAnimation("Equip", 0, equip_speed, false)
+	manager:Update(1 / 60)
+	manager:SyncAttachments()
+	manager:Update(1 / 60)
 	task.spawn(function()
 		RunService.RenderStepped:Wait()
 		if equip_track then
@@ -118,26 +118,26 @@ function GunEquipController.equip(manager, deps): boolean?
 		task.delay(fire_ready_delay, function()
 			if manager.equipped and manager.equipping and manager.equip_token == equip_token then
 				manager.equipping = false
-				GunStateMachine.set(manager, "idle")
+				GunStateMachine.Set(manager, "idle")
 			end
 		end)
 		task.delay(equip_duration, function()
 			if not manager.destroyed and manager.equipped and manager.equip_token == equip_token then
-				manager:stop_animation("Equip", manager.config.equip_fade_time or 0.05)
+				manager:StopAnimation("Equip", manager.config.equip_fade_time or 0.05)
 				if not manager.reloading and not manager.unequipping then
-					manager:resume_idle(manager.config.idle_resume_fade_time or manager.config.idle_fade_time or 0.15)
+					manager:ResumeIdle(manager.config.idle_resume_fade_time or manager.config.idle_fade_time or 0.15)
 				end
 			end
 		end)
 	else
 		manager.equipping = false
-		GunStateMachine.set(manager, "idle")
-		manager:resume_idle(manager.config.idle_fade_time or 0.15)
+		GunStateMachine.Set(manager, "idle")
+		manager:ResumeIdle(manager.config.idle_fade_time or 0.15)
 	end
 	if not manager.render_bound then
 		manager.render_bound = true
 		RunService:BindToRenderStep(manager.render_step_name, Enum.RenderPriority.Camera.Value + 1, function(delta_time)
-			manager:update(delta_time)
+			manager:Update(delta_time)
 			if manager.config.body_camera_enabled ~= false then
 				hide_local_character(manager)
 			end
@@ -146,7 +146,7 @@ function GunEquipController.equip(manager, deps): boolean?
 	return true
 end
 
-function GunEquipController.finish_unequip(manager, deps)
+function GunEquipController.FinishUnequip(manager, deps)
 	local movement_state = manager.movement_state
 	local humanoid = movement_state and movement_state.humanoid
 	if humanoid and movement_state.base_camera_offset then
@@ -173,14 +173,14 @@ function GunEquipController.finish_unequip(manager, deps)
 	clear_character_visibility(manager)
 	manager.unequipping = false
 	manager.equipping = false
-	GunStateMachine.set(manager, "idle")
+	GunStateMachine.Set(manager, "idle")
 	manager.equip_token += 1
 	manager.equipped = false
 	manager.aiming = false
-	manager:report_aim_state(true)
+	manager:ReportAimState(true)
 	manager.reloading = false
 	manager.trigger_held = false
-	manager:stop_all_animations(0)
+	manager:StopAllAnimations(0)
 	if manager.camera then
 		manager.camera.FieldOfView = manager.config.default_fov
 	end
@@ -190,11 +190,11 @@ function GunEquipController.finish_unequip(manager, deps)
 	deps.reset_motion_state(manager)
 end
 
-function GunEquipController.unequip(manager, deps): boolean
+function GunEquipController.Unequip(manager, deps): boolean
 	if not manager.equipped or manager.equipping or manager.unequipping then
 		return false
 	end
-	GunStateMachine.set(manager, "unequipping")
+	GunStateMachine.Set(manager, "unequipping")
 	manager.equipped = false
 	manager.equipping = false
 	manager.unequipping = true
@@ -205,22 +205,22 @@ function GunEquipController.unequip(manager, deps): boolean
 	manager.unequip_token += 1
 	local token = manager.unequip_token
 	local unequip_time = math.max(manager.config.unequip_time or 0.38, 0.05)
-	manager:stop_animation("Equip", manager.config.equip_fade_time or 0.05)
-	manager:resume_idle(0.05)
+	manager:StopAnimation("Equip", manager.config.equip_fade_time or 0.05)
+	manager:ResumeIdle(0.05)
 	task.delay(unequip_time, function()
 		if manager.unequipping and manager.unequip_token == token then
-			manager:finish_unequip()
+			manager:FinishUnequip()
 		end
 	end)
 	return true
 end
 
-function GunEquipController.destroy(manager)
+function GunEquipController.Destroy(manager)
 	manager.unequip_token += 1
 	manager.destroyed = true
 	if manager.viewmodel then
 		manager.viewmodel:SetAttribute("destroyed", true)
-		manager:finish_unequip()
+		manager:FinishUnequip()
 	end
 	if manager.viewmodel then
 		manager.viewmodel:Destroy()

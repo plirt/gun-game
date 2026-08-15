@@ -11,6 +11,7 @@ local NpcAnimationController = require(script.Parent.NpcAnimationController)
 local NpcInteractionController = require(script.Parent.NpcInteractionController)
 local NpcLineOfSight = require(script.Parent.NpcLineOfSight)
 local NpcNavigationController = require(script.Parent.NpcNavigationController)
+local NpcRegistry = require(script.Parent.NpcRegistry)
 local NpcValues = require(script.Parent.NpcValues)
 local NpcWeaponController = require(script.Parent.NpcWeaponController)
 
@@ -21,7 +22,7 @@ local WANDER_REPATH_MIN = 1.8
 local WANDER_REPATH_MAX = 3.6
 
 local TARGET_SCAN_INTERVAL = 0.16
-local perception_scheduler = FixedStepScheduler.new(TARGET_SCAN_INTERVAL, 8)
+local perception_scheduler = FixedStepScheduler.New(TARGET_SCAN_INTERVAL, 8)
 local SHOOT_RANGE = 125
 
 local CHASE_DISTANCE = 48
@@ -132,10 +133,10 @@ end
 local function set_next_wander(agent, now)
 	agent.next_wander_at = now + random:NextNumber(WANDER_REPATH_MIN, WANDER_REPATH_MAX)
 	agent.wander_position = random_wander_point(agent)
-	NpcNavigationController.move_to(agent, agent.wander_position, now, false)
+	NpcNavigationController.MoveTo(agent, agent.wander_position, now, false)
 end
 
-local function get_alive_target(ctx, agent)
+local function get_alive_target(agent_runtime, agent)
 	local best_root
 	local best_score = math.huge
 	local best_distance = SHOOT_RANGE
@@ -144,7 +145,7 @@ local function get_alive_target(ctx, agent)
 		if model == agent.npc or not entity then
 			return
 		end
-		if not ctx.combat_authority:can_damage(agent.npc, entity) then
+		if not agent_runtime.combat_authority:CanDamage(agent.npc, entity) then
 			return
 		end
 		local humanoid = model:FindFirstChildWhichIsA("Humanoid")
@@ -156,9 +157,9 @@ local function get_alive_target(ctx, agent)
 		if distance > SHOOT_RANGE then
 			return
 		end
-		local fire_origin = NpcWeaponController.get_fire_origin(agent)
-		local visible = NpcWeaponController.is_fire_origin_clear(agent, fire_origin)
-			and NpcLineOfSight.can_see_model(
+		local fire_origin = NpcWeaponController.GetFireOrigin(agent)
+		local visible = NpcWeaponController.IsFireOriginClear(agent, fire_origin)
+			and NpcLineOfSight.CanSeeModel(
 				fire_origin,
 				model,
 				{ agent.npc, agent.gun },
@@ -172,7 +173,7 @@ local function get_alive_target(ctx, agent)
 		end
 	end
 
-	for _, player in ctx.Players:GetPlayers() do
+	for _, player in agent_runtime.Players:GetPlayers() do
 		if player.Character then
 			consider(player.Character, player)
 		end
@@ -180,24 +181,19 @@ local function get_alive_target(ctx, agent)
 	if best_root then
 		return best_root, best_distance
 	end
-	local npcs = workspace:FindFirstChild("Npcs")
-	if npcs then
-		for _, npc in npcs:GetChildren() do
-			if npc:IsA("Model") then
-				consider(npc, npc)
-			end
-		end
+	for _, npc in NpcRegistry.GetAll() do
+		consider(npc, npc)
 	end
 	return best_root, best_distance
 end
 
 local function has_line_of_sight(agent, target_root)
 	local target_model = target_root and target_root.Parent
-	local fire_origin = NpcWeaponController.get_fire_origin(agent)
-	if not NpcWeaponController.is_fire_origin_clear(agent, fire_origin) then
+	local fire_origin = NpcWeaponController.GetFireOrigin(agent)
+	if not NpcWeaponController.IsFireOriginClear(agent, fire_origin) then
 		return false
 	end
-	return NpcLineOfSight.can_see_model(
+	return NpcLineOfSight.CanSeeModel(
 		fire_origin,
 		target_model,
 		{ agent.npc, agent.gun },
@@ -237,7 +233,7 @@ local function move_like_player(agent, target_root, distance, now)
 
 	if distance > CHASE_DISTANCE then
 		agent.humanoid.WalkSpeed = get_sprint_speed(agent.npc_type)
-		NpcNavigationController.move_to(agent, target_root.Position, now, true)
+		NpcNavigationController.MoveTo(agent, target_root.Position, now, true)
 		return
 	end
 
@@ -253,10 +249,10 @@ local function move_like_player(agent, target_root, distance, now)
 		move_position = target_root.Position + right * STRAFE_DISTANCE * strafe_side
 	end
 
-	NpcNavigationController.move_to(agent, move_position, now, true)
+	NpcNavigationController.MoveTo(agent, move_position, now, true)
 end
 
-local function update_visual_state(ctx, agent, state_name)
+local function update_visual_state(agent_runtime, agent, state_name)
 	if is_always_aggressive(agent) and state_name ~= "ragdolled" then
 		state_name = "hostile"
 	end
@@ -267,28 +263,28 @@ local function update_visual_state(ctx, agent, state_name)
 
 	agent.last_visual_state = state_name
 
-	NpcInteractionController.update(ctx, agent, state_name)
-	NpcAnimationController.update(ctx, agent, state_name)
+	NpcInteractionController.Update(agent_runtime, agent, state_name)
+	NpcAnimationController.Update(agent_runtime, agent, state_name)
 
 	agent.humanoid.Sit = false
 end
 
-local function update_movement(ctx, agent, now)
-	local state_name = NpcThreatService.get_state(agent.npc)
-	local stunned = NpcThreatService.is_stunned(agent.npc)
+local function update_movement(agent_runtime, agent, now)
+	local state_name = NpcThreatService.GetState(agent.npc)
+	local stunned = NpcThreatService.IsStunned(agent.npc)
 
 	if is_always_aggressive(agent) and state_name ~= "ragdolled" and not stunned then
 		state_name = "hostile"
-		NpcThreatService.set_state(agent.npc, "hostile")
+		NpcThreatService.SetState(agent.npc, "hostile")
 	end
 
-	update_visual_state(ctx, agent, state_name)
+	update_visual_state(agent_runtime, agent, state_name)
 
 	if stunned or (STOPPED_STATES[state_name] and not is_always_aggressive(agent)) then
 		if not agent.was_stopped then
 			agent.was_stopped = true
 			agent.humanoid.WalkSpeed = 0
-			NpcNavigationController.stop(agent)
+			NpcNavigationController.Stop(agent)
 		end
 		return
 	end
@@ -299,11 +295,11 @@ local function update_movement(ctx, agent, now)
 	end
 
 	if state_name == "hostile" and is_combat_type(agent.npc_type) then
-		if perception_scheduler:should_run(agent, now)
+		if perception_scheduler:ShouldRun(agent, now)
 			or not agent.target_root
 			or not agent.target_root.Parent
 		then
-			agent.target_root = get_alive_target(ctx, agent)
+			agent.target_root = get_alive_target(agent_runtime, agent)
 		end
 		local target_root = agent.target_root
 		if target_root and target_root.Parent then
@@ -314,42 +310,42 @@ local function update_movement(ctx, agent, now)
 		end
 	end
 
-	local objective_position = ctx.combat_authority:get_objective_position()
+	local objective_position = agent_runtime.combat_authority:GetObjectivePosition()
 	if objective_position then
 		local objective_distance = (objective_position - agent.root.Position).Magnitude
 		if objective_distance > 6 then
 			agent.humanoid.WalkSpeed = get_sprint_speed(agent.npc_type)
-			NpcNavigationController.move_to(agent, objective_position, now, false)
+			NpcNavigationController.MoveTo(agent, objective_position, now, false)
 		else
 			agent.humanoid.WalkSpeed = get_walk_speed(agent.npc_type)
-			NpcNavigationController.stop(agent)
+			NpcNavigationController.Stop(agent)
 		end
 		return
 	end
 	if now >= agent.next_wander_at then
 		set_next_wander(agent, now)
 	elseif agent.wander_position then
-		NpcNavigationController.move_to(agent, agent.wander_position, now, false)
+		NpcNavigationController.MoveTo(agent, agent.wander_position, now, false)
 	end
 end
 
-local function update_combat(ctx, agent, now)
-	if not is_combat_type(agent.npc_type) or NpcThreatService.is_stunned(agent.npc) then
+local function update_combat(agent_runtime, agent, now)
+	if not is_combat_type(agent.npc_type) or NpcThreatService.IsStunned(agent.npc) then
 		return
 	end
 
-	local state_name = NpcThreatService.get_state(agent.npc)
+	local state_name = NpcThreatService.GetState(agent.npc)
 
 	if is_always_aggressive(agent) and state_name ~= "ragdolled" then
 		state_name = "hostile"
-		NpcThreatService.set_state(agent.npc, "hostile")
+		NpcThreatService.SetState(agent.npc, "hostile")
 	end
 
 	if state_name ~= "hostile" then
 		return
 	end
 
-	NpcWeaponController.equip(ctx, agent)
+	NpcWeaponController.Equip(agent_runtime, agent)
 
 	if not agent.gun then
 		return
@@ -364,22 +360,22 @@ local function update_combat(ctx, agent, now)
 	face_target(agent, target_root)
 
 	if now >= agent.next_shot_at then
-		local config = NpcWeaponController.get_config(ctx, agent)
-		local seconds_per_shot = NpcWeaponController.get_seconds_per_shot(config)
+		local config = NpcWeaponController.GetConfig(agent_runtime, agent)
+		local seconds_per_shot = NpcWeaponController.GetSecondsPerShot(config)
 		local reaction_noise = agent.random:NextNumber(0.015, 0.08)
 
 		agent.next_shot_at = now + seconds_per_shot + reaction_noise
 
-		NpcWeaponController.shoot(
-			ctx,
+		NpcWeaponController.Shoot(
+			agent_runtime,
 			agent,
 			target_root,
-			NpcAimController.get_direction(ctx, agent, target_root, config)
+			NpcAimController.GetDirection(agent_runtime, agent, target_root, config)
 		)
 	end
 end
 
-local function setup_agent(ctx, npc)
+local function setup_agent(agent_runtime, npc)
 	if agents[npc] or not npc:IsA("Model") then
 		return
 	end
@@ -391,13 +387,13 @@ local function setup_agent(ctx, npc)
 		return
 	end
 
-	local npc_type = normalize_npc_type(NpcValues.read_string(npc, NPC_TYPE_NAME, "Default"))
-	local gun_id = NpcValues.read_string(npc, "gun_id", "")
+	local npc_type = normalize_npc_type(NpcValues.ReadString(npc, NPC_TYPE_NAME, "Default"))
+	local gun_id = NpcValues.ReadString(npc, "gun_id", "")
 
 	local agent = {
 		npc = npc,
 		humanoid = humanoid,
-		animator = NpcValues.get_or_create_animator(humanoid),
+		animator = NpcValues.GetOrCreateAnimator(humanoid),
 		root = root,
 		npc_type = npc_type,
 		gun_id = gun_id,
@@ -412,10 +408,10 @@ local function setup_agent(ctx, npc)
 	}
 
 	agents[npc] = agent
-	ctx.runtime:get("CombatActorRegistry"):register(npc, NpcCombatActor.new(agent, {
-		is_stunned = NpcThreatService.is_stunned,
-		get_state = NpcThreatService.get_state,
-	}))
+	agent_runtime.combat_actor_registry:Register(
+		npc,
+		NpcCombatActor.New(agent, NpcThreatService.IsStunned, NpcThreatService.GetState)
+	)
 
 	humanoid.WalkSpeed = agent.base_walk_speed
 	humanoid.AutoRotate = false
@@ -425,26 +421,16 @@ local function setup_agent(ctx, npc)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 
 	if is_combat_type(npc_type) then
-		NpcThreatService.set_state(npc, "hostile")
+		NpcThreatService.SetState(npc, "hostile")
 	end
 
 	set_next_wander(agent, os.clock())
 end
 
-function NpcAgentService.setup(ctx)
+function NpcAgentService.Setup(agent_runtime)
 	refresh_roam_points()
-	local npcs = workspace:FindFirstChild("Npcs")
-
-	if not npcs then
-		return
-	end
-
-	for _, npc in npcs:GetChildren() do
-		setup_agent(ctx, npc)
-	end
-
-	npcs.ChildAdded:Connect(function(npc)
-		task.defer(setup_agent, ctx, npc)
+	NpcRegistry.ObserveAdded(function(npc)
+		setup_agent(agent_runtime, npc)
 	end)
 
 	RunService.Heartbeat:Connect(function()
@@ -452,32 +438,32 @@ function NpcAgentService.setup(ctx)
 
 		for npc, agent in agents do
 			if not npc.Parent or agent.humanoid.Health <= 0 then
-				NpcAnimationController.stop(agent)
-				NpcNavigationController.cleanup(agent)
-				NpcWeaponController.cleanup(agent)
-				perception_scheduler:forget(agent)
-				ctx.runtime:get("CombatPipeline"):cancel_actor(npc, "actor_removed")
-				ctx.runtime:get("CombatActorRegistry"):unregister(npc)
+				NpcAnimationController.Stop(agent)
+				NpcNavigationController.Cleanup(agent)
+				NpcWeaponController.Cleanup(agent)
+				perception_scheduler:Forget(agent)
+				agent_runtime.combat_pipeline:CancelActor(npc, "actor_removed")
+				agent_runtime.combat_actor_registry:Unregister(npc)
 				agents[npc] = nil
 			else
-				update_movement(ctx, agent, now)
-				update_combat(ctx, agent, now)
+				update_movement(agent_runtime, agent, now)
+				update_combat(agent_runtime, agent, now)
 			end
 		end
 	end)
 end
 
-function NpcAgentService.drop_gun(npc, impulse_direction)
+function NpcAgentService.DropGun(npc, impulse_direction)
 	local agent = agents[npc]
 
 	if not agent then
 		return false
 	end
 
-	return NpcWeaponController.drop(agent, impulse_direction)
+	return NpcWeaponController.Drop(agent, impulse_direction)
 end
 
-function NpcAgentService.get_agent(npc)
+function NpcAgentService.GetAgent(npc)
 	return agents[npc]
 end
 

@@ -36,7 +36,7 @@ local function run_with_retries(callback): (boolean, any)
 	return false, last_error
 end
 
-function PlayerDataStore.open(player: Player, session_id: string): (boolean, any)
+function PlayerDataStore.Open(player: Player, session_id: string): (boolean, any)
 	local key = get_player_key(player)
 	local acquired = false
 	local now = os.time()
@@ -70,7 +70,7 @@ function PlayerDataStore.open(player: Player, session_id: string): (boolean, any
 	return true, result
 end
 
-function PlayerDataStore.renew(player: Player, session_id: string): (boolean, string?)
+function PlayerDataStore.Renew(player: Player, session_id: string): (boolean, string?)
 	local key = get_player_key(player)
 	local renewed = false
 	local now = os.time()
@@ -97,7 +97,7 @@ function PlayerDataStore.renew(player: Player, session_id: string): (boolean, st
 	return true, nil
 end
 
-function PlayerDataStore.save(player: Player, session_id: string, data: PlayerData): (boolean, string?)
+function PlayerDataStore.Save(player: Player, session_id: string, data: PlayerData): (boolean, string?)
 	local key = get_player_key(player)
 	local accepted = false
 	local now = os.time()
@@ -127,26 +127,33 @@ function PlayerDataStore.save(player: Player, session_id: string, data: PlayerDa
 	return true, nil
 end
 
-function PlayerDataStore.release(player: Player, session_id: string): boolean
+function PlayerDataStore.SaveAndRelease(player: Player, session_id: string, data: PlayerData): (boolean, string?)
 	local key = get_player_key(player)
-	local released = false
+	local accepted = false
 	local ok, result = run_with_retries(function()
 		return store:UpdateAsync(key, function(previous_data)
-			released = false
-			if type(previous_data) ~= "table" or previous_data.active_session ~= session_id then
+			accepted = false
+			local previous = type(previous_data) == "table" and previous_data or {}
+			if previous.active_session ~= session_id then
 				return nil
 			end
-			local next_data = table.clone(previous_data)
+			local next_data = table.clone(data)
+			next_data.previous_saved_at = previous.saved_at
 			next_data.active_session = nil
 			next_data.session_lease_expires_at = nil
-			released = true
+			accepted = true
 			return next_data
 		end)
 	end)
 	if not ok then
-		warn("Data session release failed for", player.UserId, result)
+		warn("Final data save failed for", player.UserId, result)
+		return false, "request_failed"
 	end
-	return ok and released
+	if not accepted then
+		warn("Final data save rejected for", player.UserId)
+		return false, "lease_lost"
+	end
+	return true, nil
 end
 
 return PlayerDataStore

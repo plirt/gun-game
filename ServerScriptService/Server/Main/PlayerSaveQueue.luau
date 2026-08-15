@@ -3,24 +3,24 @@ local PlayerSaveQueue = {}
 local queued_players: { [Player]: boolean } = {}
 local saving_players: { [Player]: boolean } = {}
 
-function PlayerSaveQueue.is_queued(player: Player): boolean
+function PlayerSaveQueue.IsQueued(player: Player): boolean
 	return queued_players[player] == true
 end
 
-function PlayerSaveQueue.enqueue(player: Player)
+function PlayerSaveQueue.Enqueue(player: Player)
 	queued_players[player] = true
 end
 
-function PlayerSaveQueue.clear(player: Player)
+function PlayerSaveQueue.Clear(player: Player)
 	queued_players[player] = nil
 end
 
-function PlayerSaveQueue.remove(player: Player)
+function PlayerSaveQueue.Remove(player: Player)
 	queued_players[player] = nil
 	saving_players[player] = nil
 end
 
-function PlayerSaveQueue.flush(save_callback: (Player) -> boolean)
+function PlayerSaveQueue.Flush(save_callback: (Player) -> boolean)
 	for player in queued_players do
 		if not saving_players[player] then
 			saving_players[player] = true

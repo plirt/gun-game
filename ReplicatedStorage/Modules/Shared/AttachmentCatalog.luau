@@ -1,4 +1,7 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local AttachmentEffects = require(script.Parent.AttachmentEffects)
+local ReticleData = require(ReplicatedStorage.Data.ReticleData)
 
 local AttachmentCatalog = {}
 
@@ -98,7 +101,7 @@ local function score_from_modifiers(attachment_type, modifiers)
 	return score
 end
 
-function AttachmentCatalog.get_slot_info(attachment_type)
+function AttachmentCatalog.GetSlotInfo(attachment_type)
 	local info = slot_info(attachment_type)
 	return {
 		order = info.order,
@@ -109,22 +112,22 @@ function AttachmentCatalog.get_slot_info(attachment_type)
 	}
 end
 
-function AttachmentCatalog.get_slot_order(attachment_type)
+function AttachmentCatalog.GetSlotOrder(attachment_type)
 	return slot_info(attachment_type).order
 end
 
-function AttachmentCatalog.get_slot_color(attachment_type)
+function AttachmentCatalog.GetSlotColor(attachment_type)
 	return slot_info(attachment_type).color
 end
 
-function AttachmentCatalog.get_slot_short(attachment_type)
+function AttachmentCatalog.GetSlotShort(attachment_type)
 	return slot_info(attachment_type).short
 end
 
-function AttachmentCatalog.sort_types(types)
+function AttachmentCatalog.SortTypes(types)
 	table.sort(types, function(a, b)
-		local order_a = AttachmentCatalog.get_slot_order(a)
-		local order_b = AttachmentCatalog.get_slot_order(b)
+		local order_a = AttachmentCatalog.GetSlotOrder(a)
+		local order_b = AttachmentCatalog.GetSlotOrder(b)
 		if order_a == order_b then
 			return a < b
 		end
@@ -133,21 +136,23 @@ function AttachmentCatalog.sort_types(types)
 	return types
 end
 
-function AttachmentCatalog.get_known_slots()
+function AttachmentCatalog.GetKnownSlots()
 	return table.clone(SLOT_ORDER)
 end
 
-function AttachmentCatalog.describe_attachment(attachment)
-	local effect = AttachmentEffects.describe(attachment.name)
+function AttachmentCatalog.DescribeAttachment(attachment)
+	local effect = AttachmentEffects.Describe(attachment.name)
 	local attachment_type = attachment.type
 	local info = slot_info(attachment_type)
 	local description = effect and effect.description or (info.label .. " attachment")
+	local reticle = effect and effect.reticle_key and ReticleData[effect.reticle_key]
 	return {
 		name = attachment.name,
 		display_name = attachment.display_name,
 
 		type = attachment_type,
 		description = description,
+		icon = reticle and reticle.Icon or "",
 		color = info.color,
 		short = info.short,
 		score = score_from_modifiers(attachment_type, effect and effect.modifiers),
@@ -155,13 +160,13 @@ function AttachmentCatalog.describe_attachment(attachment)
 	}
 end
 
-function AttachmentCatalog.get_build_score(attachments)
+function AttachmentCatalog.GetBuildScore(attachments)
 	local score = { ads = 0.5, control = 0.5, spread = 0.5 }
 	local count = 0
 	for attachment_type, attachment_name in attachments or {} do
 		if attachment_name and attachment_name ~= "" then
 			local info = slot_info(attachment_type)
-			local effect = AttachmentEffects.describe(attachment_name)
+			local effect = AttachmentEffects.Describe(attachment_name)
 			local attachment_score = score_from_modifiers(attachment_type, effect and effect.modifiers)
 			score.ads += attachment_score.ads - 0.5
 			score.control += attachment_score.control - 0.5

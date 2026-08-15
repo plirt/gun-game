@@ -27,7 +27,7 @@ export type PlayerData = {
 	session_lease_expires_at: number?,
 }
 
-function PlayerDataSchema.current_version(): number
+function PlayerDataSchema.CurrentVersion(): number
 	return CURRENT_VERSION
 end
 
@@ -55,11 +55,11 @@ local function sanitize_inventory(value): { [string]: boolean }
 end
 
 local function sanitize_loadout(value): { [number]: string }
-	local loadout = LoadoutSlots.create_empty()
+	local loadout = LoadoutSlots.CreateEmpty()
 	if type(value) ~= "table" then
 		return loadout
 	end
-	for _, slot in LoadoutSlots.get_all() do
+	for _, slot in LoadoutSlots.GetAll() do
 		loadout[slot.id] = type(value[slot.id]) == "string" and value[slot.id] or ""
 	end
 	return loadout
@@ -103,7 +103,7 @@ local function sanitize_attachments(value): { [string]: AttachmentMap }
 	return attachments
 end
 
-function PlayerDataSchema.migrate(raw_data: any, player: Player?): PlayerData?
+function PlayerDataSchema.Migrate(raw_data: any, player: Player?): PlayerData?
 	if type(raw_data) ~= "table" then
 		return nil
 	end
@@ -121,7 +121,7 @@ function PlayerDataSchema.migrate(raw_data: any, player: Player?): PlayerData?
 	}
 end
 
-function PlayerDataSchema.serialize(player: Player, session_id: string?, state: PlayerState): PlayerData
+function PlayerDataSchema.Serialize(player: Player, session_id: string?, state: PlayerState): PlayerData
 	return {
 		version = CURRENT_VERSION,
 		scoped_user_id = tostring(player.UserId),

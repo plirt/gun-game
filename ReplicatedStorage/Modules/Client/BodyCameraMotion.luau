@@ -7,7 +7,7 @@ local BodyCameraMotion = {}
 
 local local_player = Players.LocalPlayer
 
-function BodyCameraMotion.reset(state)
+function BodyCameraMotion.Reset(state)
 	state.body_camera_cframe = nil
 	state.body_camera_yaw = nil
 	state.body_camera_pitch = nil
@@ -16,14 +16,15 @@ function BodyCameraMotion.reset(state)
 	state.body_camera_position = nil
 	state.body_camera_viewmodel_position = nil
 	state.body_camera_lean_alpha = 0
+	state.body_camera_lean_roll = 0
 	state.body_camera_viewmodel_lean_roll = 0
 	state.body_camera_lean_character = nil
 	state.body_camera_lean_raycast_params = nil
 end
 
-function BodyCameraMotion.update(state, config, movement_state, camera_cframe, mouse_delta, delta_time)
+function BodyCameraMotion.Update(state, config, movement_state, camera_cframe, mouse_delta, delta_time)
 	if config.body_camera_enabled == false then
-		BodyCameraMotion.reset(state)
+		BodyCameraMotion.Reset(state)
 		return camera_cframe
 	end
 	local character = local_player.Character
@@ -114,8 +115,9 @@ function BodyCameraMotion.update(state, config, movement_state, camera_cframe, m
 	local effective_lean = lean_distance > 0
 		and lean_offset:Dot(yaw_cframe.RightVector) / lean_distance
 		or 0
-	state.body_camera_viewmodel_lean_roll = -math.rad(config.lean_camera_roll or MovementConfig.LEAN_CAMERA_ROLL)
-		* effective_lean
+	local lean_roll = -math.rad(config.lean_camera_roll or MovementConfig.LEAN_CAMERA_ROLL) * effective_lean
+	state.body_camera_lean_roll = lean_roll
+	state.body_camera_viewmodel_lean_roll = lean_roll
 
 	local target_position = base_target_position + lean_offset
 	local viewmodel_target_position = viewmodel_base_position + lean_offset
@@ -155,13 +157,13 @@ function BodyCameraMotion.update(state, config, movement_state, camera_cframe, m
 	) * CFrame.Angles(
 		0,
 		0,
-		math.rad(config.body_camera_base_roll or 0)
+		math.rad(config.body_camera_base_roll or 0) + (state.body_camera_lean_roll or 0)
 	)
 	state.body_camera_cframe = base_cframe
 	return base_cframe
 end
 
-function BodyCameraMotion.get_viewmodel_cframe(state, config, camera_cframe)
+function BodyCameraMotion.GetViewmodelCframe(state, config, camera_cframe)
 	if config.body_camera_enabled == false or not state.body_camera_viewmodel_position then
 		return camera_cframe
 	end
@@ -172,7 +174,7 @@ function BodyCameraMotion.get_viewmodel_cframe(state, config, camera_cframe)
 	)
 end
 
-function BodyCameraMotion.get_viewmodel_lean_cframe(state)
+function BodyCameraMotion.GetViewmodelLeanCframe(state)
 	return CFrame.Angles(0, 0, state.body_camera_viewmodel_lean_roll or 0)
 end
 

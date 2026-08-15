@@ -70,11 +70,11 @@ local function release_projectile(projectile)
 	table.insert(available_projectiles, projectile)
 end
 
-function Projectile:update(delta_time)
+function Projectile:Update(delta_time)
 	self.previous_position = self.position
 	self.age += delta_time
-	self.position = Ballistics.position_at_time(self.origin, self.initial_velocity, self.config.gravity, self.age)
-	self.velocity = Ballistics.velocity_at_time(self.initial_velocity, self.config.gravity, self.age)
+	self.position = Ballistics.PositionAtTime(self.origin, self.initial_velocity, self.config.gravity, self.age)
+	self.velocity = Ballistics.VelocityAtTime(self.initial_velocity, self.config.gravity, self.age)
 
 	local segment = self.position - self.previous_position
 	local segment_length = segment.Magnitude
@@ -82,14 +82,14 @@ function Projectile:update(delta_time)
 		return
 	end
 
-	Visualizer:show_tracer(self.previous_position, self.position, self.config)
+	Visualizer:ShowTracer(self.previous_position, self.position, self.config)
 
 	local result = workspace:Raycast(self.previous_position, segment, self.raycast_params)
 	self.distance += segment_length
 
 	if result then
 		self.alive = false
-		Visualizer:show_impact(result.Position, result.Normal, self.config)
+		Visualizer:ShowImpact(result.Position, result.Normal, self.config)
 
 		if self.callback then
 			self.callback(result, self.distance)
@@ -103,10 +103,10 @@ local function ensure_updating()
 	if update_connection then
 		return
 	end
-	update_connection = RunService.Heartbeat:Connect(ProjectileHandler.update)
+	update_connection = RunService.Heartbeat:Connect(ProjectileHandler.Update)
 end
 
-function ProjectileHandler.fire(origin, direction, owner, config, callback)
+function ProjectileHandler.Fire(origin, direction, owner, config, callback)
 	if #ProjectileHandler.active_projectiles >= ProjectileHandler.MAX_PROJECTILES then
 		return nil
 	end
@@ -120,14 +120,14 @@ function ProjectileHandler.fire(origin, direction, owner, config, callback)
 	return projectile
 end
 
-ProjectileHandler.fire_projectile = ProjectileHandler.fire
+ProjectileHandler.fire_projectile = ProjectileHandler.Fire
 
-function ProjectileHandler.update(delta_time)
+function ProjectileHandler.Update(delta_time)
 	for index = #ProjectileHandler.active_projectiles, 1, -1 do
 		local projectile = ProjectileHandler.active_projectiles[index]
 
 		if projectile.alive then
-			projectile:update(delta_time)
+			projectile:Update(delta_time)
 		end
 
 		if not projectile.alive then

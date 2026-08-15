@@ -43,7 +43,7 @@ local function get_character_origin(player)
 	return character, head or root
 end
 
-function NpcThreatService.get_state_data(npc: Model)
+function NpcThreatService.GetStateData(npc: Model)
 	local state = npc_states[npc]
 
 	if state then
@@ -64,16 +64,16 @@ function NpcThreatService.get_state_data(npc: Model)
 	return state
 end
 
-function NpcThreatService.get_state(npc: Model): string
-	return NpcThreatService.get_state_data(npc).name
+function NpcThreatService.GetState(npc: Model): string
+	return NpcThreatService.GetStateData(npc).name
 end
 
-function NpcThreatService.is_stunned(npc: Model): boolean
-	local state_name = NpcThreatService.get_state(npc)
+function NpcThreatService.IsStunned(npc: Model): boolean
+	local state_name = NpcThreatService.GetState(npc)
 	if state_name == "stunned" or state_name == "ragdolled" then
 		return true
 	end
-	if NpcValues.read_bool(npc, "stunned", false) then
+	if NpcValues.ReadBool(npc, "stunned", false) then
 		return true
 	end
 	local humanoid = npc:FindFirstChildWhichIsA("Humanoid")
@@ -86,8 +86,8 @@ function NpcThreatService.is_stunned(npc: Model): boolean
 		or humanoid_state == Enum.HumanoidStateType.Ragdoll
 end
 
-function NpcThreatService.set_state(npc: Model, state_name: string, player: Player?)
-	local state = NpcThreatService.get_state_data(npc)
+function NpcThreatService.SetState(npc: Model, state_name: string, player: Player?)
+	local state = NpcThreatService.GetStateData(npc)
 
 	if state.name == "ragdolled" and state_name ~= "ragdolled" then
 		return state
@@ -110,20 +110,20 @@ function NpcThreatService.set_state(npc: Model, state_name: string, player: Play
 end
 
 local function is_terrorist(npc)
-	local npc_type = string.lower(NpcValues.read_string(npc, "npc_type", ""))
+	local npc_type = string.lower(NpcValues.ReadString(npc, "npc_type", ""))
 
 	return npc_type == "terrorist" or npc_type == "default"
 end
 
 local function schedule_fake_fright_turn(npc)
-	local state = NpcThreatService.get_state_data(npc)
+	local state = NpcThreatService.GetStateData(npc)
 
 	state.version += 1
 
 	local version = state.version
 
-	local min_delay = NpcValues.read_number(npc, "fake_fright_min_time", DEFAULT_FAKE_FRIGHT_MIN)
-	local max_delay = NpcValues.read_number(npc, "fake_fright_max_time", DEFAULT_FAKE_FRIGHT_MAX)
+	local min_delay = NpcValues.ReadNumber(npc, "fake_fright_min_time", DEFAULT_FAKE_FRIGHT_MIN)
+	local max_delay = NpcValues.ReadNumber(npc, "fake_fright_max_time", DEFAULT_FAKE_FRIGHT_MAX)
 
 	if max_delay < min_delay then
 		max_delay = min_delay
@@ -145,13 +145,13 @@ local function schedule_fake_fright_turn(npc)
 			return
 		end
 
-		NpcThreatService.set_state(npc, "hostile")
+		NpcThreatService.SetState(npc, "hostile")
 		latest_state.hostile_at = os.clock()
 	end)
 end
 
 local function threaten_npc(player, npc)
-	local state = NpcThreatService.get_state_data(npc)
+	local state = NpcThreatService.GetStateData(npc)
 
 	if COMPLIANCE_LOCKED_STATES[state.name] then
 		return
@@ -159,16 +159,16 @@ local function threaten_npc(player, npc)
 
 	if is_terrorist(npc) then
 		if state.name ~= "fake_fright" and state.name ~= "hostile" then
-			NpcThreatService.set_state(npc, "fake_fright", player)
+			NpcThreatService.SetState(npc, "fake_fright", player)
 			schedule_fake_fright_turn(npc)
 		else
-			NpcThreatService.set_state(npc, state.name, player)
+			NpcThreatService.SetState(npc, state.name, player)
 		end
 		return
 	end
 
 	if state.name ~= "hands_up" and state.name ~= "kneeling" then
-		NpcThreatService.set_state(npc, "frightened", player)
+		NpcThreatService.SetState(npc, "frightened", player)
 	end
 end
 
@@ -180,17 +180,15 @@ local function clear_player_threats(player)
 	end
 end
 
-local function validate_weapon_command(ctx, player, gun_name, origin, direction)
+local function validate_weapon_command(threat_runtime, player, gun_name, origin, direction)
 	if type(gun_name) ~= "string" or typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
 		return nil, nil, nil
 	end
 
-	local state = PlayerState.ensure_player_state(player)
-
-	if not state.inventory[gun_name] or not PlayerState.is_in_loadout(state, gun_name) then
+	if not PlayerState.HasItem(player, gun_name) or not PlayerState.IsEquipped(player, gun_name) then
 		return nil, nil, nil
 	end
-	if not PlayerCharacterWeaponService.is_equipped(player, gun_name) then
+	if not PlayerCharacterWeaponService.IsEquipped(player, gun_name) then
 		return nil, nil, nil
 	end
 
@@ -220,11 +218,11 @@ local function can_update_aim(player)
 	return true
 end
 
-local function raycast_npc(ctx, character, origin, direction, range)
-	return NpcLineOfSight.first_npc_in_direction(ctx, origin, direction, range, { character })
+local function raycast_npc(threat_runtime, character, origin, direction, range)
+	return NpcLineOfSight.FirstNpcInDirection(threat_runtime, origin, direction, range, { character })
 end
 
-local function on_weapon_aim(ctx, player, gun_name, aiming, origin, direction)
+local function on_weapon_aim(threat_runtime, player, gun_name, aiming, origin, direction)
 	if type(gun_name) ~= "string"
 		or type(aiming) ~= "boolean"
 		or not can_update_aim(player)
@@ -239,55 +237,55 @@ local function on_weapon_aim(ctx, player, gun_name, aiming, origin, direction)
 		return
 	end
 
-	local character, safe_origin, safe_direction = validate_weapon_command(ctx, player, gun_name, origin, direction)
+	local character, safe_origin, safe_direction = validate_weapon_command(threat_runtime, player, gun_name, origin, direction)
 
 	if not character then
 		return
 	end
 
-	local npc = raycast_npc(ctx, character, safe_origin, safe_direction, AIM_RANGE)
+	local npc = raycast_npc(threat_runtime, character, safe_origin, safe_direction, AIM_RANGE)
 
 	if npc then
 		threaten_npc(player, npc)
 	end
 end
 
-local function on_npc_command(ctx, player, gun_name, origin, direction)
+local function on_npc_command(threat_runtime, player, gun_name, origin, direction)
 	local now = os.clock()
 	if now - (last_command_updates[player] or 0) < NPC_COMMAND_INTERVAL then
 		return
 	end
 	last_command_updates[player] = now
-	local character, safe_origin, safe_direction = validate_weapon_command(ctx, player, gun_name, origin, direction)
+	local character, safe_origin, safe_direction = validate_weapon_command(threat_runtime, player, gun_name, origin, direction)
 
 	if not character then
 		return
 	end
 
-	local npc = raycast_npc(ctx, character, safe_origin, safe_direction, COMMAND_RANGE)
+	local npc = raycast_npc(threat_runtime, character, safe_origin, safe_direction, COMMAND_RANGE)
 
 	if not npc then
 		return
 	end
 
-	local state = NpcThreatService.get_state_data(npc)
+	local state = NpcThreatService.GetStateData(npc)
 
 	if state.name == "ragdolled" or state.name == "restrained" then
 		return
 	end
 
 	if is_terrorist(npc) then
-		NpcThreatService.set_state(npc, "hostile", player)
+		NpcThreatService.SetState(npc, "hostile", player)
 		state.hostile_at = os.clock()
 		return
 	end
 
 	if state.name == "hands_up" then
-		NpcThreatService.set_state(npc, "kneeling", player)
+		NpcThreatService.SetState(npc, "kneeling", player)
 	elseif state.name == "kneeling" then
-		NpcThreatService.set_state(npc, "kneeling", player)
+		NpcThreatService.SetState(npc, "kneeling", player)
 	else
-		NpcThreatService.set_state(npc, "hands_up", player)
+		NpcThreatService.SetState(npc, "hands_up", player)
 	end
 end
 
@@ -305,17 +303,17 @@ local function expire_stale_threats()
 	end
 end
 
-function NpcThreatService.setup(ctx)
-	local weapon_aim_remote = ctx.remote_map.WeaponAim
+function NpcThreatService.Setup(threat_runtime)
+	local weapon_aim_remote = threat_runtime.remote_map.WeaponAim
 	weapon_aim_remote.OnServerEvent:Connect(function(player, gun_name, aiming, origin, direction)
-		on_weapon_aim(ctx, player, gun_name, aiming, origin, direction)
+		on_weapon_aim(threat_runtime, player, gun_name, aiming, origin, direction)
 	end)
 
-	ctx.remotes.NpcCommand.OnServerEvent:Connect(function(player, gun_name, origin, direction)
-		on_npc_command(ctx, player, gun_name, origin, direction)
+	threat_runtime.remotes.NpcCommand.OnServerEvent:Connect(function(player, gun_name, origin, direction)
+		on_npc_command(threat_runtime, player, gun_name, origin, direction)
 	end)
 
-	ctx.Players.PlayerRemoving:Connect(function(player)
+	threat_runtime.Players.PlayerRemoving:Connect(function(player)
 		last_aim_updates[player] = nil
 		last_command_updates[player] = nil
 	end)

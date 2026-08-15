@@ -12,7 +12,7 @@ type TeamWinner = {
 type Winner = Player | TeamWinner
 type WinnerList = { Winner }
 
-function MatchReplication.get_remote(remotes: Folder, name: string): RemoteEvent
+function MatchReplication.GetRemote(remotes: Folder, name: string): RemoteEvent
 	local remote = remotes:FindFirstChild(name)
 	if remote and remote:IsA("RemoteEvent") then
 		return remote
@@ -119,7 +119,7 @@ end
 
 local function get_payload(state, mode_rotation, winners: WinnerList?)
 	local match = state.current_match
-	local default_mode = MatchModeRegistry.get_default_mode()
+	local default_mode = MatchModeRegistry.GetDefaultMode()
 	return {
 		phase = state.phase,
 		match_id = state.match_id,
@@ -142,19 +142,19 @@ local function get_payload(state, mode_rotation, winners: WinnerList?)
 	}
 end
 
-function MatchReplication.broadcast(remotes: Folder, state, mode_rotation, winners: WinnerList?)
-	MatchReplication.get_remote(remotes, "MatchState"):FireAllClients(get_payload(state, mode_rotation, winners))
+function MatchReplication.Broadcast(remotes: Folder, state, mode_rotation, winners: WinnerList?)
+	MatchReplication.GetRemote(remotes, "MatchState"):FireAllClients(get_payload(state, mode_rotation, winners))
 	state.last_broadcast = os.clock()
 end
 
-function MatchReplication.broadcast_to_player(
+function MatchReplication.BroadcastToPlayer(
 	remotes: Folder,
 	state,
 	mode_rotation,
 	player: Player,
 	winners: WinnerList?
 )
-	MatchReplication.get_remote(remotes, "MatchState"):FireClient(player, get_payload(state, mode_rotation, winners))
+	MatchReplication.GetRemote(remotes, "MatchState"):FireClient(player, get_payload(state, mode_rotation, winners))
 end
 
 return MatchReplication

@@ -6,22 +6,22 @@ local RESPAWN_FADE_OUT_STEPS = 14
 local DEATH_FADE_STEP_TIME = 0.03
 local RESPAWN_FADE_STEP_TIME = 0.035
 
-function LoadoutDeathFlow.setup(ctx)
+function LoadoutDeathFlow.Setup(scope)
 	local flow = {}
 	local fade_token = 0
 	local replay_capture_token = 0
 
 	local function set_death_fade(alpha)
-		ctx.death_fade_alpha = math.clamp(alpha, 0, 1)
-		if ctx.render then
-			ctx.render()
+		scope.death_fade_alpha = math.clamp(alpha, 0, 1)
+		if scope.Render then
+			scope.Render()
 		end
 	end
 
 	local function tween_death_fade(target_alpha, steps, step_time)
 		fade_token += 1
 		local token = fade_token
-		local start_alpha = ctx.death_fade_alpha or 0
+		local start_alpha = scope.death_fade_alpha or 0
 		for step = 1, steps do
 			task.delay(step * step_time, function()
 				if fade_token ~= token then
@@ -34,20 +34,20 @@ function LoadoutDeathFlow.setup(ctx)
 	end
 
 	local function open_respawn_menu()
-		if ctx.ui_state_machine then
-			ctx.ui_state_machine.set(ctx, "menu")
+		if scope.ui_flow then
+			scope.ui_flow:Set("menu")
 		end
-		ctx.menu_unlocked_by_death = true
-		ctx.menu_open = true
-		ctx.menu_view = nil
-		ctx.shop_open = false
-		ctx.attachments_open = false
-		ctx.respawn_menu_pending = false
-		if ctx.sync_mouse then
-			ctx.sync_mouse()
+		scope.menu_unlocked_by_death = true
+		scope.menu_open = true
+		scope.menu_view = nil
+		scope.shop_open = false
+		scope.attachments_open = false
+		scope.respawn_menu_pending = false
+		if scope.SyncMouse then
+			scope.SyncMouse()
 		end
-		if ctx.render then
-			ctx.render()
+		if scope.Render then
+			scope.Render()
 		end
 	end
 
@@ -68,7 +68,7 @@ function LoadoutDeathFlow.setup(ctx)
 		return false
 	end
 
-	function flow.hide_local_character_gun(character)
+	function flow.HideLocalCharacterGun(character)
 		local gun = character and character:FindFirstChild(CHARACTER_GUN_NAME)
 		if not gun then
 			return
@@ -79,55 +79,55 @@ function LoadoutDeathFlow.setup(ctx)
 		end
 	end
 
-	function flow.is_death_fade_blocking()
-		return (ctx.death_fade_alpha or 0) > 0.02
-			or ctx.respawn_menu_pending == true
-			or ctx.replay_capture_pending == true
-			or ctx.replay_active == true
+	function flow.IsDeathFadeBlocking()
+		return (scope.death_fade_alpha or 0) > 0.02
+			or scope.respawn_menu_pending == true
+			or scope.replay_capture_pending == true
+			or scope.replay_active == true
 	end
 
 	local function reset_active_weapon_on_death()
-		ctx.firing = false
-		if ctx.destroy_all_gun_managers then
-			ctx.destroy_all_gun_managers()
-		elseif ctx.active_gun then
-			ctx.active_gun:set_aiming(false)
-			ctx.active_gun.trigger_held = false
-			ctx.active_gun.equipping = false
-			ctx.active_gun.unequipping = false
-			ctx.active_gun:unequip()
+		scope.firing = false
+		if scope.DestroyAllGunManagers then
+			scope.DestroyAllGunManagers()
+		elseif scope.active_gun then
+			scope.active_gun:SetAiming(false)
+			scope.active_gun.trigger_held = false
+			scope.active_gun.equipping = false
+			scope.active_gun.unequipping = false
+			scope.active_gun:Unequip()
 		end
-		ctx.remotes.WeaponEquip:FireServer(ctx.active_gun_id or "", false)
-		ctx.equipped = false
-		ctx.active_slot = nil
-		ctx.active_gun_id = nil
-		ctx.active_gun = nil
-		ctx.menu_view = nil
-		ctx.shop_open = false
-		ctx.attachments_open = false
-		ctx.preview_attachment = nil
-		ctx.menu_unlocked_by_death = true
+		scope.remotes.WeaponEquip:FireServer(scope.active_gun_id or "", false)
+		scope.equipped = false
+		scope.active_slot = nil
+		scope.active_gun_id = nil
+		scope.active_gun = nil
+		scope.menu_view = nil
+		scope.shop_open = false
+		scope.attachments_open = false
+		scope.preview_attachment = nil
+		scope.menu_unlocked_by_death = true
 	end
 
 	local function show_menu_after_death()
-		if ctx.set_menu_open then
-			ctx.set_menu_open(true)
+		if scope.SetMenuOpen then
+			scope.SetMenuOpen(true)
 			return
 		end
-		if ctx.sync_mouse then
-			ctx.sync_mouse()
+		if scope.SyncMouse then
+			scope.SyncMouse()
 		end
-		if ctx.render then
-			ctx.render()
+		if scope.Render then
+			scope.Render()
 		end
 	end
 
 	local function bind_character(character)
-		flow.hide_local_character_gun(character)
-		if ctx.has_spawned_once then
-			if ctx.replay_active or ctx.replay_capture_pending then
+		flow.HideLocalCharacterGun(character)
+		if scope.has_spawned_once then
+			if scope.replay_active or scope.replay_capture_pending then
 				task.spawn(function()
-					while ctx.replay_active or ctx.replay_capture_pending do
+					while scope.replay_active or scope.replay_capture_pending do
 						task.wait(0.05)
 					end
 					open_respawn_menu()
@@ -138,15 +138,15 @@ function LoadoutDeathFlow.setup(ctx)
 				tween_death_fade(0, RESPAWN_FADE_OUT_STEPS, RESPAWN_FADE_STEP_TIME)
 			end
 		else
-			ctx.has_spawned_once = true
-			if ctx.ui_state_machine then
-				ctx.ui_state_machine.set(ctx, "menu")
+			scope.has_spawned_once = true
+			if scope.ui_flow then
+				scope.ui_flow:Set("menu")
 			end
 		end
 		character.ChildAdded:Connect(function(child)
 			if child.Name == CHARACTER_GUN_NAME then
-				flow.hide_local_character_gun(character)
-				task.defer(flow.hide_local_character_gun, character)
+				flow.HideLocalCharacterGun(character)
+				task.defer(flow.HideLocalCharacterGun, character)
 			end
 		end)
 		character.DescendantAdded:Connect(function(descendant)
@@ -157,10 +157,10 @@ function LoadoutDeathFlow.setup(ctx)
 		local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
 		if humanoid then
 			humanoid.Died:Connect(function()
-				if ctx.ui_state_machine then
-					ctx.ui_state_machine.set(ctx, "dying")
+		if scope.ui_flow then
+			scope.ui_flow:Set("dying")
 				end
-				ctx.respawn_menu_pending = true
+				scope.respawn_menu_pending = true
 				reset_active_weapon_on_death()
 				local function complete_death_sequence()
 					tween_death_fade(1, DEATH_FADE_IN_STEPS, DEATH_FADE_STEP_TIME)
@@ -168,19 +168,19 @@ function LoadoutDeathFlow.setup(ctx)
 				end
 				replay_capture_token += 1
 				local capture_token = replay_capture_token
-				ctx.replay_death_time = os.clock()
-				ctx.replay_capture_pending = ctx.start_death_replay ~= nil
-				if ctx.render then
-					ctx.render()
+				scope.replay_death_time = os.clock()
+				scope.replay_capture_pending = scope.StartDeathReplay ~= nil
+				if scope.Render then
+					scope.Render()
 				end
-				if ctx.start_death_replay then
-					local post_death_seconds = ctx.replay_post_death_seconds or 3
+				if scope.StartDeathReplay then
+					local post_death_seconds = scope.replay_post_death_seconds or 3
 					task.delay(post_death_seconds, function()
-						if replay_capture_token ~= capture_token or not ctx.replay_capture_pending then
+						if replay_capture_token ~= capture_token or not scope.replay_capture_pending then
 							return
 						end
-						ctx.replay_capture_pending = false
-						ctx.start_death_replay(complete_death_sequence)
+						scope.replay_capture_pending = false
+						scope.StartDeathReplay(complete_death_sequence)
 					end)
 				else
 					complete_death_sequence()
@@ -189,10 +189,10 @@ function LoadoutDeathFlow.setup(ctx)
 		end
 	end
 
-	if ctx.player.Character then
-		bind_character(ctx.player.Character)
+	if scope.player.Character then
+		bind_character(scope.player.Character)
 	end
-	ctx.player.CharacterAdded:Connect(bind_character)
+	scope.player.CharacterAdded:Connect(bind_character)
 
 	return flow
 end

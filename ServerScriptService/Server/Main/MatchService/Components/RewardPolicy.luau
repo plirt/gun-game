@@ -1,41 +1,35 @@
 local RewardPolicy = {}
+RewardPolicy.__index = RewardPolicy
 
-function RewardPolicy.new(dependencies)
-	assert(type(dependencies) == "table", "RewardPolicy dependencies are required")
-	assert(type(dependencies.is_player) == "function", "RewardPolicy requires is_player")
-	assert(type(dependencies.is_npc) == "function", "RewardPolicy requires is_npc")
-	assert(dependencies.player_state, "RewardPolicy requires player_state")
-	assert(dependencies.constants, "RewardPolicy requires constants")
-	return {
-		dependencies = dependencies,
-	}
+export type Economy = {
+	AddCash: (self: Economy, player: Player, amount: number, reason: string) -> { success: boolean },
+}
+
+function RewardPolicy.New(economy: Economy, is_player: (Instance) -> boolean, is_npc: (Instance) -> boolean, kill_reward: number, npc_kill_reward: number)
+	return setmetatable({
+		economy = economy,
+		is_player = is_player,
+		is_npc = is_npc,
+		kill_reward = kill_reward,
+		npc_kill_reward = npc_kill_reward,
+	}, RewardPolicy)
 end
 
-function RewardPolicy.award_cash(policy, player, amount: number, reason: string)
-	local dependencies = policy.dependencies
-	if not dependencies.is_player(player) or amount <= 0 then
+function RewardPolicy:AwardCash(player: Player, amount: number, reason: string): boolean
+	if not self.is_player(player) then
 		return false
 	end
-	local cash_state = dependencies.player_state.ensure_player_state(player)
-	cash_state.cash += amount
-	dependencies.player_state.sync_cash_leaderstat(player, cash_state)
-	dependencies.player_state.mark_dirty(player)
-	local shop_updated = dependencies.remotes:FindFirstChild("ShopUpdated")
-	if shop_updated and shop_updated:IsA("RemoteEvent") then
-		shop_updated:FireClient(player, reason, amount, cash_state.cash)
-	end
-	return true
+	return self.economy:AddCash(player, amount, reason).success
 end
 
-function RewardPolicy.award_kill(policy, killer, victim)
-	local dependencies = policy.dependencies
-	if not dependencies.is_player(killer) then
+function RewardPolicy:AwardKill(killer, victim): boolean
+	if not self.is_player(killer) then
 		return false
 	end
-	if dependencies.is_player(victim) then
-		return RewardPolicy.award_cash(policy, killer, dependencies.constants.KILL_CASH_REWARD, "KillReward")
-	elseif dependencies.is_npc(victim) then
-		return RewardPolicy.award_cash(policy, killer, dependencies.constants.NPC_KILL_CASH_REWARD, "NpcKillReward")
+	if self.is_player(victim) then
+		return self:AwardCash(killer, self.kill_reward, "KillReward")
+	elseif self.is_npc(victim) then
+		return self:AwardCash(killer, self.npc_kill_reward, "NpcKillReward")
 	end
 	return false
 end

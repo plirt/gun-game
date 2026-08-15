@@ -1,7 +1,7 @@
 local ReplayTimeline = {}
 ReplayTimeline.__index = ReplayTimeline
 
-function ReplayTimeline.new(samples, requested_death_time, post_death_seconds)
+function ReplayTimeline.New(samples, requested_death_time, post_death_seconds)
 	if type(samples) ~= "table" or #samples < 2 then
 		return nil
 	end
@@ -24,7 +24,7 @@ function ReplayTimeline.new(samples, requested_death_time, post_death_seconds)
 	}, ReplayTimeline)
 end
 
-function ReplayTimeline:get_frame(replay_time)
+function ReplayTimeline:GetFrame(replay_time)
 	local samples = self.samples
 	while self.index < #samples - 1 and samples[self.index + 1].time < replay_time do
 		self.index += 1

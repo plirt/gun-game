@@ -92,26 +92,26 @@ local function ensure_rendering()
 	render_connection = RunService.RenderStepped:Connect(update_feedback)
 end
 
-function HitFeedbackController.set_manager(manager)
+function HitFeedbackController.SetManager(manager)
 	active_manager = manager
 end
 
-function HitFeedbackController.pulse_fire(manager)
+function HitFeedbackController.PulseFire(manager)
 	active_manager = manager or active_manager
 	fire_pulse = 1
 	ensure_rendering()
 end
 
-function HitFeedbackController.pulse_hit()
+function HitFeedbackController.PulseHit()
 	hit_pulse = 1
 	ensure_rendering()
 end
 
-function HitFeedbackController.setup(remotes)
+function HitFeedbackController.Setup(remotes)
 	build_gui()
 	local hit_remote = remotes:WaitForChild("WeaponHitConfirm")
 	hit_remote.OnClientEvent:Connect(function()
-		HitFeedbackController.pulse_hit()
+		HitFeedbackController.PulseHit()
 	end)
 end
 

@@ -1,13 +1,13 @@
 local HitscanDriver = {}
 HitscanDriver.__index = HitscanDriver
 
-function HitscanDriver.new(dependencies)
+function HitscanDriver.New(execution)
 	return setmetatable({
-		dependencies = dependencies,
+		execution = execution,
 	}, HitscanDriver)
 end
 
-function HitscanDriver:validate(actor, action)
+function HitscanDriver:Validate(actor, action)
 	if typeof(action.origin) ~= "Vector3"
 		or type(action.directions) ~= "table"
 		or #action.directions == 0
@@ -15,7 +15,7 @@ function HitscanDriver:validate(actor, action)
 	then
 		return false, "bad_hitscan_action"
 	end
-	local character = actor:get_character()
+	local character = actor:GetCharacter()
 	if not character or not character.Parent then
 		return false, "character_unavailable"
 	end
@@ -28,11 +28,11 @@ function HitscanDriver:validate(actor, action)
 	return true, action
 end
 
-function HitscanDriver:activate(actor, action)
-	local dependencies = self.dependencies
-	local attacker = actor:get_entity()
+function HitscanDriver:Activate(actor, action)
+	local execution = self.execution
+	local attacker = actor:GetEntity()
 	local damaged_humanoids = {}
-	dependencies.event_stream:emit("weapon_activated", {
+	execution.event_stream:Emit("weapon_activated", {
 		actor = attacker,
 		item_id = action.item_id,
 		origin = action.origin,
@@ -43,21 +43,21 @@ function HitscanDriver:activate(actor, action)
 	})
 
 	local damage_dependencies = {
-		npc_hit_data = dependencies.npc_hit_data,
-		get_combat_entity = function(humanoid)
-			return dependencies.combat_authority:get_combat_entity(humanoid)
+		npc_hit_data = execution.npc_hit_data,
+		GetCombatEntity = function(humanoid)
+			return execution.combat_authority:GetCombatEntity(humanoid)
 		end,
-		can_damage = function(source, victim)
-			return dependencies.combat_authority:can_damage(source, victim)
+		CanDamage = function(source, victim)
+			return execution.combat_authority:CanDamage(source, victim)
 		end,
-		record_damage = function(source, humanoid)
-			dependencies.combat_authority:record_damage(source, humanoid)
+		RecordDamage = function(source, humanoid)
+			execution.combat_authority:RecordDamage(source, humanoid)
 		end,
-		record_death = function(humanoid)
-			dependencies.combat_authority:record_death(humanoid)
+		RecordDeath = function(humanoid)
+			execution.combat_authority:RecordDeath(humanoid)
 		end,
-		record_lethal_shot = function(source, humanoid, application, item_id)
-			dependencies.event_stream:emit("lethal_hit", {
+		RecordLethalShot = function(source, humanoid, application, item_id)
+			execution.event_stream:Emit("lethal_hit", {
 				actor = source,
 				humanoid = humanoid,
 				item_id = item_id,
@@ -67,8 +67,8 @@ function HitscanDriver:activate(actor, action)
 				damage = application.damage,
 			})
 		end,
-		record_application = function(source, application, item_id, health_before, health_after)
-			dependencies.event_stream:emit("damage_applied", {
+		RecordApplication = function(source, application, item_id, health_before, health_after)
+			execution.event_stream:Emit("damage_applied", {
 				actor = source,
 				humanoid = application.humanoid,
 				item_id = item_id,
@@ -83,7 +83,7 @@ function HitscanDriver:activate(actor, action)
 	}
 
 	local function apply_results(hit_results)
-		local applications = dependencies.damage_resolver.resolve(
+		local applications = execution.damage_resolver.Resolve(
 			damage_dependencies,
 			attacker,
 			action.origin,
@@ -91,7 +91,7 @@ function HitscanDriver:activate(actor, action)
 			hit_results,
 			damaged_humanoids
 		)
-		dependencies.damage_resolver.apply(
+		execution.damage_resolver.Apply(
 			damage_dependencies,
 			attacker,
 			applications,
@@ -102,8 +102,8 @@ function HitscanDriver:activate(actor, action)
 		end
 	end
 
-	local hit_results = dependencies.hit_scan_service.cast(
-		dependencies.hit_scan_dependencies,
+	local hit_results = execution.hit_scan_service.Cast(
+		execution.hit_scan_dependencies,
 		attacker,
 		action.character,
 		action.origin,

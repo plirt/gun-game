@@ -21,6 +21,8 @@ local VECTOR3_ZERO_FIELDS = {
 	"body_camera_weapon_rotation",
 	"body_camera_weapon_rotation_velocity",
 	"directional_tilt",
+	"ads_front_lead",
+	"ads_front_lead_velocity",
 	"body_camera_position",
 	"body_camera_viewmodel_position",
 }
@@ -45,7 +47,7 @@ local NUMBER_ZERO_FIELDS = {
 	"recoil_fov_velocity",
 }
 
-function GunMotionState.reset(manager)
+function GunMotionState.Reset(manager)
 	for _, field in VECTOR3_ZERO_FIELDS do
 		manager[field] = Vector3.zero
 	end
@@ -64,7 +66,7 @@ function GunMotionState.reset(manager)
 	manager.body_camera_mouse_delta = Vector2.zero
 end
 
-function GunMotionState.ensure(manager)
+function GunMotionState.Ensure(manager)
 	for _, field in VECTOR3_ZERO_FIELDS do
 		manager[field] = manager[field] or Vector3.zero
 	end
@@ -76,7 +78,7 @@ function GunMotionState.ensure(manager)
 	manager.body_camera_mouse_delta = manager.body_camera_mouse_delta or Vector2.zero
 end
 
-function GunMotionState.is_recoil_settled(manager): boolean
+function GunMotionState.IsRecoilSettled(manager): boolean
 	local config = manager.config
 	local position_epsilon = config.recoil_settle_position_epsilon or 0.004
 	local rotation_epsilon = math.rad(config.recoil_settle_rotation_epsilon or 0.08)
