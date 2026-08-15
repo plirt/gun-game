@@ -10,16 +10,42 @@ local ACTION_CONTEXT_NAME = "MovementInputActions"
 local MAX_PENDING_COMMANDS = 120
 local MOVEMENT_COMMANDS_PER_BATCH = 2
 
-local function menu_blocks_movement(scope): boolean
-	return scope.menu_open == true or scope.shop_open == true or scope.attachments_open == true
+type UiFlow = {
+	CanAcceptMovementInput: (self: unknown) -> boolean,
+}
+export type Dependencies = {
+	player: Player,
+	movement_command_remote: RemoteEvent,
+	movement_snapshot_remote: RemoteEvent,
+	run_service: typeof(RunService),
+	user_input_service: typeof(game:GetService("UserInputService")),
+	ui_flow: UiFlow,
+	is_ragdolled: () -> boolean,
+	is_aiming: () -> boolean,
+}
+export type MovementState = {
+	sprinting: boolean,
+	moving: boolean,
+	crouching: boolean,
+	lean_direction: number,
+	motion_velocity: Vector3,
+	predicted_velocity: Vector3,
+	predicted_move_direction: Vector3,
+	vertical_velocity: number,
+	grounded: boolean,
+	prediction_suspended: boolean,
+}
+
+local function menu_blocks_movement(dependencies: Dependencies): boolean
+	return not dependencies.ui_flow:CanAcceptMovementInput()
 end
 
-local function is_ragdolled(scope): boolean
-	return scope.ragdolled == true or scope.player:GetAttribute("ragdolled") == true
+local function is_ragdolled(dependencies: Dependencies): boolean
+	return dependencies.is_ragdolled() or dependencies.player:GetAttribute("ragdolled") == true
 end
 
-local function is_aiming(scope): boolean
-	return scope.active_gun ~= nil and scope.active_gun.aiming == true
+local function is_aiming(dependencies: Dependencies): boolean
+	return dependencies.is_aiming()
 end
 
 local function make_raycast_params(character: Model): RaycastParams
@@ -86,8 +112,8 @@ local function resume_prediction(state)
 	state.prediction_suspended = false
 end
 
-local function refresh_character(scope, state)
-	local character = scope.player.Character
+local function refresh_character(dependencies, state)
+	local character = dependencies.player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if humanoid == state.humanoid and root == state.root then
@@ -113,8 +139,8 @@ local function refresh_character(scope, state)
 	end
 end
 
-local function set_crouching(scope, state, enabled: boolean)
-	if menu_blocks_movement(scope) then
+local function set_crouching(dependencies, state, enabled: boolean)
+	if menu_blocks_movement(dependencies) then
 		enabled = false
 	end
 	state.crouching = enabled
@@ -124,12 +150,12 @@ local function set_crouching(scope, state, enabled: boolean)
 	apply_crouch_height(state)
 end
 
-local function set_sprinting(scope, state, enabled: boolean)
+local function set_sprinting(dependencies, state, enabled: boolean)
 	if state.crouching then
 		state.sprinting = false
 		return
 	end
-	state.sprinting = enabled and not is_aiming(scope) and not menu_blocks_movement(scope)
+	state.sprinting = enabled and not is_aiming(dependencies) and not menu_blocks_movement(dependencies)
 end
 
 local function get_action_context()
@@ -173,19 +199,19 @@ local function get_action_state(action: InputAction?): boolean
 	return ok and value == true
 end
 
-local function bind_movement_actions(scope, state)
+local function bind_movement_actions(dependencies, state)
 	local context = get_action_context()
 	state.sprint_action = create_action(context, "Sprint", {
 		Enum.KeyCode.LeftShift,
 		Enum.KeyCode.RightShift,
 	}, function()
-		set_sprinting(scope, state, true)
+		set_sprinting(dependencies, state, true)
 	end, function()
 		state.sprinting = false
 	end)
 	create_action(context, "Crouch", { Enum.KeyCode.C }, function()
-		if not scope.UserInputService:GetFocusedTextBox() then
-			set_crouching(scope, state, not state.crouching)
+		if not dependencies.user_input_service:GetFocusedTextBox() then
+			set_crouching(dependencies, state, not state.crouching)
 		end
 	end)
 	state.lean_left_action = create_action(context, "LeanLeft", { Enum.KeyCode.Q }, function() end)
@@ -282,15 +308,15 @@ local function reconcile_snapshot(state, payload)
 	state.last_reconciliation_error = (predicted_before - root.Position).Magnitude
 end
 
-local function build_command(scope, state, delta_time)
+local function build_command(dependencies, state, delta_time)
 	local humanoid = state.humanoid
 	local move_direction = humanoid and humanoid.MoveDirection or Vector3.zero
-	if menu_blocks_movement(scope) then
+	if menu_blocks_movement(dependencies) then
 		move_direction = Vector3.zero
 		state.sprinting = false
 		state.lean_direction = 0
 	end
-	local aiming = is_aiming(scope)
+	local aiming = is_aiming(dependencies)
 	if state.crouching or aiming then
 		state.sprinting = false
 	end
@@ -306,8 +332,8 @@ local function build_command(scope, state, delta_time)
 	}
 end
 
-local function predict_and_send(scope, state, command_remote, delta_time)
-	local command = build_command(scope, state, delta_time)
+local function predict_and_send(dependencies, state, command_remote, delta_time)
+	local command = build_command(dependencies, state, delta_time)
 	apply_command(state, command)
 	table.insert(state.pending_commands, command)
 	if #state.pending_commands > MAX_PENDING_COMMANDS then
@@ -328,7 +354,7 @@ local function predict_and_send(scope, state, command_remote, delta_time)
 	end
 end
 
-function MovementController.Setup(scope)
+function MovementController.New(dependencies: Dependencies)
 	local state = {
 		character = nil,
 		humanoid = nil,
@@ -359,43 +385,38 @@ function MovementController.Setup(scope)
 		grounded = false,
 		prediction_suspended = false,
 	}
-	scope.movement_state = state
-	for _, manager in scope.managers do
-		manager.movement_state = state
-	end
-
-	local command_remote = scope.remotes:WaitForChild("MovementCommand")
-	local snapshot_remote = scope.remotes:WaitForChild("MovementSnapshot")
-	snapshot_remote.OnClientEvent:Connect(function(payload)
-		if type(payload) == "table" and not is_ragdolled(scope) and not state.prediction_suspended then
+	local command_remote = dependencies.movement_command_remote
+	local snapshot_remote = dependencies.movement_snapshot_remote
+	local snapshot_connection = snapshot_remote.OnClientEvent:Connect(function(payload)
+		if type(payload) == "table" and not is_ragdolled(dependencies) and not state.prediction_suspended then
 			reconcile_snapshot(state, payload)
 		end
 	end)
 
-	bind_movement_actions(scope, state)
-	scope.player.CharacterAdded:Connect(function()
-		task.defer(refresh_character, scope, state)
+	bind_movement_actions(dependencies, state)
+	local character_connection = dependencies.player.CharacterAdded:Connect(function()
+		task.defer(refresh_character, dependencies, state)
 	end)
-	refresh_character(scope, state)
+	refresh_character(dependencies, state)
 
-	RunService:BindToRenderStep("PvPMovementController", Enum.RenderPriority.Camera.Value + 1, function(delta_time)
-		refresh_character(scope, state)
+	dependencies.run_service:BindToRenderStep("PvPMovementController", Enum.RenderPriority.Camera.Value + 1, function(delta_time)
+		refresh_character(dependencies, state)
 		local humanoid = state.humanoid
 		if not humanoid then
 			state.moving = false
 			return
 		end
-		if is_ragdolled(scope) or humanoid.PlatformStand then
+		if is_ragdolled(dependencies) or humanoid.PlatformStand then
 			suspend_prediction(state)
 			return
 		end
 		resume_prediction(state)
 		apply_jump_lock(humanoid)
 		apply_crouch_height(state)
-		set_sprinting(scope, state, get_action_state(state.sprint_action))
-		local leaning_blocked = menu_blocks_movement(scope)
+		set_sprinting(dependencies, state, get_action_state(state.sprint_action))
+		local leaning_blocked = menu_blocks_movement(dependencies)
 			or state.sprinting
-			or scope.UserInputService:GetFocusedTextBox() ~= nil
+			or dependencies.user_input_service:GetFocusedTextBox() ~= nil
 		if leaning_blocked then
 			state.lean_direction = 0
 		else
@@ -403,14 +424,14 @@ function MovementController.Setup(scope)
 			local lean_right = get_action_state(state.lean_right_action)
 			state.lean_direction = (lean_right and 1 or 0) - (lean_left and 1 or 0)
 		end
-		state.moving = humanoid.MoveDirection.Magnitude > 0.05 and not menu_blocks_movement(scope)
+		state.moving = humanoid.MoveDirection.Magnitude > 0.05 and not menu_blocks_movement(dependencies)
 		humanoid:Move(humanoid.MoveDirection, false)
 
 		state.simulation_accumulator += math.min(delta_time, 0.1)
 		local step = MovementConfig.COMMAND_STEP
 		while state.simulation_accumulator >= step do
 			state.simulation_accumulator -= step
-			predict_and_send(scope, state, command_remote, step)
+			predict_and_send(dependencies, state, command_remote, step)
 		end
 
 		local motion_alpha = 1 - math.exp(-delta_time * 14)
@@ -419,6 +440,20 @@ function MovementController.Setup(scope)
 			state.motion_velocity = Vector3.zero
 		end
 	end)
+	local controller = {}
+	function controller:GetState(): MovementState
+		return state
+	end
+	function controller:Destroy()
+		snapshot_connection:Disconnect()
+		character_connection:Disconnect()
+		dependencies.run_service:UnbindFromRenderStep("PvPMovementController")
+		local action_context = script:FindFirstChild(ACTION_CONTEXT_NAME)
+		if action_context then
+			action_context:Destroy()
+		end
+	end
+	return controller
 end
 
 return MovementController

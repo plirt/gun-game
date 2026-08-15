@@ -33,22 +33,22 @@ local function slot_marker(attachment_type, selected, installed)
 	})
 end
 
-local function attachment_option_card(scope, gun_id, attachment, selected, order)
+local function attachment_option_card(view, gun_id, attachment, selected, order)
 	local data = AttachmentCatalog.DescribeAttachment(attachment)
 	local accent = data.color
 	local text_color = selected and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(245, 245, 245)
 	local muted_color = selected and Color3.fromRGB(45, 45, 45) or Color3.fromRGB(160, 160, 160)
 	local hover_props = nil
-	if not selected and scope.SetAttachmentPreview and scope.ClearAttachmentPreview then
+	if not selected and view.SetAttachmentPreview and view.ClearAttachmentPreview then
 		hover_props = {
 			InputBegan = function(input)
 				if input.UserInputType == Enum.UserInputType.MouseMovement then
-					scope.SetAttachmentPreview(gun_id, attachment.type, attachment.name)
+					view.SetAttachmentPreview(gun_id, attachment.type, attachment.name)
 				end
 			end,
 			InputEnded = function(input)
 				if input.UserInputType == Enum.UserInputType.MouseMovement then
-					scope.ClearAttachmentPreview(gun_id, attachment.type, attachment.name)
+					view.ClearAttachmentPreview(gun_id, attachment.type, attachment.name)
 				end
 			end,
 		}
@@ -72,18 +72,18 @@ local function attachment_option_card(scope, gun_id, attachment, selected, order
 			label("ADS " .. tostring(math.floor(data.score.ads * 100)) .. "   CTRL " .. tostring(math.floor(data.score.control * 100)) .. "   SPR " .. tostring(math.floor(data.score.spread * 100)), 10, muted_color, true),
 		}),
 		button(selected and "ON" or "EQUIP", function()
-			scope.SetWeaponAttachment(gun_id, attachment.type, attachment.name)
+			view.SetWeaponAttachment(gun_id, attachment.type, attachment.name)
 		end, 82, selected, "AttachmentOption", hover_props),
 	})
 end
 
-function UiAttachments.Panel(scope)
-	local gun_id = scope.GetSelectedAttachmentGun and scope.GetSelectedAttachmentGun() or scope.active_gun_id
-	local attachments = gun_id and scope.weapon_attachments[gun_id] or {}
-	local manager = gun_id and scope.managers[gun_id]
-	local guns_folder = scope.ReplicatedStorage:FindFirstChild("Guns")
-	local gun_model = manager and manager.gun_model or (guns_folder and gun_id and guns_folder:FindFirstChild(gun_id))
-	local available = scope.attachment_modifier.GetAvailable(gun_model)
+function UiAttachments.Panel(view)
+	local gun_id = view.GetSelectedAttachmentGun and view.GetSelectedAttachmentGun() or view.active_gun_id
+	local attachments = gun_id and view.GetWeaponAttachments(gun_id) or {}
+	local guns_folder = view.ReplicatedStorage:FindFirstChild("Guns")
+	local gun_model = gun_id and view.GetGunModel(gun_id)
+		or (guns_folder and gun_id and guns_folder:FindFirstChild(gun_id))
+	local available = view.attachment_modifier.GetAvailable(gun_model)
 	local grouped = {}
 	local types = {}
 	for _, attachment in available do
@@ -94,15 +94,14 @@ function UiAttachments.Panel(scope)
 		table.insert(grouped[attachment.type], attachment)
 	end
 	AttachmentCatalog.SortTypes(types)
-	local selected_type = scope.selected_attachment_type or types[1] or "Sight"
+	local selected_type = view.selected_attachment_type or types[1] or "Sight"
 	if selected_type and not grouped[selected_type] then
 		selected_type = types[1] or "Sight"
-		scope.selected_attachment_type = selected_type
 	end
 	local current_name = attachments and attachments[selected_type]
 	local current_label = current_name or "None"
 	local preview_attachments = copy_attachments(attachments)
-	local preview_attachment = scope.preview_attachment
+	local preview_attachment = view.preview_attachment
 	local previewing_attachment = preview_attachment and preview_attachment.gun_id == gun_id
 	if previewing_attachment then
 		preview_attachments[preview_attachment.type] = preview_attachment.name
@@ -110,8 +109,8 @@ function UiAttachments.Panel(scope)
 			current_label = preview_attachment.name
 		end
 	end
-	local loadout = scope.shop_state and scope.shop_state.loadout or {}
-	local weapon_title = gun_id and scope.WeaponName(gun_id) or "No Weapon"
+	local loadout = view.shop_state and view.shop_state.loadout or {}
+	local weapon_title = gun_id and view.WeaponName(gun_id) or "No Weapon"
 	local installed_count = 0
 	for _, attachment_name in attachments or {} do
 		if attachment_name and attachment_name ~= "" then
@@ -132,10 +131,10 @@ function UiAttachments.Panel(scope)
 			h("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 			h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
 			micro_label(slot == 1 and "Primary" or "Secondary", selected and Color3.fromRGB(25, 25, 25) or Color3.fromRGB(170, 170, 170)),
-			label(scope.WeaponName(slot_gun_id), 18, selected and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(245, 245, 245), true),
+			label(view.WeaponName(slot_gun_id), 18, selected and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(245, 245, 245), true),
 			button(selected and "SELECTED" or "EDIT", function()
 				if slot_gun_id and slot_gun_id ~= "" then
-					scope.SetSelectedAttachmentGun(slot_gun_id)
+					view.SetSelectedAttachmentGun(slot_gun_id)
 				end
 			end, 96, selected),
 		}))
@@ -150,7 +149,7 @@ function UiAttachments.Panel(scope)
 		local installed = attachments and attachments[attachment_type] or "None"
 		local selected = attachment_type == selected_type
 		local accent = type_accent(attachment_type)
-		table.insert(slot_children, h("TextButton", { AutoButtonColor = true, Text = "", BackgroundColor3 = selected and Color3.fromRGB(235, 235, 235) or Color3.fromRGB(12, 12, 12), BorderColor3 = selected and accent or Color3.fromRGB(72, 72, 72), BorderSizePixel = 1, Size = UDim2.new(1, 0, 0, 74), LayoutOrder = 10 + index, Activated = function() scope.SetSelectedAttachmentType(attachment_type) end }, {
+		table.insert(slot_children, h("TextButton", { AutoButtonColor = true, Text = "", BackgroundColor3 = selected and Color3.fromRGB(235, 235, 235) or Color3.fromRGB(12, 12, 12), BorderColor3 = selected and accent or Color3.fromRGB(72, 72, 72), BorderSizePixel = 1, Size = UDim2.new(1, 0, 0, 74), LayoutOrder = 10 + index, Activated = function() view.SetSelectedAttachmentType(attachment_type) end }, {
 			h("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 			h("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
 			slot_marker(attachment_type, selected, installed ~= "None"),
@@ -167,7 +166,7 @@ function UiAttachments.Panel(scope)
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 		micro_label(previewing_attachment and "Hover Preview" or "Current Build", Color3.fromRGB(185, 185, 185)),
 		label(weapon_title, 24, Color3.fromRGB(245, 245, 245), true),
-		gun_preview(scope, gun_id, preview_attachments, { size = UDim2.new(1, 0, 0, 170), layout_order = 20, camera_distance = 2.35 }),
+		gun_preview(view, gun_id, preview_attachments, { size = UDim2.new(1, 0, 0, 170), layout_order = 20, camera_distance = 2.35 }),
 		panel({ Size = UDim2.new(1, 0, 0, 100), BackgroundColor3 = Color3.fromRGB(13, 13, 13), BorderColor3 = Color3.fromRGB(55, 55, 55), LayoutOrder = 30 }, {
 			h("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
 			h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -183,14 +182,14 @@ function UiAttachments.Panel(scope)
 		micro_label(selected_type, type_accent(selected_type)),
 		label(current_label, 24, Color3.fromRGB(245, 245, 245), true),
 		button("CLEAR SLOT", function()
-			scope.SetWeaponAttachment(gun_id, selected_type, nil)
+			view.SetWeaponAttachment(gun_id, selected_type, nil)
 		end, 112, current_name == nil),
 	}
 	local option_list_children = {
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	}
 	for index, attachment in grouped[selected_type] or {} do
-		table.insert(option_list_children, attachment_option_card(scope, gun_id, attachment, current_name == attachment.name, 20 + index))
+		table.insert(option_list_children, attachment_option_card(view, gun_id, attachment, current_name == attachment.name, 20 + index))
 	end
 	table.insert(option_children, h("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(0, 0, 0, math.max(#option_list_children - 1, 1) * 94), ScrollBarThickness = 4, Size = UDim2.new(1, 0, 1, -100), LayoutOrder = 30 }, option_list_children))
 	return panel({ Name = "AttachmentWorkbench", Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(4, 4, 4), BorderColor3 = Color3.fromRGB(245, 245, 245) }, {

@@ -20,12 +20,12 @@ type RemoteFolder = Folder & {
 	WeaponReplicate: UnreliableRemoteEvent,
 }
 
-type ProjectilePresentation = {
+export type Dependencies = {
 	player: Player,
 	remotes: RemoteFolder,
-	replay_active: boolean?,
-	apply_suppression: ((number, Vector3?) -> ())?,
-	record_replay_shot: ((Instance, string, Vector3, Vector3, any) -> ())?,
+	is_replay_active: () -> boolean,
+	apply_suppression: (number, Vector3?) -> (),
+	record_replay_shot: (Instance, string, Vector3, Vector3, unknown) -> (),
 }
 
 local function get_config(gun_name: string)
@@ -97,11 +97,11 @@ local function get_shooter_exclusion(shooter: Instance): Instance?
 	return nil
 end
 
-local function apply_near_miss_suppression(scope: ProjectilePresentation, shooter: Instance, origin: Vector3, direction: Vector3, config)
-	if not scope.ApplySuppression then
+local function apply_near_miss_suppression(dependencies: Dependencies, shooter: Instance, origin: Vector3, direction: Vector3, config)
+	if not dependencies.apply_suppression then
 		return
 	end
-	local character = scope.player.Character
+	local character = dependencies.player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local focus = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
 	if not humanoid or humanoid.Health <= 0 or not focus or not focus:IsA("BasePart") then
@@ -140,7 +140,7 @@ local function apply_near_miss_suppression(scope: ProjectilePresentation, shoote
 		0,
 		1
 	)
-	scope.ApplySuppression(strength, unit_direction)
+	dependencies.apply_suppression(strength, unit_direction)
 end
 
 local function play_shoot_sound(gun: Instance?)
@@ -160,13 +160,13 @@ local function play_shoot_sound(gun: Instance?)
 	end)
 end
 
-local function process_shot(scope: ProjectilePresentation, shot)
-	if scope.replay_active then
+local function process_shot(dependencies: Dependencies, shot)
+	if dependencies.is_replay_active() then
 		return
 	end
 	local shooter = shot[1]
 	local gun_name = shot[2]
-	if shooter == scope.player then
+	if shooter == dependencies.player then
 		return
 	end
 	if typeof(shooter) ~= "Instance" or type(gun_name) ~= "string" then
@@ -216,10 +216,10 @@ local function process_shot(scope: ProjectilePresentation, shot)
 		return
 	end
 	for _, direction in directions do
-		if scope.RecordReplayShot then
-			scope.RecordReplayShot(shooter, gun_name, origin, direction.Unit, config)
+		if dependencies.record_replay_shot then
+			dependencies.record_replay_shot(shooter, gun_name, origin, direction.Unit, config)
 		end
-		apply_near_miss_suppression(scope, shooter, origin, direction, config)
+		apply_near_miss_suppression(dependencies, shooter, origin, direction, config)
 	end
 	Visualizer:ShowMuzzleFlash(muzzle_attachment, config, muzzle_cframe or CFrame.new(origin))
 	if play_sound ~= false then
@@ -230,7 +230,7 @@ local function process_shot(scope: ProjectilePresentation, shot)
 	end
 end
 
-function RemoteProjectileController.Setup(scope: ProjectilePresentation)
+function RemoteProjectileController.New(dependencies: Dependencies)
 	local pending_shots = {}
 	local next_shot_index = 1
 	local processing_scheduled = false
@@ -258,7 +258,7 @@ function RemoteProjectileController.Setup(scope: ProjectilePresentation)
 	process_pending_shots = function()
 		local processed = 0
 		while processed < MAX_SHOTS_PER_FRAME and next_shot_index <= #pending_shots do
-			process_shot(scope, pending_shots[next_shot_index])
+			process_shot(dependencies, pending_shots[next_shot_index])
 			next_shot_index += 1
 			processed += 1
 		end
@@ -278,7 +278,7 @@ function RemoteProjectileController.Setup(scope: ProjectilePresentation)
 		end
 	end
 
-	scope.remotes:WaitForChild("WeaponReplicate").OnClientEvent:Connect(function(payload_or_shooter, gun_name, origin, direction_payload, play_sound)
+	local replicate_connection = dependencies.remotes:WaitForChild("WeaponReplicate").OnClientEvent:Connect(function(payload_or_shooter, gun_name, origin, direction_payload, play_sound)
 		if type(payload_or_shooter) == "table" then
 			if #payload_or_shooter == 0 or #payload_or_shooter > MAX_NETWORK_BATCH_SIZE then
 				return
@@ -292,5 +292,11 @@ function RemoteProjectileController.Setup(scope: ProjectilePresentation)
 		end
 		enqueue_shot({ payload_or_shooter, gun_name, origin, direction_payload, play_sound })
 	end)
+	return {
+		Destroy = function()
+			replicate_connection:Disconnect()
+		end,
+	}
 end
+
 return RemoteProjectileController

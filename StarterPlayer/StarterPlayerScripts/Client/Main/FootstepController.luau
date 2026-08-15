@@ -2,6 +2,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FootstepModule = require(ReplicatedStorage.Modules.Client.Packages.FootstepModule)
 
+export type MovementState = {
+	crouching: boolean,
+	sprinting: boolean,
+	motion_velocity: Vector3,
+	predicted_move_direction: Vector3,
+}
+export type Dependencies = {
+	player: Player,
+	run_service: typeof(game:GetService("RunService")),
+	get_movement_state: () -> MovementState?,
+}
+
 local FootstepController = {}
 
 local MIN_MOVE_SPEED = 2.5
@@ -71,8 +83,8 @@ local function mute_default_character_sounds(character: Model?)
 	table.insert(state.default_sound_connections, character.DescendantAdded:Connect(mute_default_sound))
 end
 
-local function get_interval(scope, speed: number): number
-	local movement_state = scope.movement_state
+local function get_interval(dependencies, speed: number): number
+	local movement_state = dependencies.get_movement_state()
 	if movement_state and movement_state.crouching then
 		return CROUCH_INTERVAL
 	end
@@ -83,8 +95,8 @@ local function get_interval(scope, speed: number): number
 	return WALK_INTERVAL + (SPRINT_INTERVAL - WALK_INTERVAL) * speed_alpha
 end
 
-local function get_character_motion(scope, root: BasePart): (number, boolean)
-	local movement_state = scope.movement_state
+local function get_character_motion(dependencies, root: BasePart): (number, boolean)
+	local movement_state = dependencies.get_movement_state()
 	if movement_state and typeof(movement_state.motion_velocity) == "Vector3" then
 		local velocity = movement_state.motion_velocity
 		local horizontal_velocity = Vector3.new(velocity.X, 0, velocity.Z)
@@ -156,8 +168,8 @@ local function set_character(character: Model?)
 	mute_default_character_sounds(character)
 end
 
-local function refresh_character(scope)
-	local character = scope.player.Character
+local function refresh_character(dependencies)
+	local character = dependencies.player.Character
 	if character ~= state.character then
 		set_character(character)
 		return
@@ -167,13 +179,13 @@ local function refresh_character(scope)
 	end
 end
 
-function FootstepController.Setup(scope)
-	scope.player.CharacterAdded:Connect(set_character)
+function FootstepController.New(dependencies: Dependencies)
+	local character_connection = dependencies.player.CharacterAdded:Connect(set_character)
 
-	set_character(scope.player.Character)
+	set_character(dependencies.player.Character)
 
-	scope.RunService.RenderStepped:Connect(function(delta_time)
-		refresh_character(scope)
+	local render_connection = dependencies.run_service.RenderStepped:Connect(function(delta_time)
+		refresh_character(dependencies)
 		local humanoid = state.humanoid
 		local root = state.root
 		if not humanoid or not root or humanoid.Health <= 0 then
@@ -185,12 +197,12 @@ function FootstepController.Setup(scope)
 			state.elapsed = 0
 			return
 		end
-		local speed, moving = get_character_motion(scope, root)
+		local speed, moving = get_character_motion(dependencies, root)
 		if speed < MIN_MOVE_SPEED or not moving then
 			state.elapsed = 0
 			return
 		end
-		local interval = get_interval(scope, speed)
+		local interval = get_interval(dependencies, speed)
 		state.elapsed += delta_time
 		if state.last_material ~= floor_material then
 			state.elapsed = math.max(state.elapsed, interval)
@@ -201,6 +213,14 @@ function FootstepController.Setup(scope)
 			play_step(root, floor_material)
 		end
 	end)
+	local controller = {}
+	function controller:Destroy()
+		character_connection:Disconnect()
+		render_connection:Disconnect()
+		clear_default_sound_connections()
+		clear_sound_pool()
+	end
+	return controller
 end
 
 return FootstepController

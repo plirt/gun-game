@@ -4,13 +4,13 @@ InputActions.__index = InputActions
 export type InputAction = "Reload" | "CommandTarget" | "Fire" | "Aim"
 export type InputPhase = "Pressed" | "Released"
 export type WeaponInputConsumer = {
-	CanAcceptInput: (self: any) -> boolean,
-	Reload: (self: any) -> boolean,
-	CommandTarget: (self: any) -> boolean,
-	BeginFire: (self: any) -> boolean,
-	EndFire: (self: any) -> (),
-	BeginAim: (self: any) -> boolean,
-	EndAim: (self: any) -> (),
+	CanAcceptInput: (WeaponInputConsumer) -> boolean,
+	Reload: (WeaponInputConsumer) -> boolean,
+	CommandTarget: (WeaponInputConsumer) -> boolean,
+	BeginFire: (WeaponInputConsumer) -> boolean,
+	EndFire: (WeaponInputConsumer) -> (),
+	BeginAim: (WeaponInputConsumer) -> boolean,
+	EndAim: (WeaponInputConsumer) -> (),
 }
 
 function InputActions.New(

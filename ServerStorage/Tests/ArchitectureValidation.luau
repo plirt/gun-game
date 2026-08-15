@@ -1,7 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local Main = ServerScriptService.Server.Main
+local ClientMain = StarterPlayer.StarterPlayerScripts.Client.Main
 local ReticleData = require(ReplicatedStorage.Data.ReticleData)
 local AttachmentCatalog = require(ReplicatedStorage.Modules.Shared.AttachmentCatalog)
 local AttachmentEffects = require(ReplicatedStorage.Modules.Shared.AttachmentEffects)
@@ -104,6 +106,18 @@ local function test_architecture_boundaries()
 	expect(type(PlayerState.AssignLoadout) == "function", "loadout changes must use the invariant-checking domain API")
 	expect(type(PlayerState.PackOwnedItem) == "function", "backpack changes must use the invariant-checking domain API")
 	expect(type(PlayerState.ConfigureOwnedAttachment) == "function", "attachment changes must use the invariant-checking domain API")
+
+	local client_source = ClientMain.Source
+	for _, forbidden in { "BindFacade", "BindScope", "mutable_state_keys", "local application", "bind_scope" } do
+		expect(not string.find(client_source, forbidden, 1, true), "client composition must not use " .. forbidden)
+	end
+	expect(ClientMain:FindFirstChild("UiFlowState") ~= nil, "UI flow must have a focused state owner")
+	expect(ClientMain:FindFirstChild("WeaponSession") ~= nil, "weapon lifecycle must have a focused state owner")
+	expect(ClientMain:FindFirstChild("ShopState") ~= nil, "shop presentation state must have a focused owner")
+	expect(
+		ReplicatedStorage.Modules.Shared.Framework:FindFirstChild("StateStore") == nil,
+		"unused generic application state store must be removed"
+	)
 end
 
 function ArchitectureValidation.Run()

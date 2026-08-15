@@ -19,6 +19,20 @@ local ReplayProjectilePlayer = require(script.Components.ReplayProjectilePlayer)
 local ReplaySoundPlayer = require(script.Components.ReplaySoundPlayer)
 local ReplayVisibilityController = require(script.Components.ReplayVisibilityController)
 
+export type ReplayState = {
+	active: boolean,
+	capture_pending: boolean,
+	death_time: number?,
+}
+export type Dependencies = {
+	player: Player,
+	replay_camera_remote: RemoteEvent,
+	death_replay_data_remote: RemoteEvent,
+	ui_flow: { IsMenuOpen: (self: unknown) -> boolean },
+	weapon_session: { IsEquipped: (self: unknown) -> boolean },
+	render: () -> (),
+}
+
 local DeathReplayController = {}
 
 local REPLAY_SECONDS = 4
@@ -203,7 +217,13 @@ local function apply_snapshot_state(replay_model, first_state, second_state, alp
 	ReplaySnapshotCodec.Apply(replay_model, first_state, second_state, alpha)
 end
 
-function DeathReplayController.Setup(scope)
+function DeathReplayController.New(dependencies: Dependencies)
+	local controller = {}
+	local state: ReplayState = {
+		active = false,
+		capture_pending = false,
+		death_time = nil,
+	}
 	local samples = RingBuffer.New(MAX_SAMPLES)
 	local templates = {}
 	local source_template_ids = setmetatable({}, { __mode = "k" })
@@ -234,30 +254,29 @@ function DeathReplayController.Setup(scope)
 	local pending_lethal_data = nil
 	local active_kill_data = nil
 	local previous_camera_state = nil
-	scope.replay_post_death_seconds = POST_DEATH_SECONDS
-	local gui, header, skip_button = create_replay_gui(scope.player:WaitForChild("PlayerGui"))
-	local replay_camera_remote = scope.remotes:WaitForChild("ReplayCameraSnapshot")
-	local death_replay_data_remote = scope.remotes:WaitForChild("DeathReplayData")
+	local gui, header, skip_button = create_replay_gui(dependencies.player:WaitForChild("PlayerGui"))
+	local replay_camera_remote = dependencies.replay_camera_remote
+	local death_replay_data_remote = dependencies.death_replay_data_remote
 
 	local function sanitize_lethal_data(payload)
 		return ReplayLethalDataCodec.Sanitize(payload, MAX_POV_SAMPLES, 256)
 	end
 
-	death_replay_data_remote.OnClientEvent:Connect(function(payload)
+	local data_connection = death_replay_data_remote.OnClientEvent:Connect(function(payload)
 		local lethal_data = sanitize_lethal_data(payload)
 		if not lethal_data then
 			return
 		end
-		if scope.replay_active then
+		if state.active then
 			active_kill_data = lethal_data
 		else
 			pending_lethal_data = lethal_data
 		end
 	end)
 
-	scope.RecordReplayShot = function(shooter, gun_name, origin, direction, config)
-		if scope.replay_active
-			or scope.menu_open
+	function controller:RecordShot(shooter, gun_name, origin, direction, config)
+		if state.active
+			or dependencies.ui_flow:IsMenuOpen()
 			or typeof(origin) ~= "Vector3"
 			or typeof(direction) ~= "Vector3"
 			or direction.Magnitude <= 0
@@ -351,7 +370,7 @@ function DeathReplayController.Setup(scope)
 	end
 
 	local function record_sound_event(sound)
-		if scope.replay_active
+		if state.active
 			or not sound.Parent
 			or is_replay_instance(sound)
 		then
@@ -387,7 +406,7 @@ function DeathReplayController.Setup(scope)
 	end
 
 	local function finish_recorded_sound(sound)
-		if scope.replay_active then
+		if state.active then
 			return
 		end
 		local event = active_recorded_sounds[sound]
@@ -404,7 +423,7 @@ function DeathReplayController.Setup(scope)
 		local connections = {}
 		sound_connections[sound] = connections
 		local function handle_started()
-			if scope.replay_active then
+			if state.active then
 				if muted_live_sounds[sound] == nil then
 					muted_live_sounds[sound] = sound.Volume
 				end
@@ -483,7 +502,7 @@ function DeathReplayController.Setup(scope)
 	end
 
 	local function seed_playing_sounds()
-		if scope.replay_active then
+		if state.active then
 			return
 		end
 		for sound in sound_connections do
@@ -686,7 +705,7 @@ function DeathReplayController.Setup(scope)
 			return
 		end
 		camera.CameraType = Enum.CameraType.Custom
-		local character = scope.player.Character
+		local character = dependencies.player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			camera.CameraSubject = humanoid
@@ -700,11 +719,11 @@ function DeathReplayController.Setup(scope)
 	end
 
 	local function finish_replay()
-		if not scope.replay_active then
+		if not state.active then
 			return
 		end
 		replay_token += 1
-		scope.replay_active = false
+		state.active = false
 		gui.Enabled = false
 		if playback_connection then
 			playback_connection:Disconnect()
@@ -875,9 +894,12 @@ function DeathReplayController.Setup(scope)
 		end
 	end
 
-	scope.SkipDeathReplay = finish_replay
-	scope.StartDeathReplay = function(on_complete)
-		if scope.replay_active then
+	function controller:Skip()
+		finish_replay()
+	end
+
+	function controller:Start(on_complete)
+		if state.active then
 			finish_replay()
 		end
 		if samples:Size() < 2 then
@@ -887,7 +909,7 @@ function DeathReplayController.Setup(scope)
 			return false
 		end
 
-		local timeline = ReplayTimeline.New(samples:Values(), scope.replay_death_time, POST_DEATH_SECONDS)
+		local timeline = ReplayTimeline.New(samples:Values(), state.death_time, POST_DEATH_SECONDS)
 		if not timeline then
 			if on_complete then
 				task.defer(on_complete)
@@ -922,13 +944,11 @@ function DeathReplayController.Setup(scope)
 
 		replay_token += 1
 		local token = replay_token
-		scope.replay_active = true
-		scope.replay_capture_pending = false
+		state.active = true
+		state.capture_pending = false
 		completion_callback = on_complete
 		gui.Enabled = true
-		if scope.Render then
-			scope.Render()
-		end
+		dependencies.render()
 		previous_camera_state = {
 			subject = camera.CameraSubject,
 			fov = camera.FieldOfView,
@@ -961,7 +981,7 @@ function DeathReplayController.Setup(scope)
 
 		local started_at = os.clock()
 		playback_connection = RunService.Heartbeat:Connect(function()
-			if replay_token ~= token or not scope.replay_active then
+			if replay_token ~= token or not state.active then
 				return
 			end
 			local elapsed = os.clock() - started_at
@@ -993,27 +1013,27 @@ function DeathReplayController.Setup(scope)
 
 	monitor_sound_root(workspace)
 	monitor_sound_root(SoundService)
-	monitor_sound_root(scope.player:WaitForChild("PlayerGui"))
+	monitor_sound_root(dependencies.player:WaitForChild("PlayerGui"))
 	seed_playing_sounds()
 
-	skip_button.Activated:Connect(function()
-		if scope.replay_active then
+	local skip_connection = skip_button.Activated:Connect(function()
+		if state.active then
 			finish_replay()
 		end
 	end)
 
-	UserInputService.InputBegan:Connect(function(input)
-		if scope.replay_active and input.KeyCode == Enum.KeyCode.Space then
+	local input_connection = UserInputService.InputBegan:Connect(function(input)
+		if state.active and input.KeyCode == Enum.KeyCode.Space then
 			finish_replay()
 		end
 	end)
 
-	RunService.Heartbeat:Connect(function(delta_time)
-		local capture_pending = scope.replay_capture_pending == true
-		if scope.replay_active or (scope.menu_open and not capture_pending) then
+	local heartbeat_connection = RunService.Heartbeat:Connect(function(delta_time)
+		local capture_pending = state.capture_pending == true
+		if state.active or (dependencies.ui_flow:IsMenuOpen() and not capture_pending) then
 			return
 		end
-		local character = scope.player.Character
+		local character = dependencies.player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local camera = workspace.CurrentCamera
 		if not camera or (not capture_pending and (not humanoid or humanoid.Health <= 0)) then
@@ -1042,7 +1062,7 @@ function DeathReplayController.Setup(scope)
 			end
 		end
 
-		if not capture_pending and not scope.equipped then
+		if not capture_pending and not dependencies.weapon_session:IsEquipped() then
 			return
 		end
 		record_accumulator += delta_time
@@ -1066,6 +1086,36 @@ function DeathReplayController.Setup(scope)
 			end
 		end
 	end)
+	function controller:IsActive(): boolean
+		return state.active
+	end
+
+	function controller:IsCapturePending(): boolean
+		return state.capture_pending
+	end
+
+	function controller:SetCapturePending(value: boolean)
+		state.capture_pending = value == true
+	end
+
+	function controller:SetDeathTime(death_time: number)
+		state.death_time = death_time
+	end
+
+	function controller:GetPostDeathSeconds(): number
+		return POST_DEATH_SECONDS
+	end
+
+	function controller:Destroy()
+		finish_replay()
+		data_connection:Disconnect()
+		skip_connection:Disconnect()
+		input_connection:Disconnect()
+		heartbeat_connection:Disconnect()
+		gui:Destroy()
+	end
+
+	return controller
 end
 
 return DeathReplayController

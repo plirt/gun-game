@@ -1,183 +1,223 @@
-local LoadoutMenuController = {}
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local function render(scope)
-	if scope.Render then
-		scope.Render()
-	end
+local UiFlowStateModule = require(script.Parent.UiFlowState)
+local WeaponSessionModule = require(script.Parent.WeaponSession)
+
+type MenuView = UiFlowStateModule.MenuView
+type WeaponSession = WeaponSessionModule.WeaponSession
+type AttachmentPreview = {
+	gun_id: string,
+	type: string,
+	name: string,
+}
+export type Dependencies = {
+	ui_flow: {
+		SetMenuOpen: (self: unknown, boolean) -> boolean,
+		IsMenuOpen: (self: unknown) -> boolean,
+		OpenMenuView: (self: unknown, MenuView) -> boolean,
+		AreAttachmentsOpen: (self: unknown) -> boolean,
+		CloseShop: (self: unknown) -> (),
+		CloseAttachments: (self: unknown) -> (),
+	},
+	weapon_session: WeaponSession,
+	loadout_state: {
+		GetSnapshot: (self: unknown) -> { loadout: { [number]: string }? }?,
+		SetStatus: (self: unknown, string) -> (),
+		WeaponName: (self: unknown, string?) -> string,
+		Request: (self: unknown, string?, unknown?) -> (),
+	},
+	drag_controller: {
+		Cancel: (self: unknown) -> (),
+		Clear: (self: unknown) -> (),
+	},
+	attachment_modifier: { CanAttach: (Instance?, string) -> boolean },
+	unequip_utility: () -> (),
+	sync_mouse: () -> (),
+	render: () -> (),
+}
+
+local LoadoutMenuController = {}
+LoadoutMenuController.__index = LoadoutMenuController
+
+function LoadoutMenuController.New(dependencies: Dependencies)
+	return setmetatable({
+		dependencies = dependencies,
+		selected_attachment_gun_id = nil,
+		selected_attachment_type = nil,
+		preview_attachment = nil :: AttachmentPreview?,
+	}, LoadoutMenuController)
 end
 
-function LoadoutMenuController.Setup(scope)
-	function scope.SetSelectedAttachmentGun(gun_id)
-		scope.selected_attachment_gun_id = gun_id
-		render(scope)
+function LoadoutMenuController:Render()
+	self.dependencies.render()
+end
+
+function LoadoutMenuController:SetSelectedAttachmentGun(gun_id: string?)
+	self.selected_attachment_gun_id = gun_id
+	self:Render()
+end
+
+function LoadoutMenuController:SetSelectedAttachmentType(attachment_type: string?)
+	self.selected_attachment_type = attachment_type
+	self:Render()
+end
+
+function LoadoutMenuController:GetSelectedAttachmentType(): string?
+	return self.selected_attachment_type
+end
+
+function LoadoutMenuController:SetAttachmentPreview(gun_id, attachment_type, attachment_name)
+	self.preview_attachment = {
+		gun_id = gun_id,
+		type = attachment_type,
+		name = attachment_name,
+	}
+	self:Render()
+end
+
+function LoadoutMenuController:ClearAttachmentPreview(gun_id, attachment_type, attachment_name)
+	local preview = self.preview_attachment
+	if not preview then
+		return
+	end
+	if gun_id and preview.gun_id ~= gun_id then
+		return
+	end
+	if attachment_type and preview.type ~= attachment_type then
+		return
+	end
+	if attachment_name and preview.name ~= attachment_name then
+		return
+	end
+	self.preview_attachment = nil
+	self:Render()
+end
+
+function LoadoutMenuController:GetAttachmentPreview()
+	return self.preview_attachment
+end
+
+function LoadoutMenuController:GetSelectedAttachmentGun(): string?
+	local weapon_session = self.dependencies.weapon_session
+	if self.selected_attachment_gun_id and self.selected_attachment_gun_id ~= "" then
+		return self.selected_attachment_gun_id
+	end
+	local active_gun_id = weapon_session:GetActiveGunId()
+	if active_gun_id and active_gun_id ~= "" then
+		return active_gun_id
+	end
+	local snapshot = self.dependencies.loadout_state:GetSnapshot()
+	local loadout = snapshot and snapshot.loadout
+	if not loadout then
+		return nil
+	end
+	return loadout[1] ~= "" and loadout[1] or loadout[2]
+end
+
+function LoadoutMenuController:SetWeaponAttachment(gun_id, attachment_type, attachment_name)
+	local dependencies = self.dependencies
+	local weapon_session = dependencies.weapon_session
+	self:ClearAttachmentPreview(gun_id, attachment_type)
+	if not gun_id or gun_id == "" then
+		dependencies.loadout_state:SetStatus("Equip or select a gun first.")
+		self:Render()
+		return
 	end
 
-	function scope.SetSelectedAttachmentType(attachment_type)
-		scope.selected_attachment_type = attachment_type
-		render(scope)
-	end
-
-	function scope.SetAttachmentPreview(gun_id, attachment_type, attachment_name)
-		scope.preview_attachment = {
-			gun_id = gun_id,
-			type = attachment_type,
-			name = attachment_name,
-		}
-		render(scope)
-	end
-
-	function scope.ClearAttachmentPreview(gun_id, attachment_type, attachment_name)
-		local preview = scope.preview_attachment
-		if not preview then
+	local gun_model = weapon_session:GetGunModel(gun_id) or ReplicatedStorage.Guns:FindFirstChild(gun_id)
+	if attachment_name and attachment_name ~= "" then
+		if not dependencies.attachment_modifier.CanAttach(gun_model, attachment_name) then
+			dependencies.loadout_state:SetStatus(
+				dependencies.loadout_state:WeaponName(gun_id)
+					.. " is missing the mount for "
+					.. attachment_name
+					.. "."
+			)
+			self:Render()
 			return
 		end
-		if gun_id and preview.gun_id ~= gun_id then
+		if not weapon_session:ConfigureAttachment(gun_id, attachment_type, attachment_name) then
+			dependencies.loadout_state:SetStatus(
+				dependencies.loadout_state:WeaponName(gun_id)
+					.. " is missing the mount for "
+					.. attachment_name
+					.. "."
+			)
+			self:Render()
 			return
 		end
-		if attachment_type and preview.type ~= attachment_type then
-			return
-		end
-		if attachment_name and preview.name ~= attachment_name then
-			return
-		end
-		scope.preview_attachment = nil
-		render(scope)
+		dependencies.loadout_state:SetStatus(
+			attachment_name .. " mounted on " .. dependencies.loadout_state:WeaponName(gun_id) .. "."
+		)
+	else
+		weapon_session:ConfigureAttachment(gun_id, attachment_type, nil)
+		dependencies.loadout_state:SetStatus(
+			attachment_type .. " removed from " .. dependencies.loadout_state:WeaponName(gun_id) .. "."
+		)
 	end
 
-	function scope.GetSelectedAttachmentGun()
-		if scope.selected_attachment_gun_id and scope.selected_attachment_gun_id ~= "" then
-			return scope.selected_attachment_gun_id
-		end
-		if scope.active_gun_id and scope.active_gun_id ~= "" then
-			return scope.active_gun_id
-		end
-		local loadout = scope.shop_state and scope.shop_state.loadout
-		if not loadout then
-			return nil
-		end
-		return loadout[1] ~= "" and loadout[1] or loadout[2]
+	dependencies.loadout_state:Request("SetAttachment", {
+		gun_id = gun_id,
+		attachment_type = attachment_type,
+		attachment_name = attachment_name,
+	})
+end
+
+function LoadoutMenuController:StopMenuBlockedActions()
+	self.dependencies.unequip_utility()
+	self.dependencies.weapon_session:StopActiveInput()
+end
+
+function LoadoutMenuController:SetMenuOpen(value: boolean)
+	local dependencies = self.dependencies
+	if not dependencies.ui_flow:SetMenuOpen(value) then
+		return
 	end
-
-	function scope.SetWeaponAttachment(gun_id, attachment_type, attachment_name)
-		scope.ClearAttachmentPreview(gun_id, attachment_type)
-		if not gun_id or gun_id == "" then
-			scope.status_message = "Equip or select a gun first."
-			render(scope)
-			return
-		end
-
-		scope.weapon_attachments[gun_id] = scope.weapon_attachments[gun_id] or {}
-		local manager = scope.managers[gun_id]
-		local gun_model = manager and manager.gun_model or scope.ReplicatedStorage.Guns:FindFirstChild(gun_id)
-		if attachment_name and attachment_name ~= "" then
-			if not scope.attachment_modifier.CanAttach(gun_model, attachment_name) then
-				scope.status_message = scope.WeaponName(gun_id) .. " is missing the mount for " .. attachment_name .. "."
-				render(scope)
-				return
-			end
-			if manager and not manager:SetAttachment(attachment_type, attachment_name) then
-				scope.status_message = scope.WeaponName(gun_id) .. " is missing the mount for " .. attachment_name .. "."
-				render(scope)
-				return
-			end
-			scope.weapon_attachments[gun_id][attachment_type] = attachment_name
-			scope.status_message = attachment_name .. " mounted on " .. scope.WeaponName(gun_id) .. "."
-		else
-			scope.weapon_attachments[gun_id][attachment_type] = nil
-			if manager then
-				manager:RemoveAttachment(attachment_type)
-			end
-			scope.status_message = attachment_type .. " removed from " .. scope.WeaponName(gun_id) .. "."
-		end
-
-		if scope.RequestState then
-			scope.RequestState("SetAttachment", {
-				gun_id = gun_id,
-				attachment_type = attachment_type,
-				attachment_name = attachment_name,
-			})
-		else
-			render(scope)
-		end
+	if dependencies.ui_flow:IsMenuOpen() then
+		self:StopMenuBlockedActions()
+	else
+		self.selected_attachment_gun_id = nil
+		self.selected_attachment_type = nil
+		self.preview_attachment = nil
+		dependencies.drag_controller:Clear()
 	end
+	dependencies.sync_mouse()
+	self:Render()
+end
 
-	local function stop_menu_blocked_actions()
-		if scope.UnequipGrenade then
-			scope.UnequipGrenade()
-		end
-		if scope.active_gun then
-			scope.active_gun:EndFire()
-			scope.active_gun:EndAim()
-		end
+function LoadoutMenuController:OpenMenuView(view: MenuView)
+	local dependencies = self.dependencies
+	if not dependencies.ui_flow:OpenMenuView(view) then
+		return
 	end
+	if dependencies.ui_flow:AreAttachmentsOpen() then
+		self.selected_attachment_gun_id = self:GetSelectedAttachmentGun()
+	end
+	self:StopMenuBlockedActions()
+	dependencies.sync_mouse()
+	self:Render()
+end
 
-	function scope.SetMenuOpen(value)
-		local should_open = value == true
-		if should_open and not scope.menu_unlocked_by_death then
-			return
-		end
-		if scope.ui_flow then
-			scope.ui_flow:Set(should_open and "menu" or "alive")
-		end
-		scope.menu_open = should_open
-		if scope.menu_open then
-			stop_menu_blocked_actions()
-		else
-			scope.menu_unlocked_by_death = false
-			scope.menu_view = nil
-			scope.shop_open = false
-			scope.attachments_open = false
-			scope.ClearDragGhost()
-			scope.dragging = nil
-		end
-		scope.SyncMouse()
-		render(scope)
+function LoadoutMenuController:SetShopOpen(value: boolean)
+	if value == true then
+		self:OpenMenuView("inventory")
+		return
 	end
+	self.dependencies.ui_flow:CloseShop()
+	self.dependencies.drag_controller:Clear()
+	self.dependencies.sync_mouse()
+	self:Render()
+end
 
-	function scope.OpenMenuView(view)
-		if not scope.menu_unlocked_by_death then
-			return
-		end
-		scope.menu_open = true
-		scope.menu_view = view
-		scope.shop_open = view == "shop" or view == "inventory"
-		scope.attachments_open = view == "attachments"
-		if scope.attachments_open then
-			scope.selected_attachment_gun_id = scope.GetSelectedAttachmentGun()
-		end
-		stop_menu_blocked_actions()
-		scope.SyncMouse()
-		render(scope)
+function LoadoutMenuController:SetAttachmentsOpen(value: boolean)
+	if value == true then
+		self:OpenMenuView("attachments")
+		return
 	end
-
-	function scope.SetShopOpen(value)
-		if value == true then
-			if scope.menu_unlocked_by_death then
-				scope.OpenMenuView("inventory")
-			end
-			return
-		end
-		scope.menu_view = nil
-		scope.shop_open = false
-		scope.ClearDragGhost()
-		scope.dragging = nil
-		scope.SyncMouse()
-		render(scope)
-	end
-
-	function scope.SetAttachmentsOpen(value)
-		if value == true then
-			if scope.menu_unlocked_by_death then
-				scope.OpenMenuView("attachments")
-			end
-			return
-		end
-		scope.menu_view = nil
-		scope.attachments_open = false
-		scope.preview_attachment = nil
-		scope.SyncMouse()
-		render(scope)
-	end
+	self.dependencies.ui_flow:CloseAttachments()
+	self.preview_attachment = nil
+	self.dependencies.sync_mouse()
+	self:Render()
 end
 
 return LoadoutMenuController

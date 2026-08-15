@@ -1,58 +1,85 @@
 local RagdollController = {}
+RagdollController.__index = RagdollController
 
-local function clear_held_items(scope)
-	scope.pending_utility_slot = nil
-	scope.pending_utility_use = false
-	scope.grenade_throw_pending = false
-	if scope.UnequipGrenade then
-		scope.UnequipGrenade()
-	end
-	if scope.active_gun then
-		scope.active_gun:EndFire()
-		scope.active_gun:EndAim()
-		scope.active_gun:Unequip()
-		scope.remotes.WeaponEquip:FireServer(scope.active_gun_id or "", false)
-	end
-	scope.equipped = false
-	scope.active_slot = nil
-	scope.active_gun_id = nil
-	scope.active_gun = nil
-	scope.active_utility_id = nil
-	scope.SyncMouse()
-	if scope.Render then
-		scope.Render()
-	end
+local WeaponSessionModule = require(script.Parent.WeaponSession)
+type WeaponSession = WeaponSessionModule.WeaponSession
+
+export type Dependencies = {
+	player: Player,
+	ragdoll_remote: RemoteEvent,
+	weapon_equip_remote: RemoteEvent,
+	weapon_session: WeaponSession,
+	clear_grenade: () -> (),
+	equip_default: () -> (),
+	sync_mouse: () -> (),
+	render: () -> (),
+}
+export type RagdollController = typeof(setmetatable({} :: {
+	dependencies: Dependencies,
+	ragdolled: boolean,
+	connections: { RBXScriptConnection },
+}, RagdollController))
+
+function RagdollController.New(dependencies: Dependencies): RagdollController
+	return setmetatable({
+		dependencies = dependencies,
+		ragdolled = dependencies.player:GetAttribute("ragdolled") == true,
+		connections = {},
+	}, RagdollController)
 end
 
-local function set_ragdolled(scope, value)
-	local was_ragdolled = scope.ragdolled == true
-	scope.ragdolled = value == true
-	if scope.ragdolled == was_ragdolled then
-		return
-	end
-	if scope.ragdolled then
-		clear_held_items(scope)
-		return
-	end
-	if scope.Render then
-		scope.Render()
-	end
-	if scope.EquipSlot then
-		task.defer(scope.EquipSlot, 1, true)
-	end
+function RagdollController:IsRagdolled(): boolean
+	return self.ragdolled
 end
 
-function RagdollController.Setup(scope)
-	scope.ragdolled = scope.player:GetAttribute("ragdolled") == true
-	scope.player:GetAttributeChangedSignal("ragdolled"):Connect(function()
-		set_ragdolled(scope, scope.player:GetAttribute("ragdolled") == true)
-	end)
-	scope.remotes:WaitForChild("RagdollState").OnClientEvent:Connect(function(ragdolled)
-		set_ragdolled(scope, ragdolled == true)
-	end)
-	scope.player.CharacterAdded:Connect(function()
-		set_ragdolled(scope, false)
-	end)
+function RagdollController:ClearHeldItems()
+	local dependencies = self.dependencies
+	dependencies.clear_grenade()
+	local active_gun = dependencies.weapon_session:GetActiveGun()
+	local active_gun_id = dependencies.weapon_session:GetActiveGunId()
+	if active_gun then
+		active_gun:EndFire()
+		active_gun:EndAim()
+		active_gun:Unequip()
+		dependencies.weapon_equip_remote:FireServer(active_gun_id or "", false)
+	end
+	dependencies.weapon_session:ClearAll()
+	dependencies.sync_mouse()
+	dependencies.render()
+end
+
+function RagdollController:SetRagdolled(value: boolean)
+	local was_ragdolled = self.ragdolled
+	self.ragdolled = value == true
+	if self.ragdolled == was_ragdolled then
+		return
+	end
+	if self.ragdolled then
+		self:ClearHeldItems()
+		return
+	end
+	self.dependencies.render()
+	task.defer(self.dependencies.equip_default)
+end
+
+function RagdollController:Start()
+	local dependencies = self.dependencies
+	table.insert(self.connections, dependencies.player:GetAttributeChangedSignal("ragdolled"):Connect(function()
+		self:SetRagdolled(dependencies.player:GetAttribute("ragdolled") == true)
+	end))
+	table.insert(self.connections, dependencies.ragdoll_remote.OnClientEvent:Connect(function(ragdolled)
+		self:SetRagdolled(ragdolled == true)
+	end))
+	table.insert(self.connections, dependencies.player.CharacterAdded:Connect(function()
+		self:SetRagdolled(false)
+	end))
+end
+
+function RagdollController:Destroy()
+	for _, connection in self.connections do
+		connection:Disconnect()
+	end
+	table.clear(self.connections)
 end
 
 return RagdollController
