@@ -103,7 +103,7 @@ local function sanitize_attachments(value): { [string]: AttachmentMap }
 	return attachments
 end
 
-function PlayerDataSchema.Migrate(raw_data: any, player: Player?): PlayerData?
+function PlayerDataSchema.Migrate(raw_data: unknown, player: Player?): PlayerData?
 	if type(raw_data) ~= "table" then
 		return nil
 	end

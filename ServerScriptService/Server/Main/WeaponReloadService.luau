@@ -41,7 +41,7 @@ local function run_per_round_reload(player, gun_name, weapon_state, config, relo
 	end)
 end
 
-function WeaponReloadService.Reload(player: Player, gun_name: any, on_state_changed): { ok: boolean, code: string? }
+function WeaponReloadService.Reload(player: Player, gun_name: unknown, on_state_changed: (() -> ())?): { ok: boolean, code: string? }
 	if type(gun_name) ~= "string" then
 		return { ok = false, code = "bad_request" }
 	end

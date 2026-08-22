@@ -66,6 +66,28 @@ return function(test_context)
 		expect.Equal(session:GetAttachments("TEST").Sight, "HolographicA")
 	end)
 
+	-- Manager teardown continues and clears ownership even when one manager fails cleanup.
+	test_context.Test("manager cleanup failures do not strand session state", function()
+		local session = WeaponSession.New()
+		local destroyed = false
+		local failing_manager = create_manager()
+		failing_manager.Destroy = function()
+			error("intentional cleanup failure")
+		end
+		local healthy_manager = create_manager()
+		healthy_manager.Destroy = function()
+			destroyed = true
+		end
+		session:SetManager("FAIL", failing_manager)
+		session:SetManager("HEALTHY", healthy_manager)
+		session:SetFirearm(1, "FAIL", failing_manager)
+		session:DestroyManagers()
+		expect.Truthy(destroyed)
+		expect.Equal(session:GetManager("FAIL"), nil)
+		expect.Equal(session:GetManager("HEALTHY"), nil)
+		expect.Falsy(session:IsEquipped())
+	end)
+
 	-- Authoritative weapon payloads update only the matching registered manager.
 	test_context.Test("authoritative state is applied by the weapon owner", function()
 		local session = WeaponSession.New()

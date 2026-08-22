@@ -1,6 +1,17 @@
 local MatchController = {}
 MatchController.__index = MatchController
 
+local function immutable_copy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, nested_value in value do
+		copy[key] = immutable_copy(nested_value)
+	end
+	return table.freeze(copy)
+end
+
 local function score_signature(payload)
 	local scores = payload.scores
 	if type(scores) ~= "table" then return "" end
@@ -66,6 +77,7 @@ function MatchController.New(remotes: Folder, render: () -> (), update_hvt_marke
 		render = render,
 		update_hvt_marker = update_hvt_marker,
 		match_payload = nil,
+		match_view = nil,
 		last_signature = "",
 		last_timer_second = nil,
 		running = false,
@@ -74,7 +86,7 @@ function MatchController.New(remotes: Folder, render: () -> (), update_hvt_marke
 end
 
 function MatchController:GetPayload()
-	return self.match_payload
+	return self.match_view
 end
 
 function MatchController:Vote(mode_id: string)
@@ -84,7 +96,8 @@ end
 function MatchController:Receive(payload)
 	payload.received_at = os.clock()
 	self.match_payload = payload
-	self.update_hvt_marker(payload.bounty)
+	self.match_view = immutable_copy(payload)
+	self.update_hvt_marker(self.match_view.bounty)
 	local signature = payload_signature(payload)
 	if signature ~= self.last_signature then
 		self.last_signature = signature

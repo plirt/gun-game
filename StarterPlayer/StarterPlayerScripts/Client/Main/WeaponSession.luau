@@ -152,9 +152,17 @@ end
 
 function WeaponSession:DestroyManagers()
 	for gun_id, manager in self.managers do
-		pcall(function()
+		local destroyed, destroy_error = pcall(function()
 			manager:Destroy()
 		end)
+		if not destroyed then
+			warn(string.format(
+				"[WeaponSession] Failed to destroy manager for %s (%s): %s",
+				gun_id,
+				tostring(manager),
+				tostring(destroy_error)
+			))
+		end
 		self.managers[gun_id] = nil
 	end
 	self:ClearAll()

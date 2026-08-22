@@ -302,7 +302,7 @@ local function start_round()
 	broadcast()
 end
 
-local function on_vote(player: Player, mode_id: any)
+local function on_vote(player: Player, mode_id: unknown)
 	if state.phase ~= "intermission" or type(mode_id) ~= "string" then
 		return
 	end

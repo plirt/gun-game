@@ -41,7 +41,7 @@ export type ObjectPoolRecord<T> = {
 
 local ObjectPool = {}
 
-local function assert_instance(value: any, label: string): Instance
+local function assert_instance(value: unknown, label: string): Instance
 	assert(typeof(value) == "Instance", label .. " must be an Instance")
 	return value
 end
@@ -268,5 +268,4 @@ function ObjectPool.ReleaseObject<T>(pool: ObjectPoolRecord<T>, object: T?)
 	ObjectPool.Release(pool, object)
 end
 return ObjectPool
-
 

@@ -113,7 +113,7 @@ function WeaponRuntimeStore.ConsumeFire(weapon_state: WeaponRuntimeState, now: n
 	weapon_state.magazine -= 1
 end
 
-function WeaponRuntimeStore.GetSnapshot(player: Player, gun_name: any)
+function WeaponRuntimeStore.GetSnapshot(player: Player, gun_name: unknown)
 	if type(gun_name) ~= "string" or gun_name == "" then
 		return nil
 	end

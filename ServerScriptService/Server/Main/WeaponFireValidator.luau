@@ -57,7 +57,7 @@ local function is_origin_clear(character: Model, origin_part: BasePart, origin: 
 	return not result or result.Distance + 0.1 >= offset.Magnitude
 end
 
-local function normalize_direction(direction: any): Vector3?
+local function normalize_direction(direction: unknown): Vector3?
 	if typeof(direction) ~= "Vector3" then
 		return nil
 	end
@@ -68,7 +68,7 @@ local function normalize_direction(direction: any): Vector3?
 end
 
 
-local function validate_fire_time(fire_time: any): number?
+local function validate_fire_time(fire_time: unknown): number?
 	local now = workspace:GetServerTimeNow()
 	if type(fire_time) ~= "number" then
 		return nil
@@ -82,7 +82,7 @@ local function validate_fire_time(fire_time: any): number?
 	return fire_time
 end
 
-function WeaponFireValidator.Validate(player: Player, gun_name: any, origin: any, base_direction_payload: any, fire_time: any): FireValidationResult
+function WeaponFireValidator.Validate(player: Player, gun_name: unknown, origin: unknown, base_direction_payload: unknown, fire_time: unknown): FireValidationResult
 	if player:GetAttribute("ragdolled") == true then
 		return reject("ragdolled")
 	end

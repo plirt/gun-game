@@ -6,6 +6,17 @@ local CELL_GAP = 2
 local DEFAULT_GRID_COLUMNS = 7
 local DEFAULT_GRID_ROWS = 7
 
+local function immutable_copy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, nested_value in value do
+		copy[key] = immutable_copy(nested_value)
+	end
+	return table.freeze(copy)
+end
+
 export type WeaponData = {
 	id: string,
 	display_name: string,
@@ -23,7 +34,7 @@ export type BackpackItem = {
 	height: number?,
 }
 export type ShopSnapshot = {
-	Catalog: { WeaponData }?,
+	catalog: { WeaponData }?,
 	shop: { string }?,
 	backpack: { BackpackItem }?,
 	inventory: { string }?,
@@ -58,6 +69,7 @@ function ShopState.New(dependencies: Dependencies)
 	return setmetatable({
 		dependencies = dependencies,
 		shop_snapshot = nil :: ShopSnapshot?,
+		snapshot_view = nil :: ShopSnapshot?,
 		state_received_at = os.time(),
 		status_message = "",
 		grid_columns = DEFAULT_GRID_COLUMNS,
@@ -68,8 +80,15 @@ function ShopState.New(dependencies: Dependencies)
 	}, ShopState)
 end
 
-function ShopState:GetSnapshot()
-	return self.shop_snapshot
+function ShopState:GetSnapshot(): ShopSnapshot?
+	local snapshot = self.shop_snapshot
+	if not snapshot then
+		return nil
+	end
+	if not self.snapshot_view then
+		self.snapshot_view = immutable_copy(snapshot)
+	end
+	return self.snapshot_view
 end
 
 function ShopState:GetStatus(): string
@@ -88,7 +107,7 @@ function ShopState:Catalog()
 	local by_id = {}
 	local snapshot = self.shop_snapshot
 	if snapshot then
-		for _, weapon in snapshot.Catalog or {} do
+		for _, weapon in snapshot.catalog or {} do
 			by_id[weapon.id] = weapon
 		end
 	end
@@ -162,6 +181,7 @@ function ShopState:RemoveBackpackItem(gun_id: string)
 	for index = #snapshot.backpack, 1, -1 do
 		if snapshot.backpack[index].gun_id == gun_id then
 			table.remove(snapshot.backpack, index)
+			self.snapshot_view = nil
 		end
 	end
 end
@@ -174,6 +194,7 @@ function ShopState:PlaceBackpackItem(gun_id: string, x: number, y: number)
 	snapshot.backpack = snapshot.backpack or {}
 	self:RemoveBackpackItem(gun_id)
 	table.insert(snapshot.backpack, { gun_id = gun_id, x = x, y = y })
+	self.snapshot_view = nil
 end
 
 function ShopState:Request(action: string?, payload)
@@ -183,6 +204,7 @@ function ShopState:Request(action: string?, payload)
 	end)
 	if ok and type(result) == "table" then
 		self.shop_snapshot = result
+		self.snapshot_view = nil
 		if type(result.attachments) == "table" then
 			dependencies.weapon_session:ReplaceWeaponAttachments(result.attachments)
 		end
@@ -206,11 +228,13 @@ function ShopState:ApplyShopUpdate(reason, value, authoritative_cash)
 	local snapshot = self.shop_snapshot
 	if type(authoritative_cash) == "number" and snapshot then
 		snapshot.cash = math.max(0, math.floor(authoritative_cash))
+		self.snapshot_view = nil
 		self.dependencies.render()
 		return
 	end
 	if (reason == "KillReward" or reason == "NpcKillReward") and type(value) == "number" and snapshot then
 		snapshot.cash = math.max(0, math.floor((snapshot.cash or 0) + value))
+		self.snapshot_view = nil
 		self.dependencies.render()
 		return
 	end
