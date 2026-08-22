@@ -24,12 +24,18 @@ export type ReplayState = {
 	capture_pending: boolean,
 	death_time: number?,
 }
+type UiFlowView = {
+	IsMenuOpen: (UiFlowView) -> boolean,
+}
+type WeaponSessionView = {
+	IsEquipped: (WeaponSessionView) -> boolean,
+}
 export type Dependencies = {
 	player: Player,
 	replay_camera_remote: RemoteEvent,
 	death_replay_data_remote: RemoteEvent,
-	ui_flow: { IsMenuOpen: (self: unknown) -> boolean },
-	weapon_session: { IsEquipped: (self: unknown) -> boolean },
+	ui_flow: UiFlowView,
+	weapon_session: WeaponSessionView,
 	render: () -> (),
 }
 

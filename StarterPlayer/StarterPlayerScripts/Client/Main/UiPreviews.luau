@@ -1,6 +1,16 @@
 local UiElements = require(script.Parent.UiElements)
 local h = UiElements.H
 
+type Dependencies = {
+	ReplicatedStorage: typeof(game:GetService("ReplicatedStorage")),
+	attachment_modifier: {
+		ApplyLoadout: (Model, { [string]: string }) -> (),
+	},
+}
+type Options = {
+	size: UDim2?,
+	layout_order: number?,
+}
 local UiPreviews = {}
 
 local function anchor_preview_model(model)
@@ -14,7 +24,12 @@ local function anchor_preview_model(model)
 	end
 end
 
-function UiPreviews.GunPreview(dependencies, gun_id, preview_attachments, options)
+function UiPreviews.GunPreview(
+	dependencies: Dependencies,
+	gun_id: string,
+	preview_attachments: { [string]: string }?,
+	options: Options?
+)
 	options = options or {}
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "GunPreview"

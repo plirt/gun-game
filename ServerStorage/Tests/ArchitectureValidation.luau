@@ -107,9 +107,24 @@ local function test_architecture_boundaries()
 	expect(type(PlayerState.PackOwnedItem) == "function", "backpack changes must use the invariant-checking domain API")
 	expect(type(PlayerState.ConfigureOwnedAttachment) == "function", "attachment changes must use the invariant-checking domain API")
 
-	local client_source = ClientMain.Source
-	for _, forbidden in { "BindFacade", "BindScope", "mutable_state_keys", "local application", "bind_scope" } do
-		expect(not string.find(client_source, forbidden, 1, true), "client composition must not use " .. forbidden)
+	local vendor_root = ClientMain:FindFirstChild("Vide")
+	for _, module in ClientMain:GetDescendants() do
+		if not module:IsA("ModuleScript") or vendor_root and module:IsDescendantOf(vendor_root) then
+			continue
+		end
+		for _, forbidden in {
+			"BindFacade",
+			"BindScope",
+			"mutable_state_keys",
+			"local application",
+			"bind_scope",
+			"self: unknown",
+		} do
+			expect(
+				not string.find(module.Source, forbidden, 1, true),
+				module:GetFullName() .. " must not use " .. forbidden
+			)
+		end
 	end
 	expect(ClientMain:FindFirstChild("UiFlowState") ~= nil, "UI flow must have a focused state owner")
 	expect(ClientMain:FindFirstChild("WeaponSession") ~= nil, "weapon lifecycle must have a focused state owner")

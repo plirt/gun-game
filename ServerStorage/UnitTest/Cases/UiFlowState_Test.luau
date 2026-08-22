@@ -11,6 +11,17 @@ return function(test_context)
 		expect.Falsy(ui_flow:GetSnapshot().menu_open)
 	end)
 
+	-- Presentation snapshots cannot mutate the flow owner's invariants.
+	test_context.Test("snapshots do not expose mutable owner state", function()
+		local ui_flow = UiFlowState.New()
+		local snapshot = ui_flow:GetSnapshot()
+		snapshot.menu_open = false
+		snapshot.flow = "alive"
+		expect.Truthy(ui_flow:IsMenuOpen())
+		expect.Falsy(ui_flow:CanAcceptWeaponInput())
+		expect.Equal(ui_flow:GetSnapshot().flow, "first_join")
+	end)
+
 	-- Each blocking presentation mode disables weapon input through one policy owner.
 	test_context.Test("menu views centrally block weapon input", function()
 		local ui_flow = UiFlowState.New()

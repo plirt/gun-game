@@ -5,19 +5,25 @@ export type DragState = {
 	height: number,
 	drag_offset: Vector2,
 }
+type WeaponData = {
+	width: number?,
+	height: number?,
+	display_name: string?,
+}
+type LoadoutState = {
+	WeaponData: (LoadoutState, string) -> WeaponData,
+	GetGridMetrics: (LoadoutState) -> (number, number, number, number),
+	GridPixelSize: (LoadoutState, number) -> number,
+	PlaceBackpackItem: (LoadoutState, string, number, number) -> (),
+	RemoveBackpackItem: (LoadoutState, string) -> (),
+	Request: (LoadoutState, string?, unknown?) -> (),
+}
 export type Dependencies = {
 	player: Player,
 	gui: ScreenGui,
 	run_service: typeof(game:GetService("RunService")),
 	user_input_service: typeof(game:GetService("UserInputService")),
-	loadout_state: {
-		WeaponData: (self: unknown, string) -> { width: number?, height: number?, display_name: string? },
-		GetGridMetrics: (self: unknown) -> (number, number, number, number),
-		GridPixelSize: (self: unknown, number) -> number,
-		PlaceBackpackItem: (self: unknown, string, number, number) -> (),
-		RemoveBackpackItem: (self: unknown, string) -> (),
-		Request: (self: unknown, string?, unknown?) -> (),
-	},
+	loadout_state: LoadoutState,
 	refresh_active_weapon: () -> (),
 	render: () -> (),
 }

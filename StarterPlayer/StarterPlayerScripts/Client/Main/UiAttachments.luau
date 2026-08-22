@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AttachmentCatalog = require(ReplicatedStorage.Modules.Shared.AttachmentCatalog)
 local UiElements = require(script.Parent.UiElements)
 local UiPreviews = require(script.Parent.UiPreviews)
+local ShopStateModule = require(script.Parent.ShopState)
 
 local h = UiElements.H
 local label = UiElements.Label
@@ -11,6 +12,39 @@ local micro_label = UiElements.MicroLabel
 local panel = UiElements.Panel
 local stat_bar = UiElements.StatBar
 local gun_preview = UiPreviews.GunPreview
+
+type ShopSnapshot = ShopStateModule.ShopSnapshot
+type AttachmentOption = {
+	name: string,
+	display_name: string,
+	type: string,
+}
+type AttachmentPreview = {
+	gun_id: string,
+	type: string,
+	name: string,
+}
+type AttachmentModifier = {
+	GetAvailable: (Model?) -> { AttachmentOption },
+	ApplyLoadout: (Model, { [string]: string }) -> (),
+}
+export type View = {
+	ReplicatedStorage: typeof(ReplicatedStorage),
+	attachment_modifier: AttachmentModifier,
+	shop_state: ShopSnapshot?,
+	active_gun_id: string?,
+	GetGunModel: (string) -> Model?,
+	GetWeaponAttachments: (string) -> { [string]: string },
+	selected_attachment_type: string?,
+	preview_attachment: AttachmentPreview?,
+	WeaponName: (string?) -> string,
+	GetSelectedAttachmentGun: () -> string?,
+	SetSelectedAttachmentGun: (string?) -> (),
+	SetSelectedAttachmentType: (string?) -> (),
+	SetAttachmentPreview: (string, string, string) -> (),
+	ClearAttachmentPreview: (string, string, string) -> (),
+	SetWeaponAttachment: (string, string, string?) -> (),
+}
 
 local UiAttachments = {}
 
@@ -39,7 +73,7 @@ local function attachment_option_card(view, gun_id, attachment, selected, order)
 	local text_color = selected and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(245, 245, 245)
 	local muted_color = selected and Color3.fromRGB(45, 45, 45) or Color3.fromRGB(160, 160, 160)
 	local hover_props = nil
-	if not selected and view.SetAttachmentPreview and view.ClearAttachmentPreview then
+	if not selected then
 		hover_props = {
 			InputBegan = function(input)
 				if input.UserInputType == Enum.UserInputType.MouseMovement then
@@ -77,8 +111,8 @@ local function attachment_option_card(view, gun_id, attachment, selected, order)
 	})
 end
 
-function UiAttachments.Panel(view)
-	local gun_id = view.GetSelectedAttachmentGun and view.GetSelectedAttachmentGun() or view.active_gun_id
+function UiAttachments.Panel(view: View)
+	local gun_id = view.GetSelectedAttachmentGun() or view.active_gun_id
 	local attachments = gun_id and view.GetWeaponAttachments(gun_id) or {}
 	local guns_folder = view.ReplicatedStorage:FindFirstChild("Guns")
 	local gun_model = gun_id and view.GetGunModel(gun_id)

@@ -7,13 +7,13 @@ type WeaponSession = WeaponSessionModule.WeaponSession
 type WeaponManager = WeaponSessionModule.WeaponManager
 type LoadoutSnapshot = { loadout: { [number]: string }? }
 type LoadoutState = {
-	GetSnapshot: (self: unknown) -> LoadoutSnapshot?,
-	SetStatus: (self: unknown, string) -> (),
+	GetSnapshot: (LoadoutState) -> LoadoutSnapshot?,
+	SetStatus: (LoadoutState, string) -> (),
 }
 type UiFlow = {
-	IsMenuOpen: (self: unknown) -> boolean,
-	Set: (self: unknown, string) -> boolean,
-	SetMenuOpen: (self: unknown, boolean) -> boolean,
+	IsMenuOpen: (UiFlow) -> boolean,
+	Set: (UiFlow, string) -> boolean,
+	SetMenuOpen: (UiFlow, boolean) -> boolean,
 }
 type GunFactory = {
 	Create: (string, { [string]: string }) -> WeaponManager,

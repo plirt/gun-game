@@ -1,5 +1,6 @@
 local UiElements = require(script.Parent.UiElements)
 local UiPreviews = require(script.Parent.UiPreviews)
+local ShopStateModule = require(script.Parent.ShopState)
 
 local h = UiElements.H
 local label = UiElements.Label
@@ -7,12 +8,38 @@ local button = UiElements.Button
 local panel = UiElements.Panel
 local gun_preview = UiPreviews.GunPreview
 
+type ShopSnapshot = ShopStateModule.ShopSnapshot
+type WeaponData = ShopStateModule.WeaponData
+type AttachmentModifier = {
+	ApplyLoadout: (Model, { [string]: string }) -> (),
+}
+export type View = {
+	ReplicatedStorage: typeof(game:GetService("ReplicatedStorage")),
+	attachment_modifier: AttachmentModifier,
+	CELL_SIZE: number,
+	CELL_GAP: number,
+	GRID_COLUMNS: number,
+	GRID_ROWS: number,
+	shop_state: ShopSnapshot?,
+	status_message: string,
+	WeaponData: (string) -> WeaponData,
+	Owns: (string) -> boolean,
+	IsPacked: (string) -> boolean,
+	ServerNow: () -> number,
+	FormatTime: (number) -> string,
+	GridPixelSize: (number) -> number,
+	RequestState: (string, { [string]: unknown }) -> (),
+	StartDrag: (string, boolean, InputObject?, number?, number?) -> (),
+	RefreshActiveWeapon: () -> (),
+}
+
 local UiShopInventory = {}
 
 local function shop_card(view, gun_id, order)
 	local weapon = view.WeaponData(gun_id)
 	local owned = view.Owns(gun_id)
-	local can_buy = not owned and (view.shop_state.cash or 0) >= weapon.price
+	local price = weapon.price or 0
+	local can_buy = not owned and (view.shop_state.cash or 0) >= price
 	return panel({ Size = UDim2.new(1, 0, 0, 136), LayoutOrder = order }, {
 		h("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
 		h("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
@@ -20,8 +47,8 @@ local function shop_card(view, gun_id, order)
 		h("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -166, 1, 0), LayoutOrder = 2 }, {
 			h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
 			label(weapon.display_name, 18, Color3.fromRGB(245, 245, 245), true),
-			label((weapon.width or 1) .. "x" .. (weapon.height or 1) .. " | " .. weapon.rarity, 12, Color3.fromRGB(190, 190, 190), false),
-			button(owned and "Owned" or ("Buy $" .. tostring(weapon.price)), function()
+			label((weapon.width or 1) .. "x" .. (weapon.height or 1) .. " | " .. (weapon.rarity or ""), 12, Color3.fromRGB(190, 190, 190), false),
+			button(owned and "Owned" or ("Buy $" .. tostring(price)), function()
 				if not owned and can_buy then
 					view.RequestState("BuyGun", { gun_id = gun_id })
 				end
@@ -113,7 +140,10 @@ local function backpack_grid(view)
 	return h("Frame", { Name = "BackpackGrid", BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderColor3 = Color3.fromRGB(245, 245, 245), BorderSizePixel = 1, Size = UDim2.fromOffset(view.GridPixelSize(view.GRID_COLUMNS), view.GridPixelSize(view.GRID_ROWS)), ClipsDescendants = true, LayoutOrder = 20 }, children)
 end
 
-function UiShopInventory.ShopView(view)
+function UiShopInventory.ShopView(view: View)
+	if not view.shop_state then
+		return nil
+	end
 	local remaining = (view.shop_state.rotation_ends_at or os.time()) - view.ServerNow()
 	local shop_list = { h("UIPadding", { PaddingTop = UDim.new(0, 2) }), h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }), label("Shop", 28, Color3.fromRGB(245, 245, 245), true), label("Rotation " .. view.FormatTime(remaining), 12, Color3.fromRGB(190, 190, 190), false) }
 	for index, gun_id in view.shop_state.shop or {} do
@@ -125,7 +155,10 @@ function UiShopInventory.ShopView(view)
 	})
 end
 
-function UiShopInventory.InventoryView(view)
+function UiShopInventory.InventoryView(view: View)
+	if not view.shop_state then
+		return nil
+	end
 	local stash_list = { h("UIPadding", { PaddingTop = UDim.new(0, 2) }), h("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }), label("Inventory", 28, Color3.fromRGB(245, 245, 245), true), label("Drag guns into backpack", 12, Color3.fromRGB(190, 190, 190), false) }
 	for index, gun_id in view.shop_state.inventory or {} do
 		table.insert(stash_list, stash_cell(view, gun_id, index + 10))

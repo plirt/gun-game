@@ -9,6 +9,7 @@ local DEFAULT_GRID_ROWS = 7
 export type WeaponData = {
 	id: string,
 	display_name: string,
+	category: string?,
 	width: number?,
 	height: number?,
 	price: number?,
@@ -18,9 +19,12 @@ export type BackpackItem = {
 	gun_id: string,
 	x: number,
 	y: number,
+	width: number?,
+	height: number?,
 }
 export type ShopSnapshot = {
 	Catalog: { WeaponData }?,
+	shop: { string }?,
 	backpack: { BackpackItem }?,
 	inventory: { string }?,
 	loadout: { [number]: string }?,
@@ -32,15 +36,19 @@ export type ShopSnapshot = {
 	cash: number?,
 	message: string?,
 }
+type UiFlow = {
+	IsMenuOpen: (UiFlow) -> boolean,
+}
+type WeaponSessionView = {
+	ReplaceWeaponAttachments: (WeaponSessionView, { [string]: { [string]: string } }) -> (),
+	GetActiveSlot: (WeaponSessionView) -> number?,
+}
 export type Dependencies = {
 	player: { UserId: number },
 	shop_request_remote: RemoteFunction,
 	shop_updated_remote: RemoteEvent,
-	ui_flow: { IsMenuOpen: (self: unknown) -> boolean },
-	weapon_session: {
-		ReplaceWeaponAttachments: (self: unknown, { [string]: { [string]: string } }) -> (),
-		GetActiveSlot: (self: unknown) -> number?,
-	},
+	ui_flow: UiFlow,
+	weapon_session: WeaponSessionView,
 	equip_slot: (number, boolean?) -> boolean,
 	is_dragging: () -> boolean,
 	render: () -> (),

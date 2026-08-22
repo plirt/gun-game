@@ -10,26 +10,29 @@ type AttachmentPreview = {
 	type: string,
 	name: string,
 }
+type UiFlow = {
+	SetMenuOpen: (UiFlow, boolean) -> boolean,
+	IsMenuOpen: (UiFlow) -> boolean,
+	OpenMenuView: (UiFlow, MenuView) -> boolean,
+	AreAttachmentsOpen: (UiFlow) -> boolean,
+	CloseShop: (UiFlow) -> (),
+	CloseAttachments: (UiFlow) -> (),
+}
+type LoadoutState = {
+	GetSnapshot: (LoadoutState) -> { loadout: { [number]: string }? }?,
+	SetStatus: (LoadoutState, string) -> (),
+	WeaponName: (LoadoutState, string?) -> string,
+	Request: (LoadoutState, string?, unknown?) -> (),
+}
+type DragController = {
+	Cancel: (DragController) -> (),
+	Clear: (DragController) -> (),
+}
 export type Dependencies = {
-	ui_flow: {
-		SetMenuOpen: (self: unknown, boolean) -> boolean,
-		IsMenuOpen: (self: unknown) -> boolean,
-		OpenMenuView: (self: unknown, MenuView) -> boolean,
-		AreAttachmentsOpen: (self: unknown) -> boolean,
-		CloseShop: (self: unknown) -> (),
-		CloseAttachments: (self: unknown) -> (),
-	},
+	ui_flow: UiFlow,
 	weapon_session: WeaponSession,
-	loadout_state: {
-		GetSnapshot: (self: unknown) -> { loadout: { [number]: string }? }?,
-		SetStatus: (self: unknown, string) -> (),
-		WeaponName: (self: unknown, string?) -> string,
-		Request: (self: unknown, string?, unknown?) -> (),
-	},
-	drag_controller: {
-		Cancel: (self: unknown) -> (),
-		Clear: (self: unknown) -> (),
-	},
+	loadout_state: LoadoutState,
+	drag_controller: DragController,
 	attachment_modifier: { CanAttach: (Instance?, string) -> boolean },
 	unequip_utility: () -> (),
 	sync_mouse: () -> (),

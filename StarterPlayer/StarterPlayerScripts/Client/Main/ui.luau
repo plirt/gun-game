@@ -2,8 +2,37 @@ local UiAttachments = require(script.Parent.UiAttachments)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LoadoutSlots = require(ReplicatedStorage.Modules.Shared.LoadoutSlots)
+local ShopStateModule = require(script.Parent.ShopState)
 local UiElements = require(script.Parent.UiElements)
+local UiFlowStateModule = require(script.Parent.UiFlowState)
 local UiShopInventory = require(script.Parent.UiShopInventory)
+
+type AttachmentView = UiAttachments.View
+type InventoryView = UiShopInventory.View
+type MenuView = UiFlowStateModule.MenuView
+type ShopSnapshot = ShopStateModule.ShopSnapshot
+export type RootView = {
+	gui: ScreenGui,
+	player: Player,
+	shop_state: ShopSnapshot?,
+	menu_open: boolean,
+	shop_open: boolean,
+	attachments_open: boolean,
+	menu_view: MenuView?,
+	active_slot: number?,
+	active_utility_id: string?,
+	equipped: boolean,
+	replay_active: boolean,
+	replay_capture_pending: boolean,
+	death_fade_alpha: number,
+	match_payload: unknown,
+	WeaponName: (string?) -> string,
+	EquipSlot: (number) -> boolean,
+	CanStartMatch: () -> boolean,
+	StartMatch: () -> boolean,
+	OpenMenuView: (MenuView) -> (),
+	VoteMatchMode: (string) -> (),
+}
 
 local h = UiElements.H
 local mount = UiElements.Mount
@@ -92,7 +121,7 @@ local function menu_action(text, subtext, selected, on_click, order)
 end
 
 local function start_button(view)
-	local can_start = not view.CanStartMatch or view.CanStartMatch()
+	local can_start = view.CanStartMatch()
 	return h("TextButton", {
 		Name = "StartButton",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -109,7 +138,7 @@ local function start_button(view)
 		Position = UDim2.new(0.5, 0, 1, -56),
 		Size = UDim2.new(0, 320, 0, 68),
 		Activated = function()
-			if can_start and view.StartMatch then
+			if can_start then
 				view.StartMatch()
 			end
 		end,
@@ -248,9 +277,7 @@ local function vote_option(view, option, order)
 		TextSize = 12,
 		Size = UDim2.new(1, 0, 0, 28),
 		Activated = function()
-			if view.VoteMatchMode then
-				view.VoteMatchMode(option.id)
-			end
+			view.VoteMatchMode(option.id)
 		end,
 	})
 end
@@ -377,7 +404,7 @@ local function main_menu(view, attachment_view, inventory_view)
 	return h("Frame", { Name = "MainMenu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, children)
 end
 
-function Ui.Render(view, attachment_view, inventory_view)
+function Ui.Render(view: RootView, attachment_view: AttachmentView, inventory_view: InventoryView)
 	view.gui:ClearAllChildren()
 	if not view.shop_state then
 		mount(view.gui, root_with_overlay(view, panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 300, 0, 96) }, {

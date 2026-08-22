@@ -11,7 +11,7 @@ local MAX_PENDING_COMMANDS = 120
 local MOVEMENT_COMMANDS_PER_BATCH = 2
 
 type UiFlow = {
-	CanAcceptMovementInput: (self: unknown) -> boolean,
+	CanAcceptMovementInput: (UiFlow) -> boolean,
 }
 export type Dependencies = {
 	player: Player,

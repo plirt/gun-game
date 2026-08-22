@@ -1,30 +1,37 @@
+type UiFlow = {
+	OpenRespawnMenu: (UiFlow) -> (),
+	IsRespawnMenuPending: (UiFlow) -> boolean,
+	SetMenuUnlockedByDeath: (UiFlow, boolean) -> (),
+	SetRespawnMenuPending: (UiFlow, boolean) -> (),
+	Set: (UiFlow, string) -> boolean,
+}
+type WeaponSessionView = {
+	GetActiveGunId: (WeaponSessionView) -> string?,
+	ClearAll: (WeaponSessionView) -> (),
+}
+type LoadoutCommands = {
+	DestroyAllGunManagers: (LoadoutCommands) -> (),
+}
+type MenuCommands = {
+	SetAttachmentsOpen: (MenuCommands, boolean) -> (),
+	SetMenuOpen: (MenuCommands, boolean) -> (),
+}
+type ReplayController = {
+	IsCapturePending: (ReplayController) -> boolean,
+	IsActive: (ReplayController) -> boolean,
+	SetDeathTime: (ReplayController, number) -> (),
+	SetCapturePending: (ReplayController, boolean) -> (),
+	GetPostDeathSeconds: (ReplayController) -> number,
+	Start: (ReplayController, () -> ()) -> boolean,
+}
 export type Dependencies = {
 	player: Player,
 	weapon_equip_remote: RemoteEvent,
-	ui_flow: {
-		OpenRespawnMenu: (self: unknown) -> (),
-		IsRespawnMenuPending: (self: unknown) -> boolean,
-		SetMenuUnlockedByDeath: (self: unknown, boolean) -> (),
-		SetRespawnMenuPending: (self: unknown, boolean) -> (),
-		Set: (self: unknown, string) -> boolean,
-	},
-	weapon_session: {
-		GetActiveGunId: (self: unknown) -> string?,
-		ClearAll: (self: unknown) -> (),
-	},
-	loadout_controller: { DestroyAllGunManagers: (self: unknown) -> () },
-	menu_controller: {
-		SetAttachmentsOpen: (self: unknown, boolean) -> (),
-		SetMenuOpen: (self: unknown, boolean) -> (),
-	},
-	replay_controller: {
-		IsCapturePending: (self: unknown) -> boolean,
-		IsActive: (self: unknown) -> boolean,
-		SetDeathTime: (self: unknown, number) -> (),
-		SetCapturePending: (self: unknown, boolean) -> (),
-		GetPostDeathSeconds: (self: unknown) -> number,
-		Start: (self: unknown, () -> ()) -> boolean,
-	},
+	ui_flow: UiFlow,
+	weapon_session: WeaponSessionView,
+	loadout_controller: LoadoutCommands,
+	menu_controller: MenuCommands,
+	replay_controller: ReplayController,
 	sync_mouse: () -> (),
 	render: () -> (),
 }

@@ -2,9 +2,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local UtilityViewmodelMotion = require(ReplicatedStorage.Modules.Client.UtilityViewmodelMotion)
+local MovementControllerModule = require(script.Parent.MovementController)
 local WeaponSessionModule = require(script.Parent.WeaponSession)
 
+type MovementState = MovementControllerModule.MovementState
 type WeaponSession = WeaponSessionModule.WeaponSession
+type UiFlowPolicy = {
+	CanAcceptWeaponInput: (UiFlowPolicy) -> boolean,
+}
 export type Dependencies = {
 	player: Player,
 	grenade_equip_remote: RemoteEvent,
@@ -12,10 +17,10 @@ export type Dependencies = {
 	grenade_throw_result_remote: RemoteEvent,
 	grenade_explode_remote: RemoteEvent,
 	run_service: typeof(RunService),
-	ui_flow: { CanAcceptWeaponInput: (self: unknown) -> boolean },
+	ui_flow: UiFlowPolicy,
 	weapon_session: WeaponSession,
 	is_ragdolled: () -> boolean,
-	get_movement_state: () -> unknown?,
+	get_movement_state: () -> MovementState,
 	set_status: (string) -> (),
 	equip_default: () -> boolean,
 	sync_mouse: () -> (),
