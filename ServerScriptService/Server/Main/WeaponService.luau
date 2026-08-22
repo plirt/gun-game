@@ -5,6 +5,7 @@ local WeaponReloadService = require(script.Parent.WeaponReloadService)
 local WeaponRuntimeStore = require(script.Parent.WeaponRuntimeStore)
 local ServerConstants = require(script.Parent.ServerConstants)
 local RemoteRateLimiter = require(script.Parent.RemoteRateLimiter)
+local SpawnProtectionService = require(script.Parent.SpawnProtectionService)
 
 local fire_remote_limiter = RemoteRateLimiter.New(
 	ServerConstants.WEAPON_FIRE_REMOTE_RATE,
@@ -114,6 +115,7 @@ local function on_fire(combat_pipeline, weapon_remotes, player, gun_name, origin
 		queue_weapon_state(weapon_remotes.WeaponState, player, gun_name, false, validation.code)
 		return
 	end
+	SpawnProtectionService.RemoveForPlayer(player)
 	WeaponRuntimeStore.ConsumeFire(validation.weapon_state, os.clock(), validation.spread_heat)
 	queue_weapon_state(weapon_remotes.WeaponState, player, validation.gun_name, true, nil)
 	local result = combat_pipeline:Activate(player, "Hitscan", {

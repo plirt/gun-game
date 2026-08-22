@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PlayerState = require(script.Parent.PlayerState)
 local ServerConstants = require(script.Parent.ServerConstants)
 local ThrowableDriver = require(script.Parent.Combat.Drivers.ThrowableDriver)
+local SpawnProtectionService = require(script.Parent.SpawnProtectionService)
 
 local GrenadeService = {}
 
@@ -262,6 +263,9 @@ function GrenadeService.Setup(players, grenade_remotes, combat_pipeline, weapon_
 				return execute_throw(damage_resolver, effects, player, action.direction, stream)
 			end,
 		})
+		if result.ok then
+			SpawnProtectionService.RemoveForPlayer(player)
+		end
 		send_throw_result(grenade_remotes.GrenadeThrowResult, player, request_id, result.ok, result.code)
 	end)
 	players.PlayerRemoving:Connect(function(player)

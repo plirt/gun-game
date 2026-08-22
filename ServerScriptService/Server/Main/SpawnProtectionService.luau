@@ -19,6 +19,22 @@ function SpawnProtectionService.Apply(character: Model, duration: number): Force
 	return force_field
 end
 
+function SpawnProtectionService.Remove(character: Instance?): boolean
+	if not character then
+		return false
+	end
+	local force_field = character:FindFirstChild(FORCE_FIELD_NAME)
+	if not force_field or not force_field:IsA("ForceField") then
+		return false
+	end
+	force_field:Destroy()
+	return true
+end
+
+function SpawnProtectionService.RemoveForPlayer(player: Player): boolean
+	return SpawnProtectionService.Remove(player.Character)
+end
+
 function SpawnProtectionService.IsProtected(character: Instance?): boolean
 	return character ~= nil and character:FindFirstChildWhichIsA("ForceField") ~= nil
 end

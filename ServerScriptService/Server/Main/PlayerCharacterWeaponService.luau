@@ -259,7 +259,8 @@ function PlayerCharacterWeaponService.IsEquipped(player: Player, gun_name: strin
 	return equipped_guns[player] == gun_name
 end
 
-function PlayerCharacterWeaponService.Setup(players, guns_folder, weapon_equip_remote)
+function PlayerCharacterWeaponService.Setup(players, guns_folder, weapon_equip_remote, reset_weapon_states)
+	reset_weapon_states = reset_weapon_states or PlayerState.ResetWeaponStates
 	weapon_equip_remote.OnServerEvent:Connect(function(player, gun_name, equipped)
 		if type(equipped) ~= "boolean"
 			or not RemoteRateLimiter.Allow(equip_remote_limiter, player)
@@ -287,6 +288,7 @@ function PlayerCharacterWeaponService.Setup(players, guns_folder, weapon_equip_r
 			local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
 			if humanoid then
 				humanoid.Died:Connect(function()
+					reset_weapon_states(player)
 					equipped_guns[player] = nil
 					clear_character_gun(player, character)
 				end)

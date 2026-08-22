@@ -3,6 +3,7 @@ local Main = game:GetService("ServerScriptService").Server.Main
 local CombatDamageService = require(Main.Combat.CombatDamageService)
 local GrenadeDamageResolver = require(Main.Combat.GrenadeDamageResolver)
 local SpawnProtectionService = require(Main.SpawnProtectionService)
+local ServerConstants = require(Main.ServerConstants)
 
 local function create_character(name: string, position: Vector3)
 	local character = Instance.new("Model")
@@ -20,6 +21,23 @@ end
 
 return function(test_context)
 	local expect = test_context.expect
+
+	-- Mission protection is intentionally brief so combat cannot be delayed indefinitely.
+	test_context.Test("mission spawn protection lasts ten seconds", function()
+		expect.Equal(ServerConstants.SPAWN_PROTECTION_SECONDS, 10)
+	end)
+
+	-- Accepted attacks can consume the named spawn protection immediately.
+	test_context.Test("spawn protection can be consumed on attack", function()
+		local character = Instance.new("Model")
+		local force_field = SpawnProtectionService.Apply(character, 60)
+		local player = { Character = character }
+		expect.Truthy(SpawnProtectionService.RemoveForPlayer(player))
+		expect.Equal(force_field.Parent, nil)
+		expect.Falsy(SpawnProtectionService.IsProtected(character))
+		expect.Falsy(SpawnProtectionService.RemoveForPlayer(player))
+		character:Destroy()
+	end)
 
 	-- Applying protection creates one visible ForceField and refreshes existing protection.
 	test_context.Test("spawn protection creates and refreshes one force field", function()

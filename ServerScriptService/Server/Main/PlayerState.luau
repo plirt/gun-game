@@ -544,6 +544,10 @@ function PlayerState.GetWeaponState(player: Player, gun_name: string, config: We
 	return weapons[gun_name]
 end
 
+function PlayerState.ResetWeaponStates(player: Player)
+	get_required_profile(player).weapon_states = {}
+end
+
 function PlayerState.Start(players: Players, gun_configs_folder: Folder, normalize: NormalizeConfig)
 	gun_configs = gun_configs_folder
 	normalize_config = normalize
