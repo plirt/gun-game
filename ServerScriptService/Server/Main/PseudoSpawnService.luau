@@ -1,5 +1,8 @@
 local PseudoSpawnService = {}
 
+local ServerConstants = require(script.Parent.ServerConstants)
+local SpawnProtectionService = require(script.Parent.SpawnProtectionService)
+
 local SPAWN_FOLDER_NAME = "PseudoSpawnLocations"
 local SPAWN_HEIGHT_OFFSET = 3.5
 
@@ -66,7 +69,11 @@ end
 
 function PseudoSpawnService.TeleportPlayer(player: Player): boolean
 	local character = player.Character or player.CharacterAdded:Wait()
-	return PseudoSpawnService.TeleportCharacter(character)
+	local teleported = PseudoSpawnService.TeleportCharacter(character)
+	if teleported then
+		SpawnProtectionService.Apply(character, ServerConstants.SPAWN_PROTECTION_SECONDS)
+	end
+	return teleported
 end
 
 function PseudoSpawnService.Setup()

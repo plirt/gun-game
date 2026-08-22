@@ -2,12 +2,15 @@ return function(test_context)
 	local ShopState = require(game.StarterPlayer.StarterPlayerScripts.Client.Main.ShopState)
 	local expect = test_context.expect
 
-	local function create_state(snapshot)
+	local function create_state(snapshot, on_request)
 		local render_calls = 0
 		local state = ShopState.New({
 			player = { UserId = 1 },
 			shop_request_remote = {
-				InvokeServer = function()
+				InvokeServer = function(_, action, payload)
+					if on_request then
+						on_request(action, payload)
+					end
 					return snapshot
 				end,
 			},
@@ -71,6 +74,20 @@ return function(test_context)
 		local weapon = state:WeaponData("GRENADE")
 		expect.Equal(weapon.display_name, "Frag Grenade")
 		expect.Equal(weapon.category, "utility")
+	end)
+
+	-- Purchase requests preserve the action and item identity across the remote boundary.
+	test_context.Test("purchase requests forward the selected catalog item", function()
+		local requested_action
+		local requested_payload
+		local state = create_state({ cash = 750 }, function(action, payload)
+			requested_action = action
+			requested_payload = payload
+		end)
+		state:Request("BuyGun", { gun_id = "REMINGTON" })
+		expect.Equal(requested_action, "BuyGun")
+		expect.Equal(requested_payload.gun_id, "REMINGTON")
+		expect.Equal(state:GetSnapshot().cash, 750)
 	end)
 
 	-- Cash updates invalidate the cached view while preserving older snapshots.

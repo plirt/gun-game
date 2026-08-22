@@ -1,3 +1,5 @@
+local SpawnProtectionService = require(script.Parent.Parent.SpawnProtectionService)
+
 local GrenadeDamageResolver = {}
 GrenadeDamageResolver.__index = GrenadeDamageResolver
 
@@ -48,6 +50,9 @@ function GrenadeDamageResolver:Apply(attacker, grenade, position)
 		local humanoid = actor:GetHumanoid()
 		local root = actor:GetRootPart()
 		if not target_model or not humanoid or not actor:IsAlive() or not root then
+			return
+		end
+		if SpawnProtectionService.IsProtected(target_model) then
 			return
 		end
 		local distance = (root.Position - position).Magnitude
