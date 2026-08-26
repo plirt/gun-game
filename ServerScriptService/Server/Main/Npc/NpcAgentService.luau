@@ -15,6 +15,29 @@ local NpcRegistry = require(script.Parent.NpcRegistry)
 local NpcValues = require(script.Parent.NpcValues)
 local NpcWeaponController = require(script.Parent.NpcWeaponController)
 
+type CombatActor = {
+	GetEntity: (CombatActor) -> Instance,
+	GetCharacter: (CombatActor) -> Model?,
+	GetRootPart: (CombatActor) -> BasePart?,
+	IsAlive: (CombatActor) -> boolean,
+}
+
+export type ActorAccess = {
+	can_damage: (Instance, Instance) -> boolean,
+	get_objective_position: () -> Vector3?,
+	for_each_actor: ((CombatActor) -> ()) -> (),
+	register_actor: (Instance, CombatActor) -> CombatActor,
+	unregister_actor: (Instance) -> (),
+	cancel_actor: (Instance, string) -> (),
+}
+
+export type WeaponExecution = {
+	guns: Folder,
+	gun_configs: Folder,
+	find_actor: (Instance) -> CombatActor?,
+	activate: (Instance, string, { [string]: any }) -> { ok: boolean, code: string? },
+}
+
 local NPC_TYPE_NAME = "npc_type"
 
 local WANDER_RADIUS = 28
@@ -136,16 +159,16 @@ local function set_next_wander(agent, now)
 	NpcNavigationController.MoveTo(agent, agent.wander_position, now, false)
 end
 
-local function get_alive_target(agent_dependencies, agent)
+local function get_alive_target(actor_access, agent)
 	local best_root
 	local best_score = math.huge
 	local best_distance = SHOOT_RANGE
 	local fire_origin = NpcWeaponController.GetFireOrigin(agent)
 
-	agent_dependencies.for_each_actor(function(actor)
+	actor_access.for_each_actor(function(actor)
 		local entity = actor:GetEntity()
 		local model = actor:GetCharacter()
-		if entity == agent.npc or not model or not actor:IsAlive() or not agent_dependencies.can_damage(agent.npc, entity) then
+		if entity == agent.npc or not model or not actor:IsAlive() or not actor_access.can_damage(agent.npc, entity) then
 			return
 		end
 		local root = actor:GetRootPart()
@@ -250,7 +273,7 @@ local function update_visual_state(agent, state_name)
 	agent.humanoid.Sit = false
 end
 
-local function update_movement(agent_dependencies, agent, now)
+local function update_movement(actor_access, agent, now)
 	local state_name = NpcThreatService.GetState(agent.npc)
 	local stunned = NpcThreatService.IsStunned(agent.npc)
 
@@ -280,7 +303,7 @@ local function update_movement(agent_dependencies, agent, now)
 			or not agent.target_root
 			or not agent.target_root.Parent
 		then
-			agent.target_root = get_alive_target(agent_dependencies, agent)
+			agent.target_root = get_alive_target(actor_access, agent)
 		end
 		local target_root = agent.target_root
 		if target_root and target_root.Parent then
@@ -291,7 +314,7 @@ local function update_movement(agent_dependencies, agent, now)
 		end
 	end
 
-	local objective_position = agent_dependencies.get_objective_position()
+	local objective_position = actor_access.get_objective_position()
 	if objective_position then
 		local objective_distance = (objective_position - agent.root.Position).Magnitude
 		if objective_distance > 6 then
@@ -310,7 +333,7 @@ local function update_movement(agent_dependencies, agent, now)
 	end
 end
 
-local function update_combat(agent_dependencies, weapon_dependencies, agent, now)
+local function update_combat(actor_access, weapon_execution, agent, now)
 	if not is_combat_type(agent.npc_type) or NpcThreatService.IsStunned(agent.npc) then
 		return
 	end
@@ -326,7 +349,7 @@ local function update_combat(agent_dependencies, weapon_dependencies, agent, now
 		return
 	end
 
-	NpcWeaponController.Equip(weapon_dependencies, agent)
+	NpcWeaponController.Equip(weapon_execution, agent)
 
 	if not agent.gun then
 		return
@@ -341,14 +364,14 @@ local function update_combat(agent_dependencies, weapon_dependencies, agent, now
 	face_target(agent, target_root)
 
 	if now >= agent.next_shot_at then
-		local config = NpcWeaponController.GetConfig(weapon_dependencies, agent)
+		local config = NpcWeaponController.GetConfig(weapon_execution, agent)
 		local seconds_per_shot = NpcWeaponController.GetSecondsPerShot(config)
 		local reaction_noise = agent.random:NextNumber(0.015, 0.08)
 
 		agent.next_shot_at = now + seconds_per_shot + reaction_noise
 
 		NpcWeaponController.Shoot(
-			weapon_dependencies,
+			weapon_execution,
 			agent,
 			target_root,
 			NpcAimController.GetDirection(agent, target_root, config)
@@ -356,7 +379,7 @@ local function update_combat(agent_dependencies, weapon_dependencies, agent, now
 	end
 end
 
-local function setup_agent(agent_dependencies, npc)
+local function setup_agent(actor_access, npc)
 	if agents[npc] or not npc:IsA("Model") then
 		return
 	end
@@ -389,7 +412,7 @@ local function setup_agent(agent_dependencies, npc)
 	}
 
 	agents[npc] = agent
-	agent_dependencies.register_actor(
+	actor_access.register_actor(
 		npc,
 		NpcCombatActor.New(agent, NpcThreatService.IsStunned, NpcThreatService.GetState)
 	)
@@ -408,10 +431,10 @@ local function setup_agent(agent_dependencies, npc)
 	set_next_wander(agent, os.clock())
 end
 
-function NpcAgentService.Setup(agent_dependencies, weapon_dependencies)
+function NpcAgentService.Setup(actor_access: ActorAccess, weapon_execution: WeaponExecution)
 	refresh_roam_points()
 	NpcRegistry.ObserveAdded(function(npc)
-		setup_agent(agent_dependencies, npc)
+		setup_agent(actor_access, npc)
 	end)
 
 	RunService.Heartbeat:Connect(function()
@@ -423,12 +446,12 @@ function NpcAgentService.Setup(agent_dependencies, weapon_dependencies)
 				NpcNavigationController.Cleanup(agent)
 				NpcWeaponController.Cleanup(agent)
 				perception_scheduler:Forget(agent)
-				agent_dependencies.cancel_actor(npc, "actor_removed")
-				agent_dependencies.unregister_actor(npc)
+				actor_access.cancel_actor(npc, "actor_removed")
+				actor_access.unregister_actor(npc)
 				agents[npc] = nil
 			else
-				update_movement(agent_dependencies, agent, now)
-				update_combat(agent_dependencies, weapon_dependencies, agent, now)
+				update_movement(actor_access, agent, now)
+				update_combat(actor_access, weapon_execution, agent, now)
 			end
 		end
 	end)

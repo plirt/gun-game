@@ -93,10 +93,10 @@ end
 
 local function begin_magazine_reload(manager, reload_token: number, reload_plan: WeaponReloadPlan.ReloadPlan)
 	local animation_name = reload_plan.magazine_animation
-	local animation_track = animation_name and manager:GetAnimationTrack(animation_name)
+	local animation_track = animation_name and manager:FindAnimationTrack(animation_name)
 	if animation_name == "TacticalReload" and not animation_track then
 		animation_name = "Reload"
-		animation_track = manager:GetAnimationTrack(animation_name)
+		animation_track = manager:FindAnimationTrack(animation_name)
 	end
 	reload_plan.magazine_animation = animation_name
 	local animation_duration = GunAnimationController.GetDuration(animation_track, 1.5, reload_plan.animation_speed)

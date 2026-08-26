@@ -34,7 +34,7 @@ function CombatPipeline:CancelActor(entity, reason)
 end
 
 function CombatPipeline:Activate(entity, driver_id, action)
-	local actor = self.actor_registry:Get(entity)
+	local actor = self.actor_registry:Find(entity)
 	if not actor then
 		return reject("actor_unavailable")
 	end

@@ -71,8 +71,6 @@ local function apply_arm_recoil(self, rotation)
 	end
 end
 
-
-
 local function cleanup_duplicate_camera_viewmodels(self)
 	for _, child in self.camera:GetChildren() do
 		if child:IsA("Model") and child ~= self.viewmodel and (child.Name == "Viewmodel" or child:FindFirstChild("ManagedByGunManager")) then
@@ -82,36 +80,7 @@ local function cleanup_duplicate_camera_viewmodels(self)
 	end
 end
 
-function GunFrameController.Update(self, delta_time)
-	self.camera = workspace.CurrentCamera
-	if not self.camera then
-		return
-	end
-	if self.camera:GetAttribute("ActiveGunManager") ~= self.active_camera_owner then
-		if self.viewmodel and self.viewmodel.Parent == self.camera then
-			self.viewmodel.Parent = nil
-		end
-		if self.render_bound then
-			RunService:UnbindFromRenderStep(self.render_step_name)
-			self.render_bound = false
-		end
-		return
-	end
-	cleanup_duplicate_camera_viewmodels(self)
-	self.spread_heat = math.max(0, self.spread_heat - self.config.spread_recovery * delta_time)
-	GunMotionState.Ensure(self)
-	self.procedural_time = (self.procedural_time or 0) + delta_time
-	local mouse_delta = UserInputService:GetMouseDelta()
-	local camera_cframe = self.camera.CFrame * self.camera_effect_cframe:Inverse()
-	camera_cframe = BodyCameraMotion.Update(
-		self,
-		self.config,
-		self.movement_state,
-		camera_cframe,
-		mouse_delta,
-		delta_time
-	)
-	local camera_delta = GunMotionMath.GetCameraDelta(self.last_camera_cframe, camera_cframe)
+local function update_recoil(self, camera_cframe, mouse_delta, delta_time)
 	local look_y_delta = camera_cframe.LookVector.Y - self.last_camera_cframe.LookVector.Y
 	local has_manual_camera_input = mouse_delta.Magnitude > (self.config.recoil_manual_pull_deadzone or 0.35)
 	if has_manual_camera_input and look_y_delta < 0 and self.camera_recoil_rotation.X > 0 then
@@ -207,8 +176,6 @@ function GunFrameController.Update(self, delta_time)
 		self.viewmodel_recoil_position_velocity = Vector3.zero
 		self.arms_push_out_velocity = 0
 	end
-	self.viewmodel_recoil_position_velocity = Vector3.zero
-	self.arms_push_out_velocity = 0
 	self.screen_shake_rotation, self.screen_shake_velocity = GunMotionMath.UpdateSpring(
 		self.screen_shake_rotation,
 		self.screen_shake_velocity,
@@ -226,6 +193,9 @@ function GunFrameController.Update(self, delta_time)
 		self.camera_recoil_rotation = Vector3.zero
 		self.camera_recoil_velocity = Vector3.zero
 	end
+end
+
+local function update_camera_presentation(self, camera_cframe, delta_time)
 	local visible_aim_for_effects = math.clamp(self.aim_alpha or 0, 0, 1)
 	GunBodyCameraViewmodel.ApplyCameraOffset(self)
 	local movement_camera_motion = GunViewmodelMotion.GetCameraMotion(
@@ -281,6 +251,43 @@ function GunFrameController.Update(self, delta_time)
 	self.camera.FieldOfView = self.config.default_fov
 		+ (target_fov - self.config.default_fov) * aim_curve
 		+ self.recoil_fov_offset
+	return camera_cframe, visible_aim_alpha, aim_curve, aim_path_curve
+end
+
+function GunFrameController.Update(self, delta_time)
+	self.camera = workspace.CurrentCamera
+	if not self.camera then
+		return
+	end
+	if self.camera:GetAttribute("ActiveGunManager") ~= self.active_camera_owner then
+		if self.viewmodel and self.viewmodel.Parent == self.camera then
+			self.viewmodel.Parent = nil
+		end
+		if self.render_bound then
+			RunService:UnbindFromRenderStep(self.render_step_name)
+			self.render_bound = false
+		end
+		return
+	end
+	cleanup_duplicate_camera_viewmodels(self)
+	self.spread_heat = math.max(0, self.spread_heat - self.config.spread_recovery * delta_time)
+	GunMotionState.Ensure(self)
+	self.procedural_time = (self.procedural_time or 0) + delta_time
+	local mouse_delta = UserInputService:GetMouseDelta()
+	local camera_cframe = self.camera.CFrame * self.camera_effect_cframe:Inverse()
+	camera_cframe = BodyCameraMotion.Update(
+		self,
+		self.config,
+		self.movement_state,
+		camera_cframe,
+		mouse_delta,
+		delta_time
+	)
+	local camera_delta = GunMotionMath.GetCameraDelta(self.last_camera_cframe, camera_cframe)
+	update_recoil(self, camera_cframe, mouse_delta, delta_time)
+	local visible_aim_alpha, aim_curve, aim_path_curve
+	camera_cframe, visible_aim_alpha, aim_curve, aim_path_curve =
+		update_camera_presentation(self, camera_cframe, delta_time)
 	local ads_sway_stability = self.config.ads_sway_stability or 0.05
 	local sway_multiplier = ads_sway_stability + (1 - ads_sway_stability) * (1 - aim_curve)
 	local horizontal_sway_amount = self.config.sway_amount * (self.config.sway_horizontal_amount or 1)

@@ -41,7 +41,7 @@ return function(context)
 		local target_actor, target, target_humanoid = create_actor("GrenadeTarget", Vector3.new(8, 100, 0))
 		local actors = { attacker_actor, target_actor }
 		local registry = {}
-		function registry:Get(entity)
+		function registry:Find(entity)
 			for _, actor in actors do
 				if actor:GetEntity() == entity then
 					return actor
@@ -56,7 +56,13 @@ return function(context)
 		end
 
 		local recorded_damage = 0
-		local authority = {
+		local emitted = 0
+		local npc_hit_data = setmetatable({}, { __mode = "k" })
+		local damage_policy = {
+			npc_hit_data = npc_hit_data,
+			GetCombatEntity = function()
+				return nil
+			end,
 			CanDamage = function()
 				return true
 			end,
@@ -64,6 +70,10 @@ return function(context)
 				recorded_damage += 1
 			end,
 			RecordDeath = function() end,
+			RecordLethalShot = function() end,
+			RecordApplication = function()
+				emitted += 1
+			end,
 		}
 		local ragdoll_applications = 0
 		local ragdoll = {
@@ -72,23 +82,7 @@ return function(context)
 				return true
 			end,
 		}
-		local emitted = 0
-		local event_stream = {
-			Emit = function(_, event_name)
-				if event_name == "damage_applied" then
-					emitted += 1
-				end
-			end,
-		}
-		local npc_hit_data = setmetatable({}, { __mode = "k" })
-		local resolver = GrenadeDamageResolver.New(
-			registry,
-			authority,
-			CombatDamageService,
-			ragdoll,
-			npc_hit_data,
-			event_stream
-		)
+		local resolver = GrenadeDamageResolver.New(registry, damage_policy, CombatDamageService, ragdoll)
 		local grenade = Instance.new("Model")
 		grenade.Parent = workspace
 		local applied = resolver:Apply(attacker, grenade, Vector3.new(0, 100, 0))

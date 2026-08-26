@@ -42,49 +42,9 @@ function HitscanDriver:Activate(actor, action)
 		max_distance = action.config.max_distance,
 	})
 
-	local damage_dependencies = {
-		npc_hit_data = execution.npc_hit_data,
-		GetCombatEntity = function(humanoid)
-			return execution.combat_authority:GetCombatEntity(humanoid)
-		end,
-		CanDamage = function(source, victim)
-			return execution.combat_authority:CanDamage(source, victim)
-		end,
-		RecordDamage = function(source, humanoid)
-			execution.combat_authority:RecordDamage(source, humanoid)
-		end,
-		RecordDeath = function(humanoid)
-			execution.combat_authority:RecordDeath(humanoid)
-		end,
-		RecordLethalShot = function(source, humanoid, application, item_id)
-			execution.event_stream:Emit("lethal_hit", {
-				actor = source,
-				humanoid = humanoid,
-				item_id = item_id,
-				origin = application.origin,
-				position = application.position,
-				direction = application.direction,
-				damage = application.damage,
-			})
-		end,
-		RecordApplication = function(source, application, item_id, health_before, health_after)
-			execution.event_stream:Emit("damage_applied", {
-				actor = source,
-				humanoid = application.humanoid,
-				item_id = item_id,
-				origin = application.origin,
-				position = application.position,
-				direction = application.direction,
-				damage = application.damage,
-				health_before = health_before,
-				health_after = health_after,
-			})
-		end,
-	}
-
 	local function apply_results(hit_results)
 		local applications = execution.damage_resolver.Resolve(
-			damage_dependencies,
+			execution.damage_policy,
 			attacker,
 			action.origin,
 			action.config,
@@ -92,7 +52,7 @@ function HitscanDriver:Activate(actor, action)
 			damaged_humanoids
 		)
 		execution.damage_resolver.Apply(
-			damage_dependencies,
+			execution.damage_policy,
 			attacker,
 			applications,
 			action.item_id

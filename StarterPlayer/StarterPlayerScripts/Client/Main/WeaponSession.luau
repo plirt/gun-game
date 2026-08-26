@@ -221,7 +221,7 @@ function WeaponSession:GetPendingUtilitySlot(): number?
 end
 
 function WeaponSession:SetPendingUtilityUse(value: boolean)
-	self.pending_utility_use = value == true
+	self.pending_utility_use = value
 end
 
 function WeaponSession:ConsumePendingUtilityUse(): boolean

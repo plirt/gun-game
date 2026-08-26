@@ -515,7 +515,7 @@ function PlayerState.ConfigureOwnedAttachment(
 	return true
 end
 
-function PlayerState.GetConfig(gun_name: string): WeaponConfig?
+function PlayerState.FindConfig(gun_name: string): WeaponConfig?
 	local cached_config = config_cache[gun_name]
 	if cached_config then
 		return cached_config

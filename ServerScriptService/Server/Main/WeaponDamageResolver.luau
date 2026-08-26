@@ -58,7 +58,13 @@ local function get_hit_direction(result: ProjectileResult, fallback_direction: V
 	return Vector3.zAxis
 end
 
-local function build_damage_application(damage_policy: DamagePolicy, origin: Vector3, config: WeaponConfig, hit_result: HitScanResult, humanoid: Humanoid): DamageApplication
+local function build_damage_application(
+	damage_policy: DamagePolicy,
+	origin: Vector3,
+	config: WeaponConfig,
+	hit_result: HitScanResult,
+	humanoid: Humanoid
+): DamageApplication
 	local result = hit_result.result
 	local hit_model = humanoid.Parent
 	local direction = get_hit_direction(result, hit_result.direction)
@@ -72,7 +78,14 @@ local function build_damage_application(damage_policy: DamagePolicy, origin: Vec
 	}
 end
 
-function WeaponDamageResolver.Resolve(damage_policy: DamagePolicy, attacker: Instance, origin: Vector3, config: WeaponConfig, hit_results: { HitScanResult }, damaged_humanoids: DamagedHumanoids?): { DamageApplication }
+function WeaponDamageResolver.Resolve(
+	damage_policy: DamagePolicy,
+	attacker: Instance,
+	origin: Vector3,
+	config: WeaponConfig,
+	hit_results: { HitScanResult },
+	damaged_humanoids: DamagedHumanoids?
+): { DamageApplication }
 	local applications = {}
 	damaged_humanoids = damaged_humanoids or {}
 	for _, hit_result in hit_results do
@@ -84,21 +97,13 @@ function WeaponDamageResolver.Resolve(damage_policy: DamagePolicy, attacker: Ins
 		if not can_apply_damage(damage_policy, attacker, humanoid, damaged_humanoids) then
 			continue
 		end
-		if not humanoid then
-			continue
-		end
-		damaged_humanoids[humanoid] = true
-		table.insert(applications, build_damage_application(damage_policy, origin, config, hit_result, humanoid))
+		damaged_humanoids[humanoid :: Humanoid] = true
+		table.insert(applications, build_damage_application(damage_policy, origin, config, hit_result, humanoid :: Humanoid))
 	end
 	return applications
 end
 
-function WeaponDamageResolver.Apply(
-	damage_policy: DamagePolicy,
-	attacker: Instance,
-	applications: { DamageApplication },
-	gun_name: string?
-)
+function WeaponDamageResolver.Apply(damage_policy: DamagePolicy, attacker: Instance, applications: { DamageApplication }, gun_name: string?)
 	CombatDamageService.Apply(damage_policy, attacker, applications, gun_name)
 end
 

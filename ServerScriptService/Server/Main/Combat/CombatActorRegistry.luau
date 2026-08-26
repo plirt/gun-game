@@ -23,7 +23,7 @@ function CombatActorRegistry:Unregister(entity)
 	self.actors[entity] = nil
 end
 
-function CombatActorRegistry:Get(entity)
+function CombatActorRegistry:Find(entity)
 	if typeof(entity) ~= "Instance" then
 		return nil
 	end
@@ -41,7 +41,7 @@ end
 
 function CombatActorRegistry:ForEach(callback)
 	for _, player in self.players:GetPlayers() do
-		self:Get(player)
+		self:Find(player)
 	end
 	for entity, actor in self.actors do
 		if entity.Parent then
@@ -61,7 +61,7 @@ function CombatActorRegistry:ResolveHumanoid(humanoid)
 		return nil
 	end
 	local player = self.players:GetPlayerFromCharacter(model)
-	return self:Get(player or model)
+	return self:Find(player or model)
 end
 
 return CombatActorRegistry

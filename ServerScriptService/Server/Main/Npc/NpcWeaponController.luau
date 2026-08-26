@@ -270,12 +270,12 @@ function NpcWeaponController.GetConfig(weapon_dependencies, agent)
 		return nil
 	end
 
-	local actor = weapon_dependencies.get_actor(agent.npc)
-	local config = actor and WeaponConfigResolver.GetForActor(actor, gun_name) or nil
+	local actor = weapon_dependencies.find_actor(agent.npc)
+	local config = actor and WeaponConfigResolver.TryResolveForActor(actor, gun_name) or nil
 	if not config then
 		local module = weapon_dependencies.gun_configs and weapon_dependencies.gun_configs:FindFirstChild(gun_name)
 		if module and module:IsA("ModuleScript") then
-		config = WeaponConfigResolver.Resolve(gun_name, WeaponConfig.Normalize(require(module)), agent.attachments)
+			config = WeaponConfigResolver.TryResolve(gun_name, WeaponConfig.Normalize(require(module)), agent.attachments)
 		end
 	end
 	if not config then
@@ -326,4 +326,3 @@ function NpcWeaponController.Shoot(weapon_dependencies, agent, target_root, dire
 	return result.ok == true
 end
 return NpcWeaponController
-

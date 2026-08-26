@@ -13,10 +13,7 @@ export type WeaponInputConsumer = {
 	EndAim: (WeaponInputConsumer) -> (),
 }
 
-function InputActions.New(
-	get_consumer: () -> WeaponInputConsumer?,
-	can_accept_input: () -> boolean
-)
+function InputActions.New(get_consumer: () -> WeaponInputConsumer?, can_accept_input: () -> boolean)
 	assert(type(get_consumer) == "function", "InputActions needs a weapon consumer provider")
 	assert(type(can_accept_input) == "function", "InputActions needs an input-context policy")
 	return setmetatable({

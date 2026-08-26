@@ -665,7 +665,9 @@ function LagCompensationService.GetShooterViewDelay(player): number
 	if ok and type(result) == "number" then
 		ping = result
 	end
-	local view_delay = ping + ServerConstants.LAG_COMPENSATION_VIEW_INTERPOLATION_SECONDS
+	-- Network ping is round-trip time; only the server-to-client half contributes
+	-- to the age of the target pose the shooter rendered.
+	local view_delay = ping * 0.5 + ServerConstants.LAG_COMPENSATION_VIEW_INTERPOLATION_SECONDS
 	return math.clamp(view_delay, 0, ServerConstants.LAG_COMPENSATION_MAX_VIEW_DELAY_SECONDS)
 end
 

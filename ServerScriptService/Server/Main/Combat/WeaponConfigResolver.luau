@@ -26,7 +26,7 @@ local function make_cache_key(item_id, names)
 	return item_id .. "\0" .. table.concat(names, "\0")
 end
 
-function WeaponConfigResolver.Resolve(item_id, base_config, attachments)
+function WeaponConfigResolver.TryResolve(item_id, base_config, attachments)
 	if type(item_id) ~= "string" or type(base_config) ~= "table" then
 		return nil
 	end
@@ -42,20 +42,12 @@ function WeaponConfigResolver.Resolve(item_id, base_config, attachments)
 	return resolved_cache[cache_key]
 end
 
-function WeaponConfigResolver.GetForPlayer(player, item_id)
-	local base_config = PlayerState.GetConfig(item_id)
+function WeaponConfigResolver.TryResolveForActor(actor, item_id)
+	local base_config = PlayerState.FindConfig(item_id)
 	if not base_config then
 		return nil
 	end
-	return WeaponConfigResolver.Resolve(item_id, base_config, PlayerState.GetAttachments(player, item_id))
-end
-
-function WeaponConfigResolver.GetForActor(actor, item_id)
-	local base_config = PlayerState.GetConfig(item_id)
-	if not base_config then
-		return nil
-	end
-	return WeaponConfigResolver.Resolve(item_id, base_config, actor:GetAttachments(item_id))
+	return WeaponConfigResolver.TryResolve(item_id, base_config, actor:GetAttachments(item_id))
 end
 
 function WeaponConfigResolver.Clear()

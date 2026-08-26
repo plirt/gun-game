@@ -63,7 +63,7 @@ function MouseController:Sync()
 end
 
 function MouseController:SetUnlocked(value: boolean)
-	self.mouse_unlocked = value == true
+	self.mouse_unlocked = value
 	self:Sync()
 	self.render()
 end

@@ -64,7 +64,7 @@ return function(test_context)
 		expect.Equal(state:GetSnapshot().loadout[1], "GLOCK")
 	end)
 
-	-- The client consumes the server's lowercase catalog contract, including utility category data.
+	-- The client consumes the server\'s lowercase catalog contract, including utility category data.
 	test_context.Test("server catalog metadata drives utility presentation", function()
 		local state = create_state({
 			catalog = {

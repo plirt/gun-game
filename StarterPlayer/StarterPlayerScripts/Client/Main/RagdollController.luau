@@ -50,7 +50,7 @@ end
 
 function RagdollController:SetRagdolled(value: boolean)
 	local was_ragdolled = self.ragdolled
-	self.ragdolled = value == true
+	self.ragdolled = value
 	if self.ragdolled == was_ragdolled then
 		return
 	end

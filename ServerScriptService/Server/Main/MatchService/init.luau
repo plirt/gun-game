@@ -31,17 +31,11 @@ local DAMAGE_ENABLED_PHASES = {
 	round = true,
 }
 local players_service = nil
-local combat_authority = nil
-local economy_service = nil
 local npc_fill_service = nil
 local match_remotes = nil
 
 local function get_update_interval(match)
 	return match and match.objective ~= nil and OBJECTIVE_UPDATE_INTERVAL or DEFAULT_UPDATE_INTERVAL
-end
-
-local function get_npc_fill_service()
-	return npc_fill_service
 end
 
 local mode_rotation = MatchModeRegistry.GetModes()
@@ -138,11 +132,7 @@ local function ensure_score(player: Player): PlayerScore
 	return score
 end
 
-local function award_cash(_, player, amount: number, reason: string)
-	return rewards:AwardCash(player, amount, reason)
-end
-
-local function award_kill_cash(_, killer, victim)
+local function award_kill_cash(killer, victim)
 	return rewards:AwardKill(killer, victim)
 end
 
@@ -158,19 +148,15 @@ local function broadcast(winners: WinnerList?)
 	MatchReplication.Broadcast(match_remotes, state, mode_rotation, winners)
 end
 
-local function clear_bounty()
-	bounty_tracker:Clear()
-end
-
 local function reset_bounty_state()
 	bounty_tracker:Reset()
 end
 
-local function update_bounty_after_death(_, killer, victim)
+local function update_bounty_after_death(killer, victim)
 	bounty_tracker:OnDeath(killer, victim)
 end
 
-local function resolve_expired_bounty(_, now: number)
+local function resolve_expired_bounty(now: number)
 	return bounty_tracker:ResolveExpired(now)
 end
 
@@ -245,11 +231,11 @@ local function start_intermission(winners: WinnerList?)
 	local previous_match = state.current_match
 	if state.phase == "round" and previous_match then
 		local previous_mode = MatchModeRegistry.GetModule(previous_match.id)
-	if previous_mode.Stop then
-		previous_mode.Stop(previous_match)
+		if previous_mode.Stop then
+			previous_mode.Stop(previous_match)
 		end
 	end
-	get_npc_fill_service().EndRound()
+	npc_fill_service.EndRound()
 
 	state.phase = "intermission"
 	state.match_id += 1
@@ -294,7 +280,7 @@ local function start_round()
 	MatchTeams.AssignRoundTeams(players_service, state, mode, MatchModeRegistry)
 	reset_scores()
 
-	get_npc_fill_service().StartRound("Default")
+	npc_fill_service.StartRound("Default")
 	local active_mode = MatchModeRegistry.GetModule(mode.id)
 	if active_mode.Start then
 		active_mode.Start(state.current_match)
@@ -322,7 +308,7 @@ local function on_vote(player: Player, mode_id: unknown)
 end
 
 local function finish_round()
-	get_npc_fill_service().EndRound()
+	npc_fill_service.EndRound()
 
 	local match = state.current_match
 	if not match then
@@ -363,13 +349,13 @@ local function on_entity_died(victim, humanoid: Humanoid)
 	local mode = match and MatchModeRegistry.GetModule(match.id) or MatchModeRegistry.GetModule(MatchModeRegistry.GetDefaultMode().id)
 	if is_player(victim) then
 		ensure_score(victim)
-	mode.ScoreDeath(state.scores, victim)
+		mode.ScoreDeath(state.scores, victim)
 	end
 	if killer and killer ~= victim then
 		if is_player(killer) then
 			ensure_score(killer)
 		end
-	mode.ScoreKill(state.scores, state.team_scores, state.team_assignments, killer, victim)
+		mode.ScoreKill(state.scores, state.team_scores, state.team_assignments, killer, victim)
 		award_kill_cash(killer, victim)
 		if is_player(killer) then
 			sync_player_leaderstats(killer)
@@ -380,7 +366,7 @@ local function on_entity_died(victim, humanoid: Humanoid)
 		sync_player_leaderstats(victim)
 	elseif is_npc(victim) then
 		state.team_assignments[victim] = nil
-	get_npc_fill_service().QueueRespawn(victim)
+		npc_fill_service.QueueRespawn(victim)
 	end
 	broadcast()
 	if match and mode.ShouldEnd(match, state.scores, state.team_scores) then
@@ -443,7 +429,7 @@ function MatchService.CanDamage(attacker, victim): boolean
 		return false
 	end
 	local match = state.current_match
-	if DAMAGE_ENABLED_PHASES[state.phase] ~= true or not match then
+	if not DAMAGE_ENABLED_PHASES[state.phase] or not match then
 		return false
 	end
 	local mode = MatchModeRegistry.GetModule(match.id)
@@ -469,12 +455,10 @@ end
 
 function MatchService.Setup(players, authority, economy, npc_fill, remotes)
 	players_service = players
-	combat_authority = authority
-	economy_service = economy
 	npc_fill_service = npc_fill
 	match_remotes = remotes
 	rewards = RewardPolicy.New(
-		economy_service,
+		economy,
 		is_player,
 		is_npc,
 		ServerConstants.KILL_CASH_REWARD,
@@ -483,7 +467,7 @@ function MatchService.Setup(players, authority, economy, npc_fill, remotes)
 	bounty_tracker = BountyTracker.New(state, ServerConstants, is_player, function(player, amount, reason)
 		rewards:AwardCash(player, amount, reason)
 	end)
-	combat_authority:Bind({
+	authority:Bind({
 		GetCombatEntity = function(humanoid)
 			return MatchService.GetCombatEntity(humanoid)
 		end,

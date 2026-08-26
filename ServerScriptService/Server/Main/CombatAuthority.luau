@@ -1,6 +1,14 @@
 local CombatAuthority = {}
 CombatAuthority.__index = CombatAuthority
 
+export type CombatPolicy = {
+	CanDamage: (Instance, Instance) -> boolean,
+	GetCombatEntity: ((Humanoid) -> Instance?)?,
+	RecordDamage: ((Instance, Humanoid) -> ())?,
+	RecordDeath: ((Humanoid) -> ())?,
+	GetObjectivePosition: (() -> Vector3?)?,
+}
+
 function CombatAuthority.New()
 	return setmetatable({
 		provider = nil,
@@ -8,7 +16,7 @@ function CombatAuthority.New()
 	}, CombatAuthority)
 end
 
-function CombatAuthority:Bind(provider)
+function CombatAuthority:Bind(provider: CombatPolicy)
 	assert(type(provider) == "table", "combat provider must be a table")
 	assert(type(provider.CanDamage) == "function", "combat provider requires CanDamage")
 	self.provider = provider
@@ -16,8 +24,8 @@ function CombatAuthority:Bind(provider)
 	return self.version
 end
 
-function CombatAuthority:CanDamage(attacker, victim): boolean
-	if not attacker or not victim or attacker == victim then
+function CombatAuthority:CanDamage(attacker: Instance, victim: Instance): boolean
+	if attacker == victim then
 		return false
 	end
 	local provider = self.provider

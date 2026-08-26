@@ -64,7 +64,7 @@ function UiFlowState:Set(next_flow: Flow): boolean
 end
 
 function UiFlowState:SetMenuOpen(value: boolean): boolean
-	local should_open = value == true
+	local should_open = value
 	if should_open and not self.menu_unlocked_by_death then
 		return false
 	end
@@ -109,11 +109,11 @@ function UiFlowState:OpenRespawnMenu()
 end
 
 function UiFlowState:SetMenuUnlockedByDeath(value: boolean)
-	self.menu_unlocked_by_death = value == true
+	self.menu_unlocked_by_death = value
 end
 
 function UiFlowState:SetRespawnMenuPending(value: boolean)
-	self.respawn_menu_pending = value == true
+	self.respawn_menu_pending = value
 end
 
 function UiFlowState:IsMenuOpen(): boolean

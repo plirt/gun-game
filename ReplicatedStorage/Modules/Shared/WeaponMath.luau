@@ -17,6 +17,7 @@ function WeaponMath.RandomSpreadDirection(direction, spread_degrees, random_sour
 
 	local rng = random_source or Random.new()
 	local forward, right, up = get_basis(direction)
+	-- Square-root sampling keeps pellet density uniform across the spread cone.
 	local radius = math.tan(math.rad(spread_degrees)) * math.sqrt(rng:NextNumber())
 	local theta = rng:NextNumber() * TAU
 	return (forward + right * math.cos(theta) * radius + up * math.sin(theta) * radius).Unit
@@ -55,6 +56,5 @@ function WeaponMath.FindHumanoid(hit_instance)
 	end
 	return nil
 end
+
 return WeaponMath
-
-

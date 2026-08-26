@@ -1,4 +1,7 @@
 local SpawnProtectionService = require(script.Parent.Parent.SpawnProtectionService)
+local WeaponDamageResolver = require(script.Parent.Parent.WeaponDamageResolver)
+
+type DamagePolicy = WeaponDamageResolver.DamagePolicy
 
 local GrenadeDamageResolver = {}
 GrenadeDamageResolver.__index = GrenadeDamageResolver
@@ -14,14 +17,12 @@ local RAGDOLL_DURATION = 1.8
 local MINIMUM_KNOCKBACK = 0.55
 local MAXIMUM_KNOCKBACK = 1.65
 
-function GrenadeDamageResolver.New(actor_registry, combat_authority, damage_service, ragdoll_service, npc_hit_data, event_stream)
+function GrenadeDamageResolver.New(actor_registry, damage_policy: DamagePolicy, damage_service, ragdoll_service)
 	return setmetatable({
 		actor_registry = actor_registry,
-		combat_authority = combat_authority,
+		damage_policy = damage_policy,
 		damage_service = damage_service,
 		ragdoll_service = ragdoll_service,
-		npc_hit_data = npc_hit_data,
-		event_stream = event_stream,
 	}, GrenadeDamageResolver)
 end
 
@@ -41,7 +42,7 @@ local function has_line_of_sight(position, target_model, target_part, grenade, a
 end
 
 function GrenadeDamageResolver:Apply(attacker, grenade, position)
-	local attacker_actor = self.actor_registry:Get(attacker)
+	local attacker_actor = self.actor_registry:Find(attacker)
 	local attacker_character = attacker_actor and attacker_actor:GetCharacter()
 	local applications = {}
 	self.actor_registry:ForEach(function(actor)
@@ -60,7 +61,7 @@ function GrenadeDamageResolver:Apply(attacker, grenade, position)
 			return
 		end
 		local is_self_damage = target_entity == attacker
-		if not is_self_damage and not self.combat_authority:CanDamage(attacker, target_entity) then
+		if not is_self_damage and not self.damage_policy.CanDamage(attacker, target_entity) then
 			return
 		end
 		if not has_line_of_sight(position, target_model, root, grenade, attacker_character) then
@@ -86,41 +87,7 @@ function GrenadeDamageResolver:Apply(attacker, grenade, position)
 		})
 	end)
 
-	local authority = self.combat_authority
-	local event_stream = self.event_stream
-	self.damage_service.Apply({
-		npc_hit_data = self.npc_hit_data,
-		RecordDamage = function(source, humanoid)
-			authority:RecordDamage(source, humanoid)
-		end,
-		RecordDeath = function(humanoid)
-			authority:RecordDeath(humanoid)
-		end,
-		RecordLethalShot = function(source, humanoid, application, item_id)
-			event_stream:Emit("lethal_hit", {
-				actor = source,
-				humanoid = humanoid,
-				item_id = item_id,
-				origin = application.origin,
-				position = application.position,
-				direction = application.direction,
-				damage = application.damage,
-			})
-		end,
-		RecordApplication = function(source, application, item_id, health_before, health_after)
-			event_stream:Emit("damage_applied", {
-				actor = source,
-				humanoid = application.humanoid,
-				item_id = item_id,
-				origin = application.origin,
-				position = application.position,
-				direction = application.direction,
-				damage = application.damage,
-				health_before = health_before,
-				health_after = health_after,
-			})
-		end,
-	}, attacker, applications, UTILITY_ITEM_ID)
+	self.damage_service.Apply(self.damage_policy, attacker, applications, UTILITY_ITEM_ID)
 	return #applications
 end
 

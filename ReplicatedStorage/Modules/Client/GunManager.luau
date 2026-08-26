@@ -15,8 +15,6 @@ local GunReticleController = require(ReplicatedStorage.Modules.Client.GunReticle
 local GunStateMachine = require(ReplicatedStorage.Modules.Client.GunStateMachine)
 local GunViewmodelBuilder = require(ReplicatedStorage.Modules.Client.GunViewmodelBuilder)
 local WeaponConfig = require(ReplicatedStorage.Modules.Shared.WeaponConfig)
-local WeaponMath = require(ReplicatedStorage.Modules.Shared.WeaponMath)
-
 
 local GunManager = {}
 GunManager.__index = GunManager
@@ -97,8 +95,6 @@ function GunManager.New(gun_name, attachments, options)
 
 	self.trigger_held = false
 	self.fire_loop_running = false
-	self.equipping = false
-	self.unequipping = false
 	self.unequip_started_at = 0
 	self.unequip_token = 0
 	self.render_bound = false
@@ -162,8 +158,8 @@ function GunManager:GetStatus()
 	}
 end
 
-function GunManager:GetAnimationTrack(animation_name)
-	return self.animation_controller and self.animation_controller:GetTrack(animation_name) or nil
+function GunManager:FindAnimationTrack(animation_name)
+	return self.animation_controller and self.animation_controller:FindTrack(animation_name) or nil
 end
 
 function GunManager:PlayAnimation(animation_name, fade_time, speed, looped)

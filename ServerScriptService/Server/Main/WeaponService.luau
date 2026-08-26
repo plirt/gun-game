@@ -47,7 +47,7 @@ local function get_weapon_state_delivery(player)
 end
 
 local function send_weapon_state(weapon_state_remote, player, gun_name, accepted, code)
-	local snapshot = WeaponRuntimeStore.GetSnapshot(player, gun_name)
+	local snapshot = WeaponRuntimeStore.TryGetSnapshot(player, gun_name)
 	if not snapshot then
 		return
 	end

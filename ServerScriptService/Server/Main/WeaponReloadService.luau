@@ -17,7 +17,7 @@ local function run_per_round_reload(player, gun_name, weapon_state, config, relo
 	if not WeaponRuntimeStore.IsReloadActive(weapon_state, reload_started) then
 			return
 		end
-	local current_bundle = WeaponRuntimeStore.GetBundle(player, gun_name)
+	local current_bundle = WeaponRuntimeStore.TryGetBundle(player, gun_name)
 		if not current_bundle or current_bundle.weapon_state ~= weapon_state then
 		WeaponRuntimeStore.CancelReload(weapon_state, reload_started)
 			notify(on_state_changed)
@@ -45,7 +45,7 @@ function WeaponReloadService.Reload(player: Player, gun_name: unknown, on_state_
 	if type(gun_name) ~= "string" then
 		return { ok = false, code = "bad_request" }
 	end
-	local bundle = WeaponRuntimeStore.GetBundle(player, gun_name)
+	local bundle = WeaponRuntimeStore.TryGetBundle(player, gun_name)
 	if not bundle then
 		return { ok = false, code = "weapon_unavailable" }
 	end

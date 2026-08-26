@@ -40,6 +40,50 @@ local WeaponService = require(script.WeaponService)
 
 local Main = {}
 
+type DamagePolicy = WeaponDamageResolver.DamagePolicy
+
+local function create_damage_policy(combat_authority, npc_hit_data, event_stream): DamagePolicy
+	return {
+		npc_hit_data = npc_hit_data,
+		GetCombatEntity = function(humanoid)
+			return combat_authority:GetCombatEntity(humanoid)
+		end,
+		CanDamage = function(attacker, victim)
+			return combat_authority:CanDamage(attacker, victim)
+		end,
+		RecordDamage = function(attacker, humanoid)
+			combat_authority:RecordDamage(attacker, humanoid)
+		end,
+		RecordDeath = function(humanoid)
+			combat_authority:RecordDeath(humanoid)
+		end,
+		RecordLethalShot = function(attacker, humanoid, damage_application, item_id)
+			event_stream:Emit("lethal_hit", {
+				actor = attacker,
+				humanoid = humanoid,
+				item_id = item_id,
+				origin = damage_application.origin,
+				position = damage_application.position,
+				direction = damage_application.direction,
+				damage = damage_application.damage,
+			})
+		end,
+		RecordApplication = function(attacker, damage_application, item_id, health_before, health_after)
+			event_stream:Emit("damage_applied", {
+				actor = attacker,
+				humanoid = damage_application.humanoid,
+				item_id = item_id,
+				origin = damage_application.origin,
+				position = damage_application.position,
+				direction = damage_application.direction,
+				damage = damage_application.damage,
+				health_before = health_before,
+				health_after = health_after,
+			})
+		end,
+	}
+end
+
 function Main.Start()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local remote_map = NetworkProtocol.EnsureServer(remotes)
@@ -74,6 +118,7 @@ function Main.Start()
 	)
 	local weapon_driver_registry = WeaponDriverRegistry.New()
 	local combat_pipeline = CombatPipeline.New(combat_actor_registry, weapon_driver_registry, combat_event_stream)
+	local damage_policy = create_damage_policy(combat_authority, npc_hit_data, combat_event_stream)
 
 	local ragdoll_module = ServerStorage:WaitForChild("Modules"):WaitForChild("Packages"):WaitForChild("RagdollHandler")
 	local RagdollHandler = require(ragdoll_module)
@@ -103,8 +148,7 @@ function Main.Start()
 	}
 	weapon_driver_registry:Replace("Hitscan", HitscanDriver.New({
 		event_stream = combat_event_stream,
-		combat_authority = combat_authority,
-		npc_hit_data = npc_hit_data,
+		damage_policy = damage_policy,
 		hit_scan_dependencies = hit_scan_dependencies,
 		hit_scan_service = WeaponHitScanService,
 		damage_resolver = WeaponDamageResolver,
@@ -147,8 +191,8 @@ function Main.Start()
 	}, {
 		guns = ReplicatedStorage:WaitForChild("Guns"),
 		gun_configs = gun_configs,
-		get_actor = function(entity)
-			return combat_actor_registry:Get(entity)
+		find_actor = function(entity)
+			return combat_actor_registry:Find(entity)
 		end,
 		activate = function(entity, driver_id, action)
 			return combat_pipeline:Activate(entity, driver_id, action)
@@ -167,11 +211,9 @@ function Main.Start()
 
 	local grenade_damage_resolver = GrenadeDamageResolver.New(
 		combat_actor_registry,
-		combat_authority,
+		damage_policy,
 		CombatDamageService,
-		ragdoll_service,
-		npc_hit_data,
-		combat_event_stream
+		ragdoll_service
 	)
 	local grenade_effects = GrenadeEffects.New(Players, remote_map.GrenadeExplode)
 	GrenadeService.Setup(Players, {

@@ -116,7 +116,7 @@ return function(test_context)
 			end,
 		}
 		local registry = {
-			Get = function()
+			Find = function()
 				return nil
 			end,
 			ForEach = function(_, callback)
@@ -124,14 +124,20 @@ return function(test_context)
 			end,
 		}
 		local ragdoll_applications = 0
-		local resolver = GrenadeDamageResolver.New(
-			registry,
-			{ CanDamage = function() return true end, RecordDamage = function() end, RecordDeath = function() end },
-			CombatDamageService,
-			{ Apply = function() ragdoll_applications += 1 end },
-			setmetatable({}, { __mode = "k" }),
-			{ Emit = function() end }
-		)
+		local damage_policy = {
+			npc_hit_data = setmetatable({}, { __mode = "k" }),
+			GetCombatEntity = function() return nil end,
+			CanDamage = function() return true end,
+			RecordDamage = function() end,
+			RecordDeath = function() end,
+			RecordLethalShot = function() end,
+		}
+		local ragdoll_service = {
+			Apply = function()
+				ragdoll_applications += 1
+			end,
+		}
+		local resolver = GrenadeDamageResolver.New(registry, damage_policy, CombatDamageService, ragdoll_service)
 		local grenade = Instance.new("Model")
 		grenade.Parent = workspace
 		local applied = resolver:Apply(Instance.new("Model"), grenade, Vector3.new(0, 100, 0))

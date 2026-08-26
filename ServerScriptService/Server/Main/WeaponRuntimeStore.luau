@@ -13,7 +13,7 @@ export type RuntimeBundle = {
 	config: WeaponConfig,
 }
 
-function WeaponRuntimeStore.GetBundle(player: Player, gun_name: string): RuntimeBundle?
+function WeaponRuntimeStore.TryGetBundle(player: Player, gun_name: string): RuntimeBundle?
 	if not PlayerState.HasItem(player, gun_name) then
 		return nil
 	end
@@ -23,7 +23,7 @@ function WeaponRuntimeStore.GetBundle(player: Player, gun_name: string): Runtime
 	if not PlayerCharacterWeaponService.IsEquipped(player, gun_name) then
 		return nil
 	end
-	local config = PlayerState.GetConfig(gun_name)
+	local config = PlayerState.FindConfig(gun_name)
 	if not config then
 		return nil
 	end
@@ -113,14 +113,14 @@ function WeaponRuntimeStore.ConsumeFire(weapon_state: WeaponRuntimeState, now: n
 	weapon_state.magazine -= 1
 end
 
-function WeaponRuntimeStore.GetSnapshot(player: Player, gun_name: unknown)
+function WeaponRuntimeStore.TryGetSnapshot(player: Player, gun_name: unknown)
 	if type(gun_name) ~= "string" or gun_name == "" then
 		return nil
 	end
 	if not PlayerState.HasItem(player, gun_name) then
 		return nil
 	end
-	local config = PlayerState.GetConfig(gun_name)
+	local config = PlayerState.FindConfig(gun_name)
 	if not config then
 		return nil
 	end
@@ -129,7 +129,7 @@ function WeaponRuntimeStore.GetSnapshot(player: Player, gun_name: unknown)
 		gun_name = gun_name,
 		magazine = weapon_state.magazine,
 		reserve = weapon_state.reserve,
-		reloading = weapon_state.reloading == true,
+		reloading = weapon_state.reloading,
 	}
 end
 

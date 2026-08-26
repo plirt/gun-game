@@ -67,7 +67,6 @@ local function normalize_direction(direction: unknown): Vector3?
 	return direction.Unit
 end
 
-
 local function validate_fire_time(fire_time: unknown): number?
 	local now = workspace:GetServerTimeNow()
 	if type(fire_time) ~= "number" then
@@ -93,7 +92,7 @@ function WeaponFireValidator.Validate(player: Player, gun_name: unknown, origin:
 	if not validated_fire_time then
 		return reject("bad_fire_time")
 	end
-	local bundle = WeaponRuntimeStore.GetBundle(player, gun_name)
+	local bundle = WeaponRuntimeStore.TryGetBundle(player, gun_name)
 	if not bundle then
 		return reject("weapon_unavailable")
 	end

@@ -72,7 +72,7 @@ function GunAnimationController.New(viewmodel: Model, gun_model: Model)
 	return self
 end
 
-function GunAnimationController:GetTrack(animation_name: string): AnimationTrack?
+function GunAnimationController:FindTrack(animation_name: string): AnimationTrack?
 	return self.tracks[animation_name]
 end
 
